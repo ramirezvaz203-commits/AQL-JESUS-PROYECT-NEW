@@ -2,4 +2,5 @@ from django.apps import AppConfig
 
 
 class AppUsuarioConfig(AppConfig):
-    name = 'app_usuario'
+    default_auto_field = 'django.db.models.BigAutoField'
+    name = 'app_sesion_usuario'

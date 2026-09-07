@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
 
+    'app_main',
     'app_sesion_usuario'
 ]
 
@@ -136,5 +137,6 @@ MAILERS = {
     },
 }
 
-AUTH_USER_MODEL = 'app_sesion_usuario.models'
+AUTH_USER_MODEL = 'app_sesion_usuario.UsuarioAQL'
 LOGIN_URL = 'login'
+
