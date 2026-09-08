@@ -84,7 +84,7 @@ DATABASES = {
         'PASSWORD': 'N1d3cPass',        # Tu contraseña de SQL Server[cite: 4]
         'PORT': '',                         # Déjalo vacío a menos que uses un puerto específico
         'OPTIONS':  {
-            'driver': 'ODBC Driver 17 for SQL Server', # El controlador que ya tienes instalado
+            'driver': 'ODBC Driver 18 for SQL Server', # El controlador que ya tienes instalado
             'extra_params': 'TrustServerCertificate=yes;' # Evita errores de certificados de red interna
         }
     }
@@ -136,7 +136,5 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
-
-AUTH_USER_MODEL = 'app_sesion_usuario.UsuarioAQL'
-LOGIN_URL = 'login'
+ 
 
