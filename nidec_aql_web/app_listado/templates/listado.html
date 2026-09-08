@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Listado de Inspección - AQL</title>
+    <style>
+        /* Estructura a pantalla dividida */
+        body { 
+            font-family: Arial, sans-serif; 
+            margin: 0; 
+            display: flex; 
+            height: 100vh;
+            background-color: #ffffff;
+        }
+
+        /* --- COLUMNA IZQUIERDA --- */
+        .columna-izquierda { 
+            width: 35%; 
+            border-right: 2px solid #ccc; 
+            overflow-y: auto; 
+            padding: 10px 20px; 
+        }
+        
+        .columna-izquierda h3 { color: #333; text-align: center; }
+        
+        .tabla-listado { width: 100%; border-collapse: collapse; font-size: 14px; text-align: center; }
+        .tabla-listado th { background-color: #008000; color: white; padding: 8px; }
+        .tabla-listado td { padding: 10px; border-bottom: 1px solid #eee; }
+        
+        /* Enlaces de la lista que parecen filas */
+        .fila-item { cursor: pointer; text-decoration: none; color: inherit; display: table-row; }
+        .fila-item:nth-child(even) { background-color: #e6ffe6; } /* Verde claro */
+        .fila-item:hover { background-color: #ccffcc; }
+
+        /* --- COLUMNA DERECHA --- */
+        .columna-derecha { 
+            width: 65%; 
+            padding: 40px; 
+            display: flex;
+            flex-direction: column;
+            align-items: center; /* Centra el contenido como en tu imagen */
+        }
+
+        .formulario-contenedor { width: 100%; max-width: 600px; }
+        .caja-info { margin-bottom: 15px; display: flex; align-items: center; }
+        .caja-info label { font-size: 18px; color: #333; width: 80px; font-weight: bold; }
+        .caja-info input { font-size: 16px; padding: 6px; border: 1px solid #008000; color: #333; }
+        .input-readonly { background-color: #f9f9f9; pointer-events: none; }
+
+        /* Tabla verde de captura del Auditor */
+        .tabla-confirmacion { width: 100%; margin-top: 30px; border-collapse: collapse; text-align: center; }
+        .tabla-confirmacion th { background-color: #008000; color: white; padding: 5px; border: 1px solid #006600;}
+        .tabla-confirmacion td { padding: 10px; background-color: #e6ffe6; border: 1px solid #008000; }
+        .tabla-confirmacion input { width: 90%; border: 2px solid #333; padding: 5px; font-size: 16px; text-align: center; }
+        
+        .btn-guardar { 
+            background-color: #1a4f1a; 
+            color: white; 
+            padding: 12px 50px; 
+            border: none; 
+            font-size: 18px; 
+            cursor: pointer; 
+            font-weight: bold; 
+            margin-top: 30px; 
+            display: block;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .btn-guardar:hover { background-color: #0d2b0d; }
+    </style>
+</head>
+<body>
+
+    <!-- LADO IZQUIERDO: LISTADO -->
+    <div class="columna-izquierda">
+        <h3>Registros a Inspeccionar.</h3>
+        <table class="tabla-listado">
+            <thead>
+                <tr>
+                    <th>ITEM</th>
+                    <th>PRIORIDAD</th>
+                    <th>Fecha</th>
+                </tr>
+            </thead>
+            <tbody>
+                <!-- Iteramos sobre los ítems traídos de SQL Server -->
+                {% for item in registros %}
+                <!-- Al dar clic, recarga la URL enviando el ?item_id= al GET de la vista -->
+                <a href="{% url 'panel_listado' %}?item_id={{ item.id_material }}" class="fila-item">
+                    <td style="color: #006600; font-weight: bold;">{{ item.Item }}</td>
+                    <td>{{ item.Prioridad }}</td>
+                    <td>{{ item.Date|date:"n/j/Y g:i:s A" }}</td>
+                </a>
+                {% empty %}
+                <tr>
+                    <td colspan="3" style="padding: 20px;">No hay registros pendientes.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- LADO DERECHO: DETALLE Y FORMULARIO -->
+    <div class="columna-derecha">
+        {% if detalle %}
+            <div class="formulario-contenedor">
+                <!-- El formulario envía un POST a la misma vista unificada -->
+                <form method="POST" action="{% url 'panel_listado' %}">
+                    {% csrf_token %}
+                    
+                    <!-- DATO OCULTO: ID del ítem para que el UPDATE sepa qué fila actualizar -->
+                    <input type="hidden" name="item_id" value="{{ detalle.id_material }}">
+                    
+                    <div class="caja-info">
+                        <label>Item:</label>
+                        <input type="text" value="{{ detalle.Item }}" class="input-readonly" readonly style="width: 100%;">
+                    </div>
+                    <div class="caja-info">
+                        <label>Prov.:</label>
+                        <input type="text" value="{{ detalle.Supplier }}" class="input-readonly" readonly style="width: 100%;">
+                    </div>
+                    <div class="caja-info">
+                        <label>Fecha:</label>
+                        <input type="text" value="{{ detalle.Date|date:'n/j/Y g:i:s A' }}" class="input-readonly" readonly style="width: 200px;">
+                        <label style="margin-left: 30px; width: auto; margin-right: 10px;">Qty:</label>
+                        <input type="text" value="{{ detalle.Quantity }}" class="input-readonly" readonly style="width: 120px;">
+                    </div>
+
+                    <table class="tabla-confirmacion">
+                        <thead>
+                            <tr>
+                                <th>Nº</th>
+                                <th>FECHA M.</th>
+                                <th>Cantidad</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td style="font-weight: bold; color: #006600;">1</td>
+                                <td><input type="text" name="fecha_auditor" placeholder="mes-dia-año" required></td>
+                                <td><input type="number" name="cantidad_auditor" required></td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <button type="submit" class="btn-guardar">Guardar</button>
+                </form>
+            </div>
+        {% else %}
+            <h2 style="color: #999; margin-top: 20%;">
+                Seleccione un ítem del listado para inspeccionar.
+            </h2>
+        {% endif %}
+    </div>
+
+</body>
+</html>
