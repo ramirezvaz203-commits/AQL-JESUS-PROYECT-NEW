@@ -3,11 +3,14 @@ from tkinter import NO
 from django.db import models
 
 # Create your models here.
-class Histrecibos(models.Model):
-    id = models.AutoField(primary_key=True, db_column='IdRecibo')  # ajusta al campo real
+class materialinspec(models.Model):
+    id = models.AutoField(primary_key=True, db_column='Id_T')  # ajusta al campo real
     Item = models.CharField(max_length=100, db_column='Item')
+
+    Prioridad = models.IntegerField(db_column='Prioridad', null=True, blank=True)
+    DateT = models.DateTimeField(db_column='DateT', null=True, blank=True)
 
     class Meta:
         managed = False
-        db_table = 'tblrec_Histrecibos'
+        db_table = 'tblRec_materialInspeccion3'
         db_table_comment = None
