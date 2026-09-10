@@ -1,22 +1,20 @@
-from django.shortcuts import render, redirect
-from django.db import connection
-from django.contrib import messages
+from django.shortcuts import render
+from listado.models import MaterialInspec
 
 def listado_view(request):
-    return render(request, 'listado/listado.html')
 
-def listado_items(request):
-    registros = []
-    with connection.cursor() as cursor:
+    registros = MaterialInspec.objects.all().order_by('DateT')
 
-        consulta = """
-            SELECT id_T, Item, Prioridad, [DateT]
-            FROM [dbo].[tblrec_materialinspeccion3]
-            ORDER BY [DateT] ASC
-        """
-        cursor.execute(consulta)
+    context = {'registros': registros}
 
-        columnas = [col[0] for col in cursor.description]
-        registros = [dict(zip(columnas, fila)) for fila in cursor.fetchall()]
+    return render(request, 'listado/listado.html', context)
 
-    return render(request, 'listado/listado.html', {'registros': registros})
+def listado_items(request, item_id):
+    pass 
+"""try:
+        item = MaterialInspec.objects.get(id=item_id)
+    except MaterialInspec.DoesNotExist:
+        item = None
+
+    context = {'item': item}
+    return render(request, 'listado/listado_items.html', context)"""

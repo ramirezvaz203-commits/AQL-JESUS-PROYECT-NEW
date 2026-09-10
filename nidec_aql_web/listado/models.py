@@ -3,10 +3,9 @@ from tkinter import NO
 from django.db import models
 
 # Create your models here.
-class materialinspec(models.Model):
+class MaterialInspec(models.Model):
     id = models.AutoField(primary_key=True, db_column='Id_T')  # ajusta al campo real
     Item = models.CharField(max_length=100, db_column='Item')
-
     Prioridad = models.IntegerField(db_column='Prioridad', null=True, blank=True)
     DateT = models.DateTimeField(db_column='DateT', null=True, blank=True)
 
