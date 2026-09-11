@@ -2,10 +2,16 @@ from django.shortcuts import render
 from listado.models import MaterialInspec
 
 def listado_view(request):
-
+#Mostrar todos los registros de la tabla MaterialInspec ordenados por DateT
     registros = MaterialInspec.objects.all().order_by('DateT')
 
-    context = {'registros': registros}
+    item_seleccionado = request.GET.get('item_id')
+    detalle = None
+
+    if item_seleccionado:
+        detalle = MaterialInspec.objects.filter(pk=item_seleccionado).first()
+
+    context = {'registros': registros, 'detalle': detalle}
 
     return render(request, 'listado/listado.html', context)
 

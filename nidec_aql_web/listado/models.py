@@ -8,6 +8,8 @@ class MaterialInspec(models.Model):
     Item = models.CharField(max_length=100, db_column='Item')
     Prioridad = models.IntegerField(db_column='Prioridad', null=True, blank=True)
     DateT = models.DateTimeField(db_column='DateT', null=True, blank=True)
+    qty = models.IntegerField(db_column='Quantity', null=True, blank=True)
+    Supplier = models.CharField(max_length=100, db_column='Supplier', null=True, blank=True)
 
     class Meta:
         managed = False

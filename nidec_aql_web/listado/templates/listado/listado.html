@@ -17,7 +17,7 @@
         .columna-izquierda { 
             width: 35%; 
             border-right: 2px solid #ccc; 
-            overflow-y: auto; /* Permite scroll si hay muchos ítems */
+            overflow-y: auto; 
             padding: 10px 20px; 
         }
         
@@ -26,13 +26,19 @@
         .tabla-listado { width: 100%; border-collapse: collapse; font-size: 14px; text-align: center; }
         .tabla-listado th { background-color: #008000; color: white; padding: 8px; }
         .tabla-listado td { padding: 10px; border-bottom: 1px solid #eee; }
+
+        .columna-izquierda h4 { color: #333; text-align: center; }
+        
+        .tabla-listado { width: 100%; border-collapse: collapse; font-size: 14px; text-align: center; }
+        .tabla-listado th { background-color: #008000; color: white; padding: 8px; }
+        .tabla-listado td { padding: 10px; border-bottom: 1px solid #eee; }
         
         /* Efecto de filas clickeables (cebra y hover) */
         .fila-item { cursor: pointer; transition: background-color 0.2s; }
-        .fila-item:nth-child(even) { background-color: #e6ffe6; } /* Verde claro */
+        .fila-item:nth-child(even) { background-color: #e6ffe6; }
         .fila-item:hover { background-color: #ccffcc; }
 
-/* --- COLUMNA DERECHA (FORMULARIO / DETALLE) --- */
+        /* --- COLUMNA DERECHA (FORMULARIO / DETALLE) --- */
         .columna-derecha { 
             width: 65%; 
             padding: 40px; 
@@ -41,30 +47,50 @@
             align-items: center;
         }
 
-        .formulario-contenedor { width: 100%; max-width: 600px; }
-        .caja-info { margin-bottom: 15px; display: flex; align-items: center; }
-        .caja-info label { font-size: 18px; color: #333; width: 80px; font-weight: bold; }
-        .caja-info input { font-size: 16px; padding: 6px; border: 1px solid #008000; color: #333; width: 100%; }
+        .formulario-contenedor { width: 100%; max-width: 550px; }
+        
+        /* Estilos alineados a la captura de pantalla */
+        .fila-campos { display: flex; align-items: center; margin-bottom: 5px; gap: 10px; }
+        .fila-campos label { font-size: 16px; color: #333; width: 60px; text-align: right; margin-right: 5px;}
+        .fila-campos input { font-size: 15px; padding: 4px; border: 1px solid #008000; color: #333; flex: 1; }
         .input-readonly { background-color: #f9f9f9; pointer-events: none; }
 
         /* Tabla verde de captura del Auditor */
-        .tabla-confirmacion { width: 100%; margin-top: 30px; border-collapse: collapse; text-align: center; }
+        .tabla-confirmacion { width: 100%; margin-top: 20px; border-collapse: collapse; text-align: center; }
         .tabla-confirmacion th { background-color: #008000; color: white; padding: 5px; border: 1px solid #006600;}
-        .tabla-confirmacion td { padding: 10px; background-color: #e6ffe6; border: 1px solid #008000; }
-        .tabla-confirmacion input { width: 90%; border: 2px solid #333; padding: 5px; font-size: 16px; text-align: center; }
+        .tabla-confirmacion td { padding: 8px; background-color: #e6ffe6; border: 1px solid #008000; }
+        .tabla-confirmacion input { width: 90%; border: 2px solid #333; padding: 4px; font-size: 15px; text-align: center; }
         
+        /* Tooltip simple */
+        .tooltip-ayuda { cursor: help; font-size: 14px; background: white; color: #008000; border-radius: 50%; padding: 0 4px; margin-left: 5px; font-weight: bold; }
+
+        /* Botones */
+        .btn-nuevo {
+            background-color: #2e602e;
+            color: white;
+            padding: 6px 15px;
+            border: none;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            float: right;
+            margin-top: 5px;
+        }
+        .btn-nuevo:hover { background-color: #1a4f1a; }
+
         .btn-guardar { 
             background-color: #1a4f1a; 
             color: white; 
-            padding: 12px 50px; 
+            padding: 10px 40px; 
             border: none; 
             font-size: 18px; 
             cursor: pointer; 
             font-weight: bold; 
-            margin-top: 30px; 
+            margin-top: 50px; 
             display: block;
             margin-left: auto;
             margin-right: auto;
+            clear: both;
         }
         .btn-guardar:hover { background-color: #0d2b0d; }
     </style>
@@ -73,7 +99,8 @@
 
     <!-- LADO IZQUIERDO: EL LISTADO -->
     <div class="columna-izquierda">
-        <h3>Registros a Inspeccionar</h3>
+        <h3>Registros a verificar</h3>
+        <h4>Seleccione un item para visualizar y verificar información</h4>
         <table class="tabla-listado">
             <thead>
                 <tr>
@@ -83,14 +110,10 @@
                 </tr>
             </thead>
             <tbody>
-                <!-- Django itera sobre los registros extraídos de SQL Server -->
                 {% for item in registros %}
-                
-                <!-- El enlace apunta a tu URL 'detalle' pasando el id del modelo -->
-                <tr class="fila-item" onclick="window.location='{% url 'listado:detalle' item.id %}'">
+                <!-- Ajuste: Enviamos el ID por el método GET a la vista 'inicio' -->
+                <tr class="fila-item" onclick="window.location='{% url 'listado:inicio' %}?item_id={{ item.id }}'">
                     <td style="color: #006600; font-weight: bold;">{{ item.Item }}</td>
-                    
-                    <!-- Condicional lógico de Prioridad -->
                     <td>
                         {% if item.Prioridad == 1 %}
                             <span style="color: red; font-weight: bold;">URGENTE</span>
@@ -100,12 +123,8 @@
                             {{ item.Prioridad }}
                         {% endif %}
                     </td>
-                    
-                    <!-- Formateo de fecha y hora -->
                     <td>{{ item.DateT|date:"n/j/Y g:i A" }}</td>
                 </tr>
-                
-                <!-- Mensaje de seguridad por si la base de datos está vacía -->
                 {% empty %}
                 <tr>
                     <td colspan="3" style="padding: 20px; color: #666;">No hay registros pendientes.</td>
@@ -115,24 +134,26 @@
         </table>
     </div>
 
-    <!-- LADO DERECHO: LIENZO EN BLANCO -->
+    <!-- LADO DERECHO: DETALLE -->
     <div class="columna-derecha">
-        <h2 style="color: #aaa; text-align: center;">
-            {% if detalle %}
+       
             <div class="formulario-contenedor">
-                <form method="POST" action="{% url 'listado:inicio' %}">
-                    {% csrf_token %}
+                <!-- Se previene el envío real del formulario temporalmente -->
+                <form id="form-captura" onsubmit="event.preventDefault(); alert('Botón Guardar presionado. Acción pendiente de definir en DB.');">
                     
-                    <!-- ID oculto para identificar el registro a actualizar -->
-                    <input type="hidden" name="item_id" value="{{ detalle.id_T }}">
-                    
-                    <div class="caja-info">
+                    <div class="fila-campos">
                         <label>Item:</label>
                         <input type="text" value="{{ detalle.Item }}" class="input-readonly" readonly>
                     </div>
-                    <div class="caja-info">
+                    <div class="fila-campos">
+                        <label>Prov.:</label>
+                        <input type="text" value="{{ detalle.Supplier }}" class="input-readonly" readonly>
+                    </div>
+                    <div class="fila-campos">
                         <label>Fecha:</label>
                         <input type="text" value="{{ detalle.DateT|date:'n/j/Y g:i A' }}" class="input-readonly" readonly>
+                        <label style="width: auto;">Qty:</label>
+                        <input type="text" value="{{ detalle.qty }}" class="input-readonly" readonly style="width: 100px; flex: none;">
                     </div>
 
                     <!-- Campos de captura para el Auditor -->
@@ -140,28 +161,27 @@
                         <thead>
                             <tr>
                                 <th>Nº</th>
-                                <th>FECHA M.</th>
+                                <th>FECHA M. <span class="tooltip-ayuda" title="Formato: mes-dia-año (sin guiones)">&#9432;</span></th>
                                 <th>Cantidad</th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr>
                                 <td style="font-weight: bold; color: #006600;">1</td>
-                                <td><input type="text" name="fecha_auditor" placeholder="MM-DD-YYYY" required></td>
+                                <td><input type="text" name="fecha_auditor" required></td>
                                 <td><input type="number" name="cantidad_auditor" required></td>
                             </tr>
                         </tbody>
                     </table>
 
+                    <!-- Botón Limpiar (Nuevo) -->
+                    <button type="button" class="btn-nuevo" onclick="window.location='{% url 'listado:inicio' %}'">Nuevo</button>
+
+                    <!-- Botón Guardar -->
                     <button type="submit" class="btn-guardar">Guardar</button>
                 </form>
             </div>
-        {% else %}
-            <h2 style="color: #aaa; text-align: center; margin-top: 20%;">
-                Seleccione un ítem de la izquierda para comenzar su inspección.
-            </h2>
-        {% endif %}
-        </h2>
+        
     </div>
 
 </body>
