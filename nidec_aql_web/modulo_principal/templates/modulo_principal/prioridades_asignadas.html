@@ -1,0 +1,108 @@
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Prioridades Asignadas</title>
+    <!-- 1. Estilos separados -->
+    <link rel="stylesheet" href="{% static 'css/prioridades.css' %}">
+</head>
+<body>
+
+    <!-- 1. ENCABEZADO -->
+    <div class="header">
+        <div class="header-logo">Nidec <span>All for dreams</span></div>
+        
+        <!-- BOTÓN ACTUALIZAR: Refresca la página para que Django vuelva a leer la sesión temporal -->
+        <button class="btn-actualizar" onclick="window.location.reload();">Actualizar</button>
+        
+        <div class="titulo-derecha">MOTORES REYNOSA</div>
+    </div>
+
+    <!-- 2. SECCIÓN MEDIA (Lienzo blanco y cajas de texto) -->
+    <div class="contenedor-medio">
+        <div class="columna-izquierda">
+            
+            <fieldset>
+                <legend>Registro Seleccionado</legend>
+                <div class="fila-inputs">
+                    <div class="caja-input">
+                        <label>Id</label>
+                        <!-- Estas cajas están vacías por defecto, se llenarán con JavaScript -->
+                        <input type="text" id="caja_id" style="width: 60px;" readonly>
+                    </div>
+                    <div class="caja-input">
+                        <label>Item</label>
+                        <input type="text" id="caja_item" style="width: 250px;" readonly>
+                    </div>
+                    <button class="btn-inspeccionar">Inspeccionar</button>
+                </div>
+            </fieldset>
+
+            <div class="lienzo-blanco">
+                <!-- Simulando los recuadros verdes que se ven en la esquina de la imagen -->
+                <table class="cuadricula-indicadores">
+                    <tr><td class="bg-verde"></td><td class="bg-verde"></td></tr>
+                    <tr><td class="bg-verde"></td><td class="bg-blanco"></td></tr>
+                </table>
+            </div>
+
+        </div>
+
+        <!-- 3. INDICADORES DE PRIORIDAD LATERALES -->
+        <div class="columna-derecha">
+            <div class="caja-urgente">URGENTE</div>
+            <div class="caja-normal">NORMAL</div>
+        </div>
+    </div>
+
+    <!-- 4. SECCIÓN INFERIOR (La tabla de inspecciones) -->
+    <div class="titulo-tabla">En proceso de Inspeccion:</div>
+    <div class="contenedor-tabla">
+        <table class="tabla-proceso">
+            <thead>
+                <tr>
+                    <th>IdPrincipal</th>
+                    <th>IdSubItem</th>
+                    <th>FM_LPN</th>
+                    <th>DateT</th>
+                    <th>UOm</th>
+                    <th>Item</th>
+                    <th>SubT_Car</th>
+                    <th>Supplier</th>
+                    <th>Prioridad</th>
+                </tr>
+            </thead>
+            <tbody>
+                <!-- Django itera sobre los registros guardados en la memoria de la sesión -->
+                {% for fila in inspecciones %}
+                
+                <!-- El evento onclick llama a JS para enviar los datos a las cajas superiores -->
+                <tr onclick="cargarRegistro('{{ fila.IdPrincipal }}', '{{ fila.Item }}')">
+                    <td style="background-color: #008000; color: white;">{{ fila.IdPrincipal }}</td>
+                    <td>{{ fila.IdSubItem }}</td>
+                    <td>{{ fila.FM_LPN }}</td>
+                    <td>{{ fila.DateT|date:"n/j/Y" }}</td>
+                    <td>{{ fila.UOm }}</td>
+                    <td>{{ fila.Item }}</td>
+                    <td>{{ fila.SubT_Car }}</td>
+                    <td>{{ fila.Supplier }}</td>
+                    <td>{{ fila.Prioridad }}</td>
+                </tr>
+                
+                {% empty %}
+                <!-- Mensaje visible hasta que el usuario guarde algo en Módulo 1 y presione Actualizar -->
+                <tr>
+                    <td colspan="9" style="text-align: center; padding: 20px; color: #666;">
+                        Haga clic en 'Actualizar' para cargar la información almacenada en proceso.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    </script>
+        // Función para cargar los datos del registro seleccionado en las cajas de texto
+            <script src="{% static 'js/prioridades.js' %}"></script>

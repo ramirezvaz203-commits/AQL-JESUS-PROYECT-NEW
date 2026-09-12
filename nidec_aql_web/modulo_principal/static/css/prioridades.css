@@ -1,0 +1,78 @@
+body { 
+            font-family: Arial, sans-serif; 
+            background-color: #f4f4f4; 
+            margin: 0; 
+            padding: 15px; 
+        }
+
+        /* --- ENCABEZADO --- */
+        .header { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            border-bottom: 4px solid #008000; 
+            padding-bottom: 10px; 
+            margin-bottom: 20px; 
+        }
+        .header-logo { color: #008000; font-size: 24px; font-style: italic; font-weight: bold; }
+        .header-logo span { font-size: 14px; color: #333; font-style: normal; display: block; }
+        
+        .btn-actualizar { 
+            padding: 8px 30px; 
+            font-weight: bold; 
+            border: 2px solid #333; 
+            background-color: white; 
+            cursor: pointer; 
+            font-size: 14px;
+        }
+        .btn-actualizar:hover { background-color: #e0e0e0; }
+        .titulo-derecha { font-weight: bold; font-size: 16px; }
+
+        /* --- CONTENEDOR CENTRAL --- */
+        .contenedor-medio { display: flex; gap: 20px; }
+        .columna-izquierda { flex: 1; }
+        
+        /* Fieldset "Registro Seleccionado" */
+        fieldset { border: 1px solid #999; padding: 15px; margin-bottom: 10px; }
+        legend { color: #555; font-size: 14px; }
+        
+        .fila-inputs { display: flex; align-items: flex-end; gap: 15px; }
+        .caja-input { display: flex; flex-direction: column; }
+        .caja-input label { font-size: 12px; margin-bottom: 2px; }
+        .caja-input input { padding: 4px; border: 1px solid #999; height: 18px; }
+        
+        .btn-inspeccionar { 
+            padding: 6px 15px; 
+            font-weight: bold; 
+            border: 1px solid #999; 
+            cursor: pointer; 
+            height: 30px;
+            margin-left: 20px;
+        }
+
+        /* Lienzo blanco central con los cuadros verdes */
+        .lienzo-blanco { 
+            background: white; 
+            border: 1px solid #999; 
+            height: 250px; 
+            padding: 10px; 
+            margin-bottom: 20px; 
+        }
+        .cuadricula-indicadores { border-collapse: collapse; }
+        .cuadricula-indicadores td { width: 60px; height: 20px; border: 1px solid #333; }
+        .bg-verde { background-color: #008000; }
+        .bg-blanco { background-color: white; }
+
+        /* Columna derecha (Indicadores de Prioridad) */
+        .columna-derecha { width: 150px; display: flex; flex-direction: column; }
+        .caja-urgente { background-color: #cc0000; color: white; text-align: center; font-weight: bold; padding: 12px; border: 1px solid #999; border-bottom: none; font-size: 18px;}
+        .caja-normal { background-color: white; color: #333; text-align: center; font-weight: bold; padding: 12px; border: 1px solid #999; font-size: 18px;}
+
+        /* --- TABLA INFERIOR --- */
+        .titulo-tabla { margin-bottom: 5px; font-size: 14px; font-weight: bold;}
+        .contenedor-tabla { overflow-x: auto; background: white; border: 1px solid #999; }
+        
+        .tabla-proceso { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+        .tabla-proceso th { background-color: #008000; color: white; padding: 6px; border-right: 1px solid #ccc; font-weight: normal; }
+        .tabla-proceso td { padding: 6px; border-right: 1px solid #eee; border-bottom: 1px solid #eee; cursor: pointer; }
+        .tabla-proceso tr:hover { background-color: #e6ffe6; }
