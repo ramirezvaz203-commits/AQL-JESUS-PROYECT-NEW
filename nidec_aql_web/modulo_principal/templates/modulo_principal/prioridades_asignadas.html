@@ -76,7 +76,7 @@
             </thead>
             <tbody>
                 <!-- Django itera sobre los registros guardados en la memoria de la sesión -->
-                {% for fila in inspecciones %}
+                {% for fila in inspecciones_pendientes %}
                 
                 <!-- El evento onclick llama a JS para enviar los datos a las cajas superiores -->
                 <tr onclick="cargarRegistro('{{ fila.IdPrincipal }}', '{{ fila.Item }}')">
@@ -88,7 +88,14 @@
                     <td>{{ fila.Item }}</td>
                     <td>{{ fila.SubT_Car }}</td>
                     <td>{{ fila.Supplier }}</td>
-                    <td>{{ fila.Prioridad }}</td>
+                    <td>{%if fila.Prioridad == 1 %}
+                            <span style="color: red; font-weight: bold;">URGENTE</span>
+                        {% elif fila.Prioridad == 2 %}
+                           <span style="color: black">NORMAL</span>
+                        {% else %}
+                            {{ fila.Prioridad }}
+                        {% endif %}
+                    </td>
                 </tr>
                 
                 {% empty %}
@@ -104,5 +111,6 @@
     </div>
 
     </script>
-        // Función para cargar los datos del registro seleccionado en las cajas de texto
             <script src="{% static 'js/prioridades.js' %}"></script>
+</body>
+</html>

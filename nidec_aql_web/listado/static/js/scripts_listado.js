@@ -8,13 +8,37 @@ document.addEventListener('DOMContentLoaded', function() {
     form.addEventListener('submit', function(event) {
         event.preventDefault(); // Detiene el guardado real por ahora
         
-        // Aquí iría tu lógica futura de guardado (por ejemplo, Fetch/AJAX hacia Django)
-        // ...
+// A. Empaquetar automáticamente todos los datos del formulario 
+        // (Esto incluye la fecha, cantidad y el token de seguridad CSRF)
+        const formData = new FormData(form);
 
-        // Mostrar el cuadro de diálogo
-        modal.style.display = 'flex';
+        // Extraemos el token de seguridad que Django inyectó en el HTML
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+        // B. Enviar los datos a Django sin recargar la página (AJAX)
+        // form.action lee la URL que le pusiste a tu etiqueta form (ej. '{% url 'listado:inicio' %}')
+        fetch(form.action, {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest', // Le dice a Django que es una petición silenciosa
+                'X-CSRFToken': csrfToken // Incluye el token de seguridad para que Django acepte la petición
+            }
+
+        })
+        .then(response => response.json())
+        .then(data => {
+            if(data.status === 'success') {
+                // Si Django guardó todo bien, mostramos el modal de éxito
+                modal.style.display = 'flex';
+            }
+        })
+        .catch(error => {
+            alert("Hubo un error al guardar.");
+            console.error(error);
+        });
     });
-
+    
     // 2. Acción para quedarse en la página
     btnQuedar.addEventListener('click', function() {
         // Lee la URL del atributo data-url del botón y redirige

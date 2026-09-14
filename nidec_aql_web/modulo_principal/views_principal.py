@@ -4,8 +4,12 @@ def prioridades_asignadas_view(request):
     items_auditados = request.session.get('items_auditados', {})
     inspecciones_pendientes = []
 
-    for id_principal_str, datos_temp in items_auditados.items():
-        original = MaterialInspec.objects.filter(pk=id_principal_str).first()
+    for id_principal, datos_temp in items_auditados.items():
+
+        if not str(id_principal).isdigit():
+            continue
+            
+        original = MaterialInspec.objects.filter(pk=id_principal).first()
 
         if original:
             # 3. Ensamblamos la fila combinando la Base de Datos y la Sesión
@@ -16,10 +20,9 @@ def prioridades_asignadas_view(request):
                 'DateT': original.DateT,                # De la BD
                 'UOm': original.UOm,                          # Fijo o extraído de un campo UOM
                 'Item': original.Item,                  # De la BD
-                'SubT_Car': datos_temp['SubTcar'],      # De la sesión (Auditor)
-                'Supplier': original.Supplier           # De la BD
+                'SubT_Car': datos_temp['SubT_Car'],      # De la sesión (Auditor)
+                'Supplier': original.Supplier,
+                'Prioridad': original.Prioridad           # De la BD
             })
-
-    return render(request, 'modulo_principal/prioridades_asignadas.html', {
-        'inspecciones': inspecciones_pendientes
-    })
+    inspecciones_pendientes.reverse()  # Para mostrar primero las más recientes
+    return render(request, 'modulo_principal/prioridades_asignadas.html',{'inspecciones_pendientes': inspecciones_pendientes})
