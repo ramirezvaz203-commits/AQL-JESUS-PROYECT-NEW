@@ -1,13 +1,28 @@
 document.addEventListener('DOMContentLoaded', function() {
     const form = document.getElementById('form-captura');
     const modal = document.getElementById('modal-confirmacion');
+    const modalAlerta = document.getElementById('modal-alerta-cantidad');
+    const btnCerrarAlerta = document.getElementById('btn-cerrar-alerta');
     const btnQuedar = document.getElementById('btn-quedar');
     const btnInspecciones = document.getElementById('btn-inspecciones');
 
     // 1. Interceptar el evento de Guardar
-    form.addEventListener('submit', function(event) {
+    form.addEventListener('submit', function(event) 
+    {
+
         event.preventDefault(); // Detiene el guardado real por ahora
+
+        const qtyOriginal = document.getElementById('qty_original').value;
+        const qtyCapturada = document.querySelector('[name=cantidad_auditor]').value;
+
+
+        // Validación: Si la cantidad capturada no coincide con la original, mostrar alerta y no enviar
+        if (Number(qtyCapturada) !== Number(qtyOriginal)) {
+            modalAlerta.style.display = 'flex';
+            return; // Salir de la función sin enviar el formulario
+        }
         
+
 // A. Empaquetar automáticamente todos los datos del formulario 
         // (Esto incluye la fecha, cantidad y el token de seguridad CSRF)
         const formData = new FormData(form);
@@ -38,6 +53,10 @@ document.addEventListener('DOMContentLoaded', function() {
             console.error(error);
         });
     });
+
+    btnCerrarAlerta.addEventListener('click', function() {
+        modalAlerta.style.display = 'none';
+    });
     
     // 2. Acción para quedarse en la página
     btnQuedar.addEventListener('click', function() {
@@ -52,4 +71,6 @@ document.addEventListener('DOMContentLoaded', function() {
         const urlInspecciones = this.getAttribute('data-url');
         window.location.href = urlInspecciones;
     });
+
+
 });

@@ -50,6 +50,15 @@ body {
             margin-left: 20px;
         }
 
+        .btn-actualizarbajo { 
+            padding: 6px 15px; 
+            font-weight: bold; 
+            border: 1px solid #999; 
+            cursor: pointer; 
+            height: 30px;
+            margin-left: 20px;
+        }
+
         /* Lienzo blanco central con los cuadros verdes */
         .lienzo-blanco { 
             background: white; 

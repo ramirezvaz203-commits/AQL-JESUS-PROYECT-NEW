@@ -65,7 +65,7 @@
                     <label>Fecha:</label>
                     <input type="text" value="{{ detalle.DateT|date:'n/j/Y g:i A' }}" class="input-readonly" readonly>
                     <label style="width: auto;">Qty:</label>
-                    <input type="text" value="{{ detalle.qty }}" class="input-readonly" readonly style="width: 100px; flex: none;">
+                    <input type="text" id="qty_original" value="{{ detalle.qty }}" class="input-readonly" readonly style="width: 100px; flex: none;">
                 </div>
 
                 <!-- Campos de captura para el Auditor -->
@@ -106,6 +106,23 @@
                 <!-- URL placeholder para el submodulo "Inspecciones" que aún no creas -->
                 <button type="button" id="btn-inspecciones" class="btn-modal btn-verde" data-url="{% url 'modulo_principal:prioridades' %}">
                     Ir a Inspecciones
+                </button>
+            </div>
+        </div>
+    </div>
+    <div id="modal-alerta-cantidad" class="modal-fondo">
+        <div class="modal-contenido">
+            <!-- Título en rojo para llamar la atención -->
+            <h2 style="color: #cc0000; margin-bottom: 20px;">¡Atención!</h2>
+            
+            <p style="font-size: 16px; color: #333; margin-bottom: 25px;">
+                Las cantidades no coinciden, por favor verifique.
+            </p>
+            
+            <div class="modal-botones" style="justify-content: center;">
+                <!-- Un solo botón para cerrar la advertencia -->
+                <button type="button" id="btn-cerrar-alerta" class="btn-modal btn-gris">
+                    Aceptar
                 </button>
             </div>
         </div>
