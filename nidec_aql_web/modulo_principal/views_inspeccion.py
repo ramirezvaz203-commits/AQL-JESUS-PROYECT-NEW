@@ -5,8 +5,10 @@ from datetime import datetime
 from modulo_principal.models import caracteristicas
 from listado.models import MaterialInspec # Tu modelo base de recibos
 from modulo_principal.utils import obtener_muestra_aql
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404
 
-def inspeccion_fase3_view(request, id_principal):
+def inspeccion_view(request, id_principal):
     # 1. Recuperar la información base del ítem (desde SQL o desde la sesión)
     registro_base = MaterialInspec.objects.filter(id=id_principal).first()
     
@@ -54,4 +56,69 @@ def inspeccion_fase3_view(request, id_principal):
         'malos_visuales': 0
     }
     
-    return render(request, 'modulo_principal/fase3_inspeccion.html', context)
+    return render(request, 'modulo_principal/inspeccion.html', context)
+
+def evaluar_medicion_ajax(request):
+    """
+    Recibe la medición vía AJAX, evalúa si es medible o visual,
+    compara contra tolerancias y actualiza los contadores en la sesión.
+    """
+    if request.method == 'POST':
+        caracteristica_id = request.POST.get('caracteristica_id')
+        valor_capturado = request.POST.get('valor_capturado') # Lectura del auditor o 'bueno'/'malo'
+        id_principal = request.POST.get('id_principal')
+
+        # 1. Obtener la característica de la base de datos
+        carac = get_object_or_404(caracteristicas, pk=caracteristica_id)
+
+        # 2. Identificar si es MEDIBLE o VISUAL
+        es_medible = carac.categoria.upper() == 'MEDIBLE'
+        
+        resultado = "aceptada"
+        
+        if es_medible:
+            try:
+                val = float(valor_capturado)
+                # Ejemplo de validación: Rango entre (menos) y (mas) o valor nominal + tolerancia
+                # Ajusta esta lógica según cómo guardes tus límites en tu BD de SQL Server
+                limite_min = -float(carac.menos) if carac.menos else 0.0
+                limite_max = float(carac.mas) if carac.mas else 0.0
+                
+                # Validación simple de ejemplo (Valor dentro de tolerancia)
+                if not (limite_min <= val <= limite_max):
+                    resultado = "rechazada"
+            except ValueError:
+                resultado = "rechazada"
+        else:
+            # Característica VISUAL ('bueno' o 'malo')
+            if str(valor_capturado).lower() == 'malo':
+                resultado = "rechazada"
+
+        # 3. Actualizar contadores de componentes malos en la sesión temporal
+        if 'inspecciones_proceso' not in request.session:
+            request.session['inspecciones_proceso'] = {}
+        
+        if str(id_principal) not in request.session['inspecciones_proceso']:
+            request.session['inspecciones_proceso'][str(id_principal)] = {
+                'malos_medibles': 0,
+                'malos_visuales': 0
+            }
+
+        if resultado == "rechazada":
+            if es_medible:
+                request.session['inspecciones_proceso'][str(id_principal)]['malos_medibles'] += 1
+            else:
+                request.session['inspecciones_proceso'][str(id_principal)]['malos_visuales'] += 1
+            
+            request.session.modified = True
+
+        # 4. Retornar respuesta JSON para el JavaScript
+        return JsonResponse({
+            'status': 'success',
+            'categoria': 'MEDIBLE' if es_medible else 'VISUAL',
+            'resultado': resultado,
+            'malos_medibles': request.session['inspecciones_proceso'][str(id_principal)]['malos_medibles'],
+            'malos_visuales': request.session['inspecciones_proceso'][str(id_principal)]['malos_visuales']
+        })
+
+    return JsonResponse({'status': 'error', 'message': 'Método no permitido'}, status=400)

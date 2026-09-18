@@ -15,7 +15,7 @@
         <div class="header-logo">Nidec <span>All for dreams</span></div>
         
         <!-- BOTÓN ACTUALIZAR: Refresca la página para que Django vuelva a leer la sesión temporal -->
-        <button class="btn-actualizar" onclick="window.location.reload();">Actualizar</button>
+        <button class="btn-actualizar" onclick="window.location='{% url 'main:index' %}'">Menu Principal</button>
         
         <div class="titulo-derecha">MOTORES REYNOSA</div>
     </div>
@@ -36,7 +36,7 @@
                         <label>Item</label>
                         <input type="text" id="caja_item" style="width: 250px;" readonly>
                     </div>
-                    <button class="btn-inspeccionar">Inspeccionar</button> <button class="btn-actualizarbajo" onclick="window.location.reload();">Cambiar Item</button>
+                    <button type="button" id="btn_inspeccionar" class="btn-inspeccionar" data-url-base="{% url 'modulo_principal:inspeccion' 0 %}">Inspeccionar</button> <button class="btn-actualizarbajo" onclick="window.location.reload();">Cambiar Item</button>
                 </div>
             </fieldset>
 

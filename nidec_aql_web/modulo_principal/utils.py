@@ -15,7 +15,7 @@ def obtener_muestra_aql(cantidad_lote, nivel_aql):
     # Límites superiores de cada rango de lote según la tabla (2 to 8, 9 to 15, etc.)
     limites_lote = [
         8, 15, 25, 50, 90, 150, 280, 500, 1200, 
-        3200, 10000, 35000, 150000, 500000, float('inf')
+        3200, 10000, 35000, 150000, 500000, float('inf') 
     ]
     
     # Mapeo de niveles AQL a sus respectivas muestras por rango.

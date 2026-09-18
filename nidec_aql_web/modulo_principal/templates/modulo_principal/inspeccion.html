@@ -1,0 +1,158 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Inspección AQL - Nidec</title>
+    <link rel="stylesheet" href="{% static 'css/inspeccion.css' %}">
+</head>
+<body>
+    <div class="contenedor-principal">
+        <!-- ENCABEZADO -->
+        <div class="encabezado">
+            <h2>MOTORES REYNOSA - DATOS DEL LOTE</h2>
+            <button class="btn-salida" onclick="window.location.href='{% url 'modulo_principal:prioridades' %}'">Salida</button>
+        </div>
+
+        <!-- CUERPO DE INSPECCIÓN (3 COLUMNAS) -->
+        <div class="cuerpo-inspeccion">
+            
+            <!-- Columna Izquierda: Información Estática y AQL -->
+            <div class="columna col-izq">
+                <div class="campo">
+                    <label>Auditor:</label>
+                    <input type="text" value="{{ auditor }}" readonly class="input-readonly">
+                </div>
+                <div class="campo">
+                    <label>Número de Parte:</label>
+                    <input type="text" value="{{ num_parte }}" readonly class="input-readonly">
+                </div>
+                <div class="campo">
+                    <label>Proveedor:</label>
+                    <input type="text" value="{{ proveedor }}" readonly class="input-readonly">
+                </div>
+                <div class="campo">
+                    <label>Fecha de Inspección:</label>
+                    <input type="text" value="{{ fecha_inspeccion }}" readonly class="input-readonly">
+                </div>
+                
+                <div class="niveles-aql">
+                    <p><strong>AQL Medible:</strong> {{ aql_medible }}</p>
+                    <p><strong>AQL Visual:</strong> {{ aql_visual }}</p>
+                </div>
+
+                <div class="botones-multimedia">
+                    <button type="button" class="btn-secundario" id="btn-dibujo">Dibujo</button>
+                    <button type="button" class="btn-secundario">Imagen</button>
+                </div>
+            </div>
+
+            <!-- Columna Central: Captura del Auditor y Contadores -->
+            <div class="columna col-centro">
+                <form id="form-inspeccion">
+                    <div class="campo">
+                        <label>No. LOTE (Asignar):</label>
+                        <input type="text" id="no_lote" name="no_lote" placeholder="Ingrese el Lote" required>
+                    </div>
+                    
+                    <div class="campo">
+                        <label>UOM (Asignar):</label>
+                        <select id="tipo_uom" name="tipo_uom" required>
+                            <option value="" disabled selected>Seleccione...</option>
+                            <option value="Piezas">Piezas</option>
+                            <option value="Libras">Libras</option>
+                            <option value="Pies">Pies</option>
+                            <option value="Galones">Galones</option>
+                            <option value="Mililitros">Mililitros</option>
+                            <option value="Onzas">Onzas</option>
+                        </select>
+                    </div>
+
+                    <div class="campo">
+                        <label>Cantidad de Lote:</label>
+                        <input type="text" value="{{ cantidad_lote }}" readonly class="input-readonly">
+                    </div>
+                    
+                    <div class="campo">
+                        <label>MUESTRA Medible:</label>
+                        <input type="text" id="muestra_medible_val" value="{{ muestra_medible }}" readonly class="input-readonly destacada">
+                    </div>
+                    
+                    <div class="campo">
+                        <label>MUESTRA Visual:</label>
+                        <input type="text" value="{{ muestra_visual }}" readonly class="input-readonly destacada">
+                    </div>
+                </form>
+
+                <div class="contadores-malos">
+                    <h3>COMPONENTES MALOS</h3>
+                    <div class="marcadores">
+                        <div>
+                            <span>Medibles</span>
+                            <span class="numero" id="malos-medibles">{{ malos_medibles }}</span>
+                        </div>
+                        <div>
+                            <span>Visuales</span>
+                            <span class="numero" id="malos-visuales">{{ malos_visuales }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Columna Derecha: Lista de Características y Panel Dinámico de Medición -->
+            <div class="columna col-der">
+                <h3>Características a Evaluar</h3>
+                <div class="lista-caracteristicas" id="lista-caracteristicas">
+                    {% for car in caracteristicas %}
+                        <div class="item-caracteristica" 
+                             data-id="{{ car.id }}" 
+                             data-nombre="{{ car.caracteristica }}"
+                             data-min="{{ car.menos|default:0 }}" 
+                             data-max="{{ car.mas|default:0 }}"
+                             data-categoria="{{ car.categoria }}">
+                            <strong>{{ car.caracteristica }}</strong><br>
+                            <small style="color: #666;">(Min: {{ car.menos|default:"None" }} / Max: {{ car.mas|default:"None" }})</small>
+                        </div>
+                    {% empty %}
+                        <p class="texto-vacio">No se encontraron características.</p>
+                    {% endfor %}
+                </div>
+                
+                <div class="acciones-evaluacion">
+                    <button type="button" class="btn-primario" id="btn-iniciar-verificacion" disabled>Iniciar Verificación</button>
+                </div>
+
+                <!-- RECUADRO DINÁMICO DE MEDICIÓN (Desplegado a la derecha al iniciar verificación) -->
+                <div id="panel-medicion" class="panel-medicion oculto">
+                    <div class="titulo-medicion">
+                        Verificando: <span id="lbl-nombre-carac">---</span>
+                    </div>
+                    <div class="progreso-medicion">
+                        Progreso: <span id="contador-actual">0</span> / <span id="contador-total">0</span>
+                    </div>
+                    
+                    <div class="limites-contenedor">
+                        <div class="campo-limite">
+                            <label>MÍNIMO</label>
+                            <input type="text" id="val_minimo" readonly class="input-readonly">
+                        </div>
+                        <div class="campo-limite">
+                            <label>MÁXIMO</label>
+                            <input type="text" id="val_maximo" readonly class="input-readonly">
+                        </div>
+                    </div>
+
+                    <div class="campo-lectura">
+                        <label>LECTURA REAL:</label>
+                        <input type="number" step="0.001" id="input_lectura" placeholder="Ingrese medida">
+                        <button type="button" id="btn-continuar-medicion" class="btn-continuar">&gt;&gt; Continuar</button>
+                    </div>
+                </div>
+            </div>
+            
+        </div>
+    </div>
+    
+    <script src="{% static 'js/inspeccion.js' %}"></script>
+</body>
+</html>

@@ -14,10 +14,10 @@ SELECT  [id_parte]
       ,[Numero_Parte]
       ,[caracteristica]
       ,[mas]
-      ,[menos]
+      ,[menos] 
       ,[met_inspeccion]
       ,[categoria]
-  FROM [mr_roca].[Almacen].[tblrec_caracteristicas] WHERE Numero_Parte = 'S457416160000'
+  FROM [mr_roca].[Almacen].[tblrec_caracteristicas] WHERE Numero_Parte = 'X677246980000'
 
   SELECT * FROM [mr_roca].[Almacen].[tblrec_caracteristicas] WHERE Numero_Parte like '%L%'
 

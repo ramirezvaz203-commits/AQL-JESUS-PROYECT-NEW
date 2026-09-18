@@ -12,5 +12,27 @@ document.addEventListener('DOMContentLoaded', function() {
             cajaItem.value = itemNum;
         }
     };
-    
+
+    // NUEVA LÓGICA: Acción del botón Inspeccionar
+    const btnInspeccionar = document.getElementById('btn_inspeccionar');
+    const cajaId = document.getElementById('caja_id');
+
+    if (btnInspeccionar) {
+        btnInspeccionar.addEventListener('click', function() {
+            const idSeleccionado = cajaId.value.trim();
+
+            if (idSeleccionado) {
+                // Extrae la ruta de Django y cambia el comodín '/0/' por el ID real
+                let urlBase = this.getAttribute('data-url-base');
+                let urlDestino = urlBase.replace('/0/', '/' + idSeleccionado + '/');
+                
+                // Ejecuta la redirección hacia inspeccion.html
+                window.location.href = urlDestino;
+            } else {
+                // Candado de seguridad si intentan avanzar sin seleccionar un ítem
+                alert("Por favor, seleccione un registro de la tabla inferior dando doble clic antes de iniciar la inspección.");
+            }
+        });
+    }
 });
+    
