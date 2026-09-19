@@ -1,6 +1,7 @@
 
 use prueba_jesus;
 
+select * from dbo.tblrec_caracteristicas; 
 
 select * from Almacen.tbl_usuarios;
 
@@ -19,7 +20,7 @@ SELECT  [id_parte]
       ,[categoria]
   FROM [mr_roca].[Almacen].[tblrec_caracteristicas] WHERE Numero_Parte = 'X677246980000'
 
-  SELECT * FROM [mr_roca].[Almacen].[tblrec_caracteristicas] WHERE Numero_Parte like '%L%'
+  SELECT * FROM [mr_roca].[Almacen].[tblrec_caracteristicas] WHERE categoria = 'MEDIBLE'
 
 
   SELECT TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME

@@ -1,0 +1,28 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <link rel="stylesheet" href="{% static 'css/mediciones.css' %}">
+</head>
+<body>
+    {% csrf_token %}
+    <input type="hidden" id="url-evaluar" value="{% url 'modulo_principal:evaluar_medicion' %}">
+    <div class="tarjeta-medicion">
+        <div class="fila-superior">
+            <span class="titulo">Verificando: <span id="lbl-nombre"></span></span>
+            <span class="progreso">Progreso: <span id="lbl-actual">0</span> / <span id="lbl-total">0</span></span>
+        </div>
+        <div class="limites">
+            <div><label>MÍNIMO</label><input type="text" id="val-min" readonly></div>
+            <div><label>MÁXIMO</label><input type="text" id="val-max" readonly></div>
+        </div>
+        <div class="lectura">
+            <label>LECTURA REAL:</label>
+            <input type="number" step="0.001" id="input-lectura" autofocus>
+        </div>
+        <button id="btn-continuar">>> Continuar</button>
+    </div>
+    <script src="{% static 'js/mediciones.js' %}"></script>
+</body>
+</html>

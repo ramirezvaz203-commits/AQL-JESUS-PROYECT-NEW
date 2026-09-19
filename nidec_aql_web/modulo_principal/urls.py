@@ -7,5 +7,8 @@ app_name = 'modulo_principal'
 urlpatterns = [
     path('', views_principal.prioridades_asignadas_view, name='prioridades'),
     path('inspeccion/<int:id_principal>/',views_inspeccion.inspeccion_view, name='inspeccion'),
-    path('inspeccion/evaluar/', views_inspeccion.evaluar_medicion_ajax, name='evaluar_medicion')
+    path('inspeccion/evaluar/', views_inspeccion.evaluar_medicion_ajax, name='evaluar_medicion'),
+    path('inspeccion/panel-medicion/', views_inspeccion.panel_medicion_frame_view, name='panel_medicion_frame'),
+    path('inspeccion/panel-visual/', views_inspeccion.panel_visual_frame_view, name='panel_visual_frame'),
+    path('inspeccion/dictamen/', views_inspeccion.dictamen_final_ajax, name='dictamen_final'),
 ]

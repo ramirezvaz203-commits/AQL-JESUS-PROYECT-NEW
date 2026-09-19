@@ -8,151 +8,112 @@
 </head>
 <body>
     <div class="contenedor-principal">
-        <!-- ENCABEZADO -->
         <div class="encabezado">
             <h2>MOTORES REYNOSA - DATOS DEL LOTE</h2>
             <button class="btn-salida" onclick="window.location.href='{% url 'modulo_principal:prioridades' %}'">Salida</button>
+            <input type="hidden" id="id_principal" value="{{ id_principal }}">
+            <input type="hidden" id="url_medicion" value="{% url 'modulo_principal:panel_medicion_frame' %}">
+            <input type="hidden" id="url_visual" value="{% url 'modulo_principal:panel_visual_frame' %}">
+            <input type="hidden" id="url_dictamen" value="{% url 'modulo_principal:dictamen_final' %}">
         </div>
 
-        <!-- CUERPO DE INSPECCIÓN (3 COLUMNAS) -->
         <div class="cuerpo-inspeccion">
-            
-            <!-- Columna Izquierda: Información Estática y AQL -->
+            <!-- Columna Izquierda: Datos Estáticos -->
             <div class="columna col-izq">
-                <div class="campo">
-                    <label>Auditor:</label>
-                    <input type="text" value="{{ auditor }}" readonly class="input-readonly">
-                </div>
-                <div class="campo">
-                    <label>Número de Parte:</label>
-                    <input type="text" value="{{ num_parte }}" readonly class="input-readonly">
-                </div>
-                <div class="campo">
-                    <label>Proveedor:</label>
-                    <input type="text" value="{{ proveedor }}" readonly class="input-readonly">
-                </div>
-                <div class="campo">
-                    <label>Fecha de Inspección:</label>
-                    <input type="text" value="{{ fecha_inspeccion }}" readonly class="input-readonly">
-                </div>
+                <div class="campo"><label>Auditor:</label><input type="text" value="{{ auditor }}" readonly class="input-readonly"></div>
+                <div class="campo"><label>Número de Parte:</label><input type="text" value="{{ num_parte }}" readonly class="input-readonly"></div>
+                <div class="campo"><label>Proveedor:</label><input type="text" value="{{ proveedor }}" readonly class="input-readonly"></div>
+                <div class="campo"><label>Fecha de Inspección:</label><input type="text" value="{{ fecha_inspeccion }}" readonly class="input-readonly"></div>
                 
                 <div class="niveles-aql">
-                    <p><strong>AQL Medible:</strong> {{ aql_medible }}</p>
-                    <p><strong>AQL Visual:</strong> {{ aql_visual }}</p>
+                    <p>AQL Medible: {{ aql_medible }}</p>
+                    <p>AQL Visual: {{ aql_visual }}</p>
                 </div>
-
                 <div class="botones-multimedia">
-                    <button type="button" class="btn-secundario" id="btn-dibujo">Dibujo</button>
+                    <button type="button" class="btn-secundario">Dibujo</button>
                     <button type="button" class="btn-secundario">Imagen</button>
                 </div>
             </div>
 
-            <!-- Columna Central: Captura del Auditor y Contadores -->
+            <!-- Columna Central: Captura y Contadores -->
             <div class="columna col-centro">
-                <form id="form-inspeccion">
-                    <div class="campo">
-                        <label>No. LOTE (Asignar):</label>
-                        <input type="text" id="no_lote" name="no_lote" placeholder="Ingrese el Lote" required>
-                    </div>
-                    
-                    <div class="campo">
-                        <label>UOM (Asignar):</label>
-                        <select id="tipo_uom" name="tipo_uom" required>
-                            <option value="" disabled selected>Seleccione...</option>
-                            <option value="Piezas">Piezas</option>
-                            <option value="Libras">Libras</option>
-                            <option value="Pies">Pies</option>
-                            <option value="Galones">Galones</option>
-                            <option value="Mililitros">Mililitros</option>
-                            <option value="Onzas">Onzas</option>
-                        </select>
-                    </div>
-
-                    <div class="campo">
-                        <label>Cantidad de Lote:</label>
-                        <input type="text" value="{{ cantidad_lote }}" readonly class="input-readonly">
-                    </div>
-                    
-                    <div class="campo">
-                        <label>MUESTRA Medible:</label>
-                        <input type="text" id="muestra_medible_val" value="{{ muestra_medible }}" readonly class="input-readonly destacada">
-                    </div>
-                    
-                    <div class="campo">
-                        <label>MUESTRA Visual:</label>
-                        <input type="text" value="{{ muestra_visual }}" readonly class="input-readonly destacada">
-                    </div>
-                </form>
+                <div class="campo"><label>No. LOTE (Asignar):</label><input type="text" id="no_lote" placeholder="Ingrese el Lote"></div>
+                <div class="campo">
+                    <label>UOM (Asignar):</label>
+                    <select id="tipo_uom">
+                        <option value="" disabled selected>Seleccione...</option>
+                        <option value="Piezas">Piezas</option>
+                    </select>
+                </div>
+                <div class="campo"><label>Cantidad de Lote:</label><input type="text" value="{{ cantidad_lote }}" readonly class="input-readonly"></div>
+                <div class="campo"><label>MUESTRA Medible:</label><input type="text" id="muestra_medible_val" value="{{ muestra_medible }}" readonly class="input-readonly destacada"></div>
+                <div class="campo"><label>MUESTRA Visual:</label><input type="text" id="muestra_visual_val" value="{{ muestra_visual }}" readonly class="input-readonly destacada"></div>
 
                 <div class="contadores-malos">
                     <h3>COMPONENTES MALOS</h3>
                     <div class="marcadores">
-                        <div>
-                            <span>Medibles</span>
-                            <span class="numero" id="malos-medibles">{{ malos_medibles }}</span>
-                        </div>
-                        <div>
-                            <span>Visuales</span>
-                            <span class="numero" id="malos-visuales">{{ malos_visuales }}</span>
-                        </div>
+                        <div><span>Medibles</span><span class="numero" id="malos-medibles">0</span></div>
+                        <div><span>Visuales</span><span class="numero" id="malos-visuales">0</span></div>
                     </div>
                 </div>
             </div>
 
-            <!-- Columna Derecha: Lista de Características y Panel Dinámico de Medición -->
+            <!-- Columna Derecha: Lista e Iframes -->
             <div class="columna col-der">
-                <h3>Características a Evaluar</h3>
-                <div class="lista-caracteristicas" id="lista-caracteristicas">
-                    {% for car in caracteristicas %}
-                        <div class="item-caracteristica" 
-                             data-id="{{ car.id }}" 
-                             data-nombre="{{ car.caracteristica }}"
-                             data-min="{{ car.menos|default:0 }}" 
-                             data-max="{{ car.mas|default:0 }}"
-                             data-categoria="{{ car.categoria }}">
-                            <strong>{{ car.caracteristica }}</strong><br>
-                            <small style="color: #666;">(Min: {{ car.menos|default:"None" }} / Max: {{ car.mas|default:"None" }})</small>
-                        </div>
-                    {% empty %}
-                        <p class="texto-vacio">No se encontraron características.</p>
-                    {% endfor %}
-                </div>
-                
-                <div class="acciones-evaluacion">
+                <div id="contenedor-lista">
+                    <h3>Características a Evaluar</h3>
+                    <div class="lista-caracteristicas" id="lista-caracteristicas">
+                        {% for car in caracteristicas %}
+                            <div class="item-caracteristica" data-id="{{ car.id }}" data-nombre="{{ car.caracteristica }}" data-min="{{ car.menos|default:0 }}" data-max="{{ car.mas|default:0 }}" data-categoria="{{ car.categoria|upper }}">
+                                <strong>{{ car.caracteristica }}</strong><br>
+                                <small>(Min: {{ car.menos|default:"None" }} / Max: {{ car.mas|default:"None" }})</small>
+                            </div>
+                        {% endfor %}
+                    </div>
                     <button type="button" class="btn-primario" id="btn-iniciar-verificacion" disabled>Iniciar Verificación</button>
                 </div>
 
-                <!-- RECUADRO DINÁMICO DE MEDICIÓN (Desplegado a la derecha al iniciar verificación) -->
-                <div id="panel-medicion" class="panel-medicion oculto">
-                    <div class="titulo-medicion">
-                        Verificando: <span id="lbl-nombre-carac">---</span>
-                    </div>
-                    <div class="progreso-medicion">
-                        Progreso: <span id="contador-actual">0</span> / <span id="contador-total">0</span>
-                    </div>
-                    
-                    <div class="limites-contenedor">
-                        <div class="campo-limite">
-                            <label>MÍNIMO</label>
-                            <input type="text" id="val_minimo" readonly class="input-readonly">
-                        </div>
-                        <div class="campo-limite">
-                            <label>MÁXIMO</label>
-                            <input type="text" id="val_maximo" readonly class="input-readonly">
-                        </div>
-                    </div>
-
-                    <div class="campo-lectura">
-                        <label>LECTURA REAL:</label>
-                        <input type="number" step="0.001" id="input_lectura" placeholder="Ingrese medida">
-                        <button type="button" id="btn-continuar-medicion" class="btn-continuar">&gt;&gt; Continuar</button>
-                    </div>
-                </div>
+                <!-- Contenedores de Iframes (Ocultos inicialmente) -->
+                <iframe id="iframe-medicion" class="iframe-panel oculto" src="about:blank"></iframe>
+                <iframe id="iframe-visual" class="iframe-panel oculto" src="about:blank"></iframe>
             </div>
-            
         </div>
     </div>
-    
     <script src="{% static 'js/inspeccion.js' %}"></script>
+    
+<div id="modal-veredicto" class="modal-overlay oculto">
+    <div class="modal-contenido">
+        <div class="encabezado-reporte">
+            <h2>REPORTE DE INSPECCIÓN DE RECIBO</h2>
+        </div>    
+<!-- Cartel dinámico (Verde o Rojo) -->
+        <div id="cartel-veredicto" class="cartel-estado">
+            <span id="texto-veredicto">EVALUANDO...</span>
+        </div>
+
+        <div class="datos-reporte">
+            <p><strong>LOTE:</strong> <span id="rep-lote"></span></p>
+            <p><strong>PARTE:</strong> {{ num_parte }}</p>
+            <p><strong>PROVEEDOR:</strong> {{ proveedor }}</p>
+        </div>
+
+        <div class="metricas-reporte">
+            <div><label>PPM'S Medibles:</label> <input type="text" id="rep-ppm-med" readonly></div>
+            <div><label>PPM'S Visuales:</label> <input type="text" id="rep-ppm-vis" readonly></div>
+            <div><label>Defectos Totales:</label> <input type="text" id="rep-totales" readonly></div>
+        </div>
+
+        <!-- Campos condicionales (Solo si es rechazado) -->
+        <div id="campos-rechazo" class="campos-rechazo oculto">
+            <div><label>Número de OR:</label> <input type="text" id="input-or"></div>
+            <div><label>Número de Desviación:</label> <input type="text" id="input-desviacion"></div>
+            <div><label>Número de SCAR:</label> <input type="text" id="input-scar"></div>
+        </div>
+
+        <div class="acciones-reporte">
+            <button id="btn-accion-final" class="btn-primario">Procesar Información</button>
+        </div>
+    </div>
+</div>    
 </body>
 </html>

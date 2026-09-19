@@ -7,6 +7,7 @@ from listado.models import MaterialInspec # Tu modelo base de recibos
 from modulo_principal.utils import obtener_muestra_aql
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 
 def inspeccion_view(request, id_principal):
     # 1. Recuperar la información base del ítem (desde SQL o desde la sesión)
@@ -35,6 +36,7 @@ def inspeccion_view(request, id_principal):
 
     # 6. Preparar todos los datos para inyectarlos en el HTML
     context = {
+        'id_principal': id_principal,
         # Datos estáticos a mostrar
         'auditor': 'Usuario Actual', # Reemplazar con request.user.username cuando tengas login
         'num_parte': num_parte,
@@ -122,3 +124,59 @@ def evaluar_medicion_ajax(request):
         })
 
     return JsonResponse({'status': 'error', 'message': 'Método no permitido'}, status=400)
+
+@xframe_options_sameorigin
+def panel_medicion_frame_view(request):
+    """
+    Renderiza el iframe verde para capturar lecturas numéricas.
+    Extrae los parámetros enviados por JS desde la URL.
+    """
+    context = {
+        'id_caract': request.GET.get('id_caract', ''),
+        'id_principal': request.GET.get('id_principal', ''),
+        'nombre': request.GET.get('nombre', '---'),
+        'min': request.GET.get('min', '0'),
+        'max': request.GET.get('max', '0'),
+        'muestra': request.GET.get('muestra', '1')
+    }
+    return render(request, 'modulo_principal/mediciones.html', context)
+
+@xframe_options_sameorigin
+def panel_visual_frame_view(request):
+    """
+    Renderiza el iframe azul oscuro para capturar GO/NO GO.
+    """
+    context = {
+        'id_caract': request.GET.get('id_caract', ''),
+        'id_principal': request.GET.get('id_principal', ''),
+        'nombre': request.GET.get('nombre', '---'),
+        'muestra': request.GET.get('muestra', '1')
+    }
+    return render(request, 'modulo_principal/visuales.html', context)
+
+def dictamen_final_ajax(request):
+    """
+    Evalúa el total de componentes malos en la sesión 
+    y emite el veredicto definitivo del lote.
+    """
+    if request.method == 'POST':
+        id_principal = request.POST.get('id_principal')
+        
+        # Leemos los datos temporales de la sesión
+        inspecciones = request.session.get('inspecciones_proceso', {})
+        datos_lote = inspecciones.get(str(id_principal), {'malos_medibles': 0, 'malos_visuales': 0})
+        
+        total_malos = datos_lote['malos_medibles'] + datos_lote['malos_visuales']
+        
+        # REGLA DE NEGOCIO ESTRICTA: > 0 es Rechazado
+        estado = "RECHAZADO" if total_malos > 0 else "ACEPTADO"
+        
+        return JsonResponse({
+            'status': 'success',
+            'veredicto': estado,
+            'total_defectos': total_malos,
+            'malos_medibles': datos_lote['malos_medibles'],
+            'malos_visuales': datos_lote['malos_visuales']
+        })
+        
+    return JsonResponse({'status': 'error'}, status=400)

@@ -1,0 +1,10 @@
+body { margin: 0; padding: 0; font-family: Arial, sans-serif; background: transparent; }
+.tarjeta-visual { background-color: #34495e; color: white; padding: 25px; border-radius: 8px; text-align: center; }
+.fila-superior { display: flex; justify-content: space-between; font-weight: bold; font-size: 16px; margin-bottom: 40px; }
+.titulo { color: #4fc3f7; }
+.botones-evaluacion { display: flex; gap: 20px; justify-content: center; }
+.botones-evaluacion button { flex: 1; padding: 20px; font-size: 18px; font-weight: bold; color: white; border: none; border-radius: 6px; cursor: pointer; }
+.btn-go { background-color: #28a745; }
+.btn-go:hover { background-color: #218838; }
+.btn-nogo { background-color: #dc3545; }
+.btn-nogo:hover { background-color: #c82333; }

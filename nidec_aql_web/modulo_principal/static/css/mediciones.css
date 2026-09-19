@@ -1,0 +1,12 @@
+body { margin: 0; padding: 0; font-family: Arial, sans-serif; background: transparent; }
+.tarjeta-medicion { background-color: #008000; color: white; padding: 20px; border-radius: 8px; box-shadow: inset 0 0 10px rgba(0,0,0,0.3); }
+.fila-superior { display: flex; justify-content: space-between; font-weight: bold; font-size: 16px; margin-bottom: 20px; }
+.titulo { color: #ffeb3b; }
+.limites { display: flex; gap: 20px; margin-bottom: 20px; }
+.limites div { flex: 1; }
+.limites label { display: block; font-size: 12px; margin-bottom: 5px; }
+.limites input { width: 100%; padding: 8px; font-weight: bold; text-align: center; box-sizing: border-box; }
+.lectura label { display: block; font-weight: bold; margin-bottom: 5px; }
+.lectura input { width: 100%; padding: 12px; font-size: 18px; text-align: center; margin-bottom: 20px; box-sizing: border-box; }
+#btn-continuar { width: 100%; padding: 12px; background-color: white; color: #008000; font-weight: bold; border: none; cursor: pointer; border-radius: 4px; }
+#btn-continuar:hover { background-color: #f0f0f0; }

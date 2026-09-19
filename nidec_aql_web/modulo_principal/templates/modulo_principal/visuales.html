@@ -1,0 +1,23 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <link rel="stylesheet" href="{% static 'css/visuales.css' %}">
+</head>
+<body>
+    {% csrf_token %}
+    <input type="hidden" id="url-evaluar" value="{% url 'modulo_principal:evaluar_medicion' %}">
+    <div class="tarjeta-visual">
+        <div class="fila-superior">
+            <span class="titulo">Verificando Visual: <span id="lbl-nombre-vis"></span></span>
+            <span class="progreso">Progreso: <span id="lbl-actual-vis">0</span> / <span id="lbl-total-vis">0</span></span>
+        </div>
+        <div class="botones-evaluacion">
+            <button id="btn-go" class="btn-go">GO (Aceptar)</button>
+            <button id="btn-nogo" class="btn-nogo">NO GO (Rechazar)</button>
+        </div>
+    </div>
+    <script src="{% static 'js/visuales.js' %}"></script>
+</body>
+</html>
