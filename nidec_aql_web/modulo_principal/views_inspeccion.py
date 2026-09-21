@@ -172,11 +172,11 @@ def dictamen_final_ajax(request):
         estado = "RECHAZADO" if total_malos > 0 else "ACEPTADO"
         
         return JsonResponse({
-            'status': 'success',
-            'veredicto': estado,
-            'total_defectos': total_malos,
-            'malos_medibles': datos_lote['malos_medibles'],
-            'malos_visuales': datos_lote['malos_visuales']
-        })
+          'status': 'success', 
+          'veredicto': estado, 
+          'total_defectos': total_malos,
+          'malos_medibles': datos_lote['malos_medibles'],
+          'malos_visuales': datos_lote['malos_visuales']
+       })
         
     return JsonResponse({'status': 'error'}, status=400)

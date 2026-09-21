@@ -167,7 +167,7 @@ if (btnIniciar) {
                     texto.textContent = 'LOTE ACEPTADO';
                     camposRechazo.classList.add('oculto');
                     btnFinal.textContent = 'Imprimir Etiqueta de Liberación';
-                }
+                } 
 
                 // Desplegar la ventana flotante
                 document.getElementById('modal-veredicto').classList.remove('oculto');

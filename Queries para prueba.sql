@@ -18,9 +18,9 @@ SELECT  [id_parte]
       ,[menos] 
       ,[met_inspeccion]
       ,[categoria]
-  FROM [mr_roca].[Almacen].[tblrec_caracteristicas] WHERE Numero_Parte = 'X677246980000'
+  FROM [mr_roca].[Almacen].[tblrec_caracteristicas] WHERE categoria = 'X677246980000'
 
-  SELECT * FROM [mr_roca].[Almacen].[tblrec_caracteristicas] WHERE categoria = 'MEDIBLE'
+  SELECT * FROM [mr_roca].[Almacen].[tblrec_caracteristicas] WHERE categoria = 'VISUAL'
 
 
   SELECT TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME
