@@ -14,7 +14,14 @@ document.addEventListener('DOMContentLoaded', function() {
 
     let conteo = 0;
 
-    function procesarPieza(esConforme) {
+    function procesarPieza(esConforme) { 
+        if (!esConforme) {
+            const confirmacion = confirm(`⚠️ ADVERTENCIA: Está a punto de registrar un defecto visual .\n\n¿Confirma que la pieza es defectuosa?\n\n- Clic en Aceptar para registrar el defecto y rechazar el lote.\n- Clic en Cancelar para corregir.`);
+            
+            if (!confirmacion) {
+                return; // Se detiene el proceso, no se guarda nada
+            }
+        }
         document.getElementById('btn-go').disabled = true;
         document.getElementById('btn-nogo').disabled = true;
 

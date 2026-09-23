@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     'main',
     'listado', 
     'modulo_principal',
+    'registro_inspeccion'
 ]
 
 MIDDLEWARE = [

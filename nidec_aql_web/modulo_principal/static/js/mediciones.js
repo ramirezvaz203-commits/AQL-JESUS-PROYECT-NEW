@@ -26,6 +26,22 @@ document.addEventListener('DOMContentLoaded', function() {
         const lectura = parseFloat(inputLectura.value);
         if (isNaN(lectura)) { alert("Ingrese un valor numérico."); return; }
 
+        let esMalo = false;
+        if (!isNaN(minVal) && lectura < minVal) esMalo = true;
+        if (!isNaN(maxVal) && lectura > maxVal) esMalo = true;
+
+        // 2. CANDADO ANTI-ERROR DE DEDO
+        if (esMalo) {
+            const confirmacion = confirm(`⚠️ ADVERTENCIA: La lectura ${lectura} está fuera de la conformidad.\n\n¿Confirmas esta medida?\n\n- Clic en Aceptar para registrar el defecto y rechazar el lote.\n- Clic en Cancelar para borrar y volver a medir.`);
+            
+            if (!confirmacion) {
+                // Si el auditor cancela, limpiamos la caja y detenemos la función aquí
+                inputLectura.value = '';
+                inputLectura.focus();
+                return; 
+            }
+        }
+
         btnContinuar.disabled = true; // Bloquea el botón para evitar doble clic
 
         // Empaquetamos los datos tal como los espera tu vista de Django
@@ -80,3 +96,4 @@ document.addEventListener('DOMContentLoaded', function() {
     btnContinuar.addEventListener('click', procesarLectura);
     inputLectura.addEventListener('keypress', function(e) { if (e.key === 'Enter') procesarLectura(); });
 });
+

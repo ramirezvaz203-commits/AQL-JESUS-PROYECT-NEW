@@ -180,3 +180,5 @@ def dictamen_final_ajax(request):
        })
         
     return JsonResponse({'status': 'error'}, status=400)
+
+
