@@ -129,6 +129,7 @@ if (btnIniciar) {
 
     // 3. FUNCIÓN DE CIERRE FINAL
     function ejecutarCierreInspeccion() {
+        const urlGuardarFinal = "{% url 'modulo_principal:guardar_final' %}"; // Asegúrate de tener este input hidden o pasarlo como variable global
         const idPrincipal = document.getElementById('id_principal').value;
         const urlDictamen = document.getElementById('url_dictamen').value;
         const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
@@ -161,7 +162,7 @@ if (btnIniciar) {
                     cartel.className = 'cartel-estado cartel-rechazado';
                     texto.textContent = 'LOTE RECHAZADO';
                     camposRechazo.classList.remove('oculto');
-                    btnFinal.textContent = 'Guardar y Generar SCAR';
+                    btnFinal.textContent = 'Guardar';
                 } else {
                     cartel.className = 'cartel-estado cartel-aceptado';
                     texto.textContent = 'LOTE ACEPTADO';
@@ -169,18 +170,53 @@ if (btnIniciar) {
                     btnFinal.textContent = 'Imprimir Etiqueta de Liberación';
                 } 
 
+                btnFinal.onclick = function() {
+                    btnFinal.disabled = true; // Prevenir doble clic
+
+                    // 1. Preparar datos a guardar
+                    const formDataCierre = new FormData();
+                    formDataCierre.append('id_principal', idPrincipal);
+                    formDataCierre.append('lote', inputLote);
+                    formDataCierre.append('estado', data.veredicto);
+                    
+                    // Si es rechazado, extraemos los textos de las cajas
+                    if (data.veredicto === 'RECHAZADO') {
+                        formDataCierre.append('num_or', document.getElementById('input-or') ? document.getElementById('input-or').value : '');
+                        formDataCierre.append('num_scar', document.getElementById('input-scar') ? document.getElementById('input-scar').value : '');
+                        formDataCierre.append('num_desviacion', document.getElementById('input-desviacion') ? document.getElementById('input-desviacion').value : '');
+                    }
+
+                    // 2. Enviar a la base de datos para cierre definitivo
+                    const urlGuardar = document.getElementById('url_guardar_cierre').value;
+
+                    fetch(urlGuardar, {
+                        method: 'POST',
+                        body: formDataCierre,
+                        headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrfToken }
+                    })
+                    .then(res => res.json())
+                    .then(resData => {
+                        if (resData.status === 'success') {
+                            
+                            // 3. Imprimir etiqueta Excel usando Pandas si el lote es ACEPTADO
+                            if (data.veredicto === 'ACEPTADO') {
+                                const urlEtiqueta = document.getElementById('url_etiqueta').value;
+                                // Se abre en nueva pestaña para que descargue el excel sin interrumpir el flujo
+                                window.open(`${urlEtiqueta}?lote=${encodeURIComponent(inputLote)}`, '_blank');
+                            }
+                            
+                            // 4. Redirigir a la nueva página de Historial (tblrec_registros)
+                            window.location.href = resData.url_redireccion;
+                        } else {
+                            alert("Error al guardar el registro en la base de datos.");
+                            btnFinal.disabled = false;
+                        }
+                    });
+                };
+
                 // Desplegar la ventana flotante
                 document.getElementById('modal-veredicto').classList.remove('oculto');
             }
-        });
-    }
-
-    // Botón para concluir el proceso definitivamente y salir
-    const btnAccionFinal = document.getElementById('btn-accion-final');
-    if (btnAccionFinal) {
-        btnAccionFinal.addEventListener('click', function() {
-            alert('En la siguiente fase programaremos el UPDATE a la Base de Datos para limpiar el lote de la memoria.');
-            window.location.href = "{% url 'modulo_principal:prioridades' %}"; // Regresa al Módulo 2
         });
     }
 });

@@ -11,4 +11,5 @@ urlpatterns = [
     path('inspeccion/panel-medicion/', views_inspeccion.panel_medicion_frame_view, name='panel_medicion_frame'),
     path('inspeccion/panel-visual/', views_inspeccion.panel_visual_frame_view, name='panel_visual_frame'),
     path('inspeccion/dictamen/', views_inspeccion.dictamen_final_ajax, name='dictamen_final'),
+    path('inspeccion/guardar-cierre/', views_inspeccion.guardar_cierre_lote_ajax, name='guardar_cierre'),
 ]

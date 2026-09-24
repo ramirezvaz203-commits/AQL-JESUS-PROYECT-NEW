@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Registros de Inspección - AQL</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; background-color: #f9f9f9; }
+        .barra-filtros { background-color: #fff; padding: 15px; border-radius: 5px; border: 1px solid #ddd; margin-bottom: 20px; display: flex; gap: 15px; align-items: flex-end; }
+        .barra-filtros label { font-size: 14px; font-weight: bold; color: #333; display: block; margin-bottom: 5px; }
+        .barra-filtros input { padding: 8px; border: 1px solid #ccc; width: 200px; }
+        .btn-filtrar { background-color: #008000; color: white; border: none; padding: 10px 20px; cursor: pointer; font-weight: bold; height: 35px; }
+        .btn-filtrar:hover { background-color: #006600; }
+        .btn-limpiar { background-color: #666; color: white; border: none; padding: 10px 20px; cursor: pointer; text-decoration: none; font-size: 14px; height: 15px; display: inline-block;}
+        
+        .tabla-registros { width: 100%; border-collapse: collapse; background-color: white; }
+        .tabla-registros th { background-color: #008000; color: white; padding: 10px; text-align: left; }
+        .tabla-registros td { padding: 10px; border-bottom: 1px solid #ddd; font-size: 14px; }
+        .tabla-registros tr:hover { background-color: #f1f1f1; }
+    </style>
+</head>
+<body>
+
+    <h2>Historial de Lotes Inspeccionados</h2>
+
+    <!-- FORMULARIO DE FILTROS -->
+    <form method="GET" class="barra-filtros">
+        <div>
+            <label>Lote:</label>
+            <input type="text" name="lote" value="{{ f_lote }}" placeholder="Buscar por Lote">
+        </div>
+        <div>
+            <label>Inspector:</label>
+            <input type="text" name="inspector" value="{{ f_inspector }}" placeholder="Buscar Inspector">
+        </div>
+        <div>
+            <label>Num. OR:</label>
+            <input type="text" name="num_or" value="{{ f_or }}" placeholder="Buscar OR">
+        </div>
+        <button type="submit" class="btn-filtrar">Filtrar</button>
+        <a href="{% url 'registro_inspeccion:listado' %}" class="btn-limpiar">Limpiar</a>
+    </form>
+
+    <!-- TABLA DE RESULTADOS -->
+    <table class="tabla-registros">
+        <thead>
+            <tr>
+                <th>FECHA / HORA</th>
+                <th>INSPECTOR</th>
+                <th>COMPONENTE</th>
+                <th>PROVEEDOR</th>
+                <th>LOTE</th>
+                <th>NUM. OR</th>
+                <th>NUM. DESVIACIÓN</th>
+                <th>NUM. SCAR</th>
+                <th>RECHAZOS</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for fila in registros %}
+            <tr>
+                <td>{{ fila.fecha|date:"m/d/Y" }} - {{ fila.hora_inspeccion|time:"H:i" }}</td>
+                <td>{{ fila.inspector }}</td>
+                <td>{{ fila.descripcion }}</td>
+                <td>{{ fila.proveedor|default:"N/A" }}</td>
+                <td style="font-weight: bold;">{{ fila.lote }}</td>
+                <td>{{ fila.num_or|default:"-" }}</td>
+                <td>{{ fila.num_desviacion|default:"-" }}</td>
+                <td>{{ fila.num_scar|default:"-" }}</td>
+                <td style="{% if fila.rechazos > 0 %}color: red; font-weight: bold;{% endif %}">
+                    {{ fila.rechazos }}
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="9" style="text-align: center; padding: 20px; color: #666;">No se encontraron registros con esos criterios.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+</body>
+</html>

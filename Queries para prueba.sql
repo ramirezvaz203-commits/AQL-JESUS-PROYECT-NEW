@@ -20,6 +20,10 @@ SELECT  [id_parte]
       ,[categoria]
   FROM [mr_roca].[Almacen].[tblrec_caracteristicas] WHERE categoria = 'X677246980000'
 
+  ALTER TABLE [almacen].[tblrec_registros]
+ADD rechazos INT NOT NULL DEFAULT 0;
+GO
+
   SELECT * FROM [mr_roca].[Almacen].[tblrec_caracteristicas] WHERE categoria = 'VISUAL'
 
 

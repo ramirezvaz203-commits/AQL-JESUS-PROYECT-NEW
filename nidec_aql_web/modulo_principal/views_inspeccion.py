@@ -8,6 +8,9 @@ from modulo_principal.utils import obtener_muestra_aql
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.clickjacking import xframe_options_sameorigin
+from django.db import connection
+from django.urls import reverse
+from registro_inspeccion.models import RegistroInspeccion
 
 def inspeccion_view(request, id_principal):
     # 1. Recuperar la información base del ítem (desde SQL o desde la sesión)
@@ -180,5 +183,58 @@ def dictamen_final_ajax(request):
        })
         
     return JsonResponse({'status': 'error'}, status=400)
+
+def guardar_cierre_lote_ajax(request):
+    """
+    Guarda el veredicto final en tblrec_registros y limpia la memoria temporal
+    para que desaparezca del módulo de prioridades.
+    """
+    if request.method == 'POST':
+        id_principal = request.POST.get('id_principal')
+        lote = request.POST.get('lote')
+        estado = request.POST.get('estado') # Vendrá como ACEPTADO o RECHAZADO
+        num_or = request.POST.get('num_or', '')
+        num_scar = request.POST.get('num_scar', '')
+        num_desviacion = request.POST.get('num_desviacion', '')
+
+        # 1. Recuperamos los datos base y el total de rechazos de la sesión
+        inspecciones = request.session.get('inspecciones_proceso', {})
+        datos_lote = inspecciones.get(str(id_principal), {})
+        rechazos_totales = datos_lote.get('malos_medibles', 0) + datos_lote.get('malos_visuales', 0)
+
+        registro_base = MaterialInspec.objects.filter(pk=id_principal).first()
+        descripcion_item = registro_base.Item if registro_base else 'Desconocido'
+        proveedor_item = registro_base.Supplier if registro_base else 'N/A'
+
+        # 2. INSERTAMOS EN LA TABLA FINAL (tblrec_registros)
+        RegistroInspeccion.objects.create(
+            fecha=datetime.now().date(),
+            hora_inspeccion=datetime.now().time(),
+            num_or=num_or,
+            num_desviacion=num_desviacion,
+            num_scar=num_scar,
+            descripcion=descripcion_item,
+            inspector='Auditor', # Cámbialo a request.user.username si ya tienes login
+            lote=lote,
+            proveedor=proveedor_item,
+            rechazos=rechazos_totales,
+            estado=estado
+        )
+
+        # 3. ELIMINAMOS EL ÍTEM DE LA SESIÓN PARA OCULTARLO DE PRIORIDADES
+        if 'items_auditados' in request.session and str(id_principal) in request.session['items_auditados']:
+            del request.session['items_auditados'][str(id_principal)]
+            
+        if 'inspecciones_proceso' in request.session and str(id_principal) in request.session['inspecciones_proceso']:
+            del request.session['inspecciones_proceso'][str(id_principal)]
+            
+        request.session.modified = True # Obligatorio para guardar la eliminación
+        
+        # Le enviamos la ruta de la nueva página (listado) para que JS redirija
+        url_nueva_pagina = reverse('registro_inspeccion:listado')
+
+        return JsonResponse({'status': 'success', 'url_redireccion': url_nueva_pagina})
+
+
 
 

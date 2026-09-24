@@ -18,5 +18,4 @@ class RegistroInspeccion(models.Model):
 
     class Meta:
         managed = False # False indica que Django solo leerá/escribirá, pero la tabla ya debe existir en SQL Server
-        db_table = 'almacen.tblrec_registros' # Ajusta si tu esquema en SQL Server usa corchetes, ej: '[almacen].[tblrec_registros]'
-# Create your models here.
+        db_table = '[almacen].[tblrec_registros]' # Ajusta si tu esquema en SQL Server usa corchetes, ej: '[almacen].[tblrec_registros]'
