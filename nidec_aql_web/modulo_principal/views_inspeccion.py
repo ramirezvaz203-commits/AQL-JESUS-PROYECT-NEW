@@ -203,13 +203,14 @@ def guardar_cierre_lote_ajax(request):
         rechazos_totales = datos_lote.get('malos_medibles', 0) + datos_lote.get('malos_visuales', 0)
 
         registro_base = MaterialInspec.objects.filter(pk=id_principal).first()
-        descripcion_item = registro_base.Item if registro_base else 'Desconocido'
+        descripcion_item = ''
         proveedor_item = registro_base.Supplier if registro_base else 'N/A'
+        numero_parte_inspeccionado = registro_base.Item if registro_base else 'Desconocido'
 
         # 2. INSERTAMOS EN LA TABLA FINAL (tblrec_registros)
         RegistroInspeccion.objects.create(
-            fecha=datetime.now().date(),
-            hora_inspeccion=datetime.now().time(),
+            fecha=datetime.now().strftime('%Y-%m-%d'),
+            hora_inspeccion=datetime.now().strftime('%H:%M:%S'),
             num_or=num_or,
             num_desviacion=num_desviacion,
             num_scar=num_scar,
@@ -218,7 +219,8 @@ def guardar_cierre_lote_ajax(request):
             lote=lote,
             proveedor=proveedor_item,
             rechazos=rechazos_totales,
-            estado=estado
+            estado=estado,
+            numero_parte_inspeccionado=numero_parte_inspeccionado
         )
 
         # 3. ELIMINAMOS EL ÍTEM DE LA SESIÓN PARA OCULTARLO DE PRIORIDADES

@@ -46,9 +46,10 @@
             <tr>
                 <th>FECHA / HORA</th>
                 <th>INSPECTOR</th>
-                <th>COMPONENTE</th>
+                <th>NUM. PARTE</th>
                 <th>PROVEEDOR</th>
                 <th>LOTE</th>
+                <th>ESTADO</th>
                 <th>NUM. OR</th>
                 <th>NUM. DESVIACIÓN</th>
                 <th>NUM. SCAR</th>
@@ -60,12 +61,13 @@
             <tr>
                 <td>{{ fila.fecha|date:"m/d/Y" }} - {{ fila.hora_inspeccion|time:"H:i" }}</td>
                 <td>{{ fila.inspector }}</td>
-                <td>{{ fila.descripcion }}</td>
+                <td>{{ fila.num_parte }}</td>
                 <td>{{ fila.proveedor|default:"N/A" }}</td>
                 <td style="font-weight: bold;">{{ fila.lote }}</td>
-                <td>{{ fila.num_or|default:"-" }}</td>
-                <td>{{ fila.num_desviacion|default:"-" }}</td>
-                <td>{{ fila.num_scar|default:"-" }}</td>
+                <td>{{fila.estado}} </td>
+                <td>{{ fila.num_or|default:"N/A" }}</td>
+                <td>{{ fila.num_desviacion|default:"N/A" }}</td>
+                <td>{{ fila.num_scar|default:"N/A" }}</td>
                 <td style="{% if fila.rechazos > 0 %}color: red; font-weight: bold;{% endif %}">
                     {{ fila.rechazos }}
                 </td>
