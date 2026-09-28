@@ -157,6 +157,9 @@ if (btnIniciar) {
                 const camposRechazo = document.getElementById('campos-rechazo');
                 const btnFinal = document.getElementById('btn-accion-final');
 
+                btnFinal.disabled = false;
+                btnFinal.classList.add('activo');
+
                 // Aplicar estilos según dictamen
                 if (data.veredicto === 'RECHAZADO') {
                     cartel.className = 'cartel-estado cartel-rechazado';

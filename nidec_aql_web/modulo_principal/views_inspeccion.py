@@ -220,7 +220,7 @@ def guardar_cierre_lote_ajax(request):
             proveedor=proveedor_item,
             rechazos=rechazos_totales,
             estado=estado,
-            numero_parte_inspeccionado=numero_parte_inspeccionado
+            num_parte=numero_parte_inspeccionado
         )
 
         # 3. ELIMINAMOS EL ÍTEM DE LA SESIÓN PARA OCULTARLO DE PRIORIDADES
