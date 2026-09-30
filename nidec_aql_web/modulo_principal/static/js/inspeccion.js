@@ -1,12 +1,12 @@
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', function () {
     // 1. Capturamos los elementos de entrada y botones
     const inputLote = document.getElementById('no_lote');
     const selectUom = document.getElementById('tipo_uom');
     const btnIniciar = document.getElementById('btn-iniciar-verificacion');
-    
+
     // 2. Capturamos los contenedores y los Iframes
     const listaCaracteristicas = document.getElementById('lista-caracteristicas');
-    const contenedorLista = document.getElementById('contenedor-lista'); 
+    const contenedorLista = document.getElementById('contenedor-lista');
     const iframeMedicion = document.getElementById('iframe-medicion');
     const iframeVisual = document.getElementById('iframe-visual');
 
@@ -30,12 +30,12 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    if(inputLote) inputLote.addEventListener('input', validarCandado);
-    if(selectUom) selectUom.addEventListener('change', validarCandado);
+    if (inputLote) inputLote.addEventListener('input', validarCandado);
+    if (selectUom) selectUom.addEventListener('change', validarCandado);
 
     // --- PASO 2: SELECCIONAR CARACTERÍSTICA DE LA LISTA ---
     if (listaCaracteristicas) {
-        listaCaracteristicas.addEventListener('click', function(e) {
+        listaCaracteristicas.addEventListener('click', function (e) {
             const item = e.target.closest('.item-caracteristica');
             if (item) {
                 // Quitar fondo verde al anterior y ponérselo al actual
@@ -48,7 +48,8 @@ document.addEventListener('DOMContentLoaded', function() {
                     nombre: item.dataset.nombre,
                     min: item.dataset.min,
                     max: item.dataset.max,
-                    categoria: item.dataset.categoria
+                    categoria: item.dataset.categoria,
+                    metodo: item.dataset.metodo
                 };
                 validarCandado();
             }
@@ -56,13 +57,13 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // --- PASO 3: INICIAR VERIFICACIÓN (CARGAR EL IFRAME CORRECTO) ---
-if (btnIniciar) {
-        btnIniciar.addEventListener('click', function() {
+    if (btnIniciar) {
+        btnIniciar.addEventListener('click', function () {
             // Ocultamos la lista para dar espacio al Iframe
-            if(contenedorLista) contenedorLista.classList.add('oculto');
+            if (contenedorLista) contenedorLista.classList.add('oculto');
 
             const idPrincipal = hiddenIdPrincipal ? hiddenIdPrincipal.value : '';
-            
+
             // NUEVO: Leemos las rutas exactas calculadas por Django desde el HTML
             const urlBaseMedicion = document.getElementById('url_medicion').value;
             const urlBaseVisual = document.getElementById('url_visual').value;
@@ -70,18 +71,18 @@ if (btnIniciar) {
             // EVALUACIÓN: ¿ES MEDIBLE O VISUAL?
             if (caractSeleccionada.categoria === 'MEDIBLE') {
                 const muestra = document.getElementById('muestra_medible_val').value || 1;
-                
-                const params = `?id_caract=${caractSeleccionada.id}&id_principal=${idPrincipal}&nombre=${encodeURIComponent(caractSeleccionada.nombre)}&min=${caractSeleccionada.min}&max=${caractSeleccionada.max}&muestra=${muestra}`;
-                
+
+                const params = `?id_caract=${caractSeleccionada.id}&id_principal=${idPrincipal}&nombre=${encodeURIComponent(caractSeleccionada.nombre)}&min=${caractSeleccionada.min}&max=${caractSeleccionada.max}&muestra=${muestra}&metodo=${encodeURIComponent(caractSeleccionada.metodo || 'N/A')}`;
+
                 // Concatenamos la ruta dinámica con los parámetros
                 iframeMedicion.src = urlBaseMedicion + params;
                 iframeMedicion.classList.remove('oculto');
 
             } else {
                 const muestra = document.getElementById('muestra_visual_val') ? document.getElementById('muestra_visual_val').value : 1;
-                
-                const params = `?id_caract=${caractSeleccionada.id}&id_principal=${idPrincipal}&nombre=${encodeURIComponent(caractSeleccionada.nombre)}&muestra=${muestra}`;
-                
+
+                const params = `?id_caract=${caractSeleccionada.id}&id_principal=${idPrincipal}&nombre=${encodeURIComponent(caractSeleccionada.nombre)}&muestra=${muestra}&metodo=${encodeURIComponent(caractSeleccionada.metodo || 'N/A')}`;
+
                 // Concatenamos la ruta dinámica con los parámetros
                 iframeVisual.src = urlBaseVisual + params;
                 iframeVisual.classList.remove('oculto');
@@ -90,21 +91,21 @@ if (btnIniciar) {
     }
 
     // --- PASO 4: FUNCIONES GLOBALES PARA COMUNICARSE CON LOS IFRAMES ---
-    
+
     // Esta función la ejecutará el Iframe cuando una pieza salga defectuosa
-    window.actualizarContadores = function(malosMedibles, malosVisuales) {
+    window.actualizarContadores = function (malosMedibles, malosVisuales) {
         if (spanMedibles) spanMedibles.textContent = malosMedibles;
         if (spanVisuales) spanVisuales.textContent = malosVisuales;
     };
 
     // Esta función la ejecutará el Iframe cuando termine de medir toda la muestra
-    window.cerrarPanel = function() {
+    window.cerrarPanel = function () {
         iframeMedicion.classList.add('oculto');
         iframeVisual.classList.add('oculto');
         iframeMedicion.src = 'about:blank';
         iframeVisual.src = 'about:blank';
 
-        if(contenedorLista) contenedorLista.classList.remove('oculto');
+        if (contenedorLista) contenedorLista.classList.remove('oculto');
 
         // 1. Marcamos la característica como "evaluada" usando una clase de control
         const itemActivo = document.querySelector('.item-caracteristica.seleccionado');
@@ -143,83 +144,83 @@ if (btnIniciar) {
             body: formData,
             headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrfToken }
         })
-        .then(response => response.json())
-        .then(data => {
-            if(data.status === 'success') {
-                // Llenar datos de la ventana modal
-                document.getElementById('rep-lote').textContent = inputLote;
-                document.getElementById('rep-ppm-med').value = data.malos_medibles;
-                document.getElementById('rep-ppm-vis').value = data.malos_visuales;
-                document.getElementById('rep-totales').value = data.total_defectos;
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    // Llenar datos de la ventana modal
+                    document.getElementById('rep-lote').textContent = inputLote;
+                    document.getElementById('rep-ppm-med').value = data.malos_medibles;
+                    document.getElementById('rep-ppm-vis').value = data.malos_visuales;
+                    document.getElementById('rep-totales').value = data.total_defectos;
 
-                const cartel = document.getElementById('cartel-veredicto');
-                const texto = document.getElementById('texto-veredicto');
-                const camposRechazo = document.getElementById('campos-rechazo');
-                const btnFinal = document.getElementById('btn-accion-final');
+                    const cartel = document.getElementById('cartel-veredicto');
+                    const texto = document.getElementById('texto-veredicto');
+                    const camposRechazo = document.getElementById('campos-rechazo');
+                    const btnFinal = document.getElementById('btn-accion-final');
 
-                btnFinal.disabled = false;
-                btnFinal.classList.add('activo');
+                    btnFinal.disabled = false;
+                    btnFinal.classList.add('activo');
 
-                // Aplicar estilos según dictamen
-                if (data.veredicto === 'RECHAZADO') {
-                    cartel.className = 'cartel-estado cartel-rechazado';
-                    texto.textContent = 'LOTE RECHAZADO';
-                    camposRechazo.classList.remove('oculto');
-                    btnFinal.textContent = 'Guardar';
-                } else {
-                    cartel.className = 'cartel-estado cartel-aceptado';
-                    texto.textContent = 'LOTE ACEPTADO';
-                    camposRechazo.classList.add('oculto');
-                    btnFinal.textContent = 'Imprimir Etiqueta de Liberación';
-                } 
-
-                btnFinal.onclick = function() {
-                    btnFinal.disabled = true; // Prevenir doble clic
-
-                    // 1. Preparar datos a guardar
-                    const formDataCierre = new FormData();
-                    formDataCierre.append('id_principal', idPrincipal);
-                    formDataCierre.append('lote', inputLote);
-                    formDataCierre.append('estado', data.veredicto);
-                    
-                    // Si es rechazado, extraemos los textos de las cajas
+                    // Aplicar estilos según dictamen
                     if (data.veredicto === 'RECHAZADO') {
-                        formDataCierre.append('num_or', document.getElementById('input-or') ? document.getElementById('input-or').value : '');
-                        formDataCierre.append('num_scar', document.getElementById('input-scar') ? document.getElementById('input-scar').value : '');
-                        formDataCierre.append('num_desviacion', document.getElementById('input-desviacion') ? document.getElementById('input-desviacion').value : '');
+                        cartel.className = 'cartel-estado cartel-rechazado';
+                        texto.textContent = 'LOTE RECHAZADO';
+                        camposRechazo.classList.remove('oculto');
+                        btnFinal.textContent = 'Guardar';
+                    } else {
+                        cartel.className = 'cartel-estado cartel-aceptado';
+                        texto.textContent = 'LOTE ACEPTADO';
+                        camposRechazo.classList.add('oculto');
+                        btnFinal.textContent = 'Imprimir Etiqueta de Liberación';
                     }
 
-                    // 2. Enviar a la base de datos para cierre definitivo
-                    const urlGuardar = document.getElementById('url_guardar_cierre').value;
+                    btnFinal.onclick = function () {
+                        btnFinal.disabled = true; // Prevenir doble clic
 
-                    fetch(urlGuardar, {
-                        method: 'POST',
-                        body: formDataCierre,
-                        headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrfToken }
-                    })
-                    .then(res => res.json())
-                    .then(resData => {
-                        if (resData.status === 'success') {
-                            
-                            // 3. Imprimir etiqueta Excel usando Pandas si el lote es ACEPTADO
-                            if (data.veredicto === 'ACEPTADO') {
-                                const urlEtiqueta = document.getElementById('url_etiqueta').value;
-                                // Se abre en nueva pestaña para que descargue el excel sin interrumpir el flujo
-                                window.open(`${urlEtiqueta}?lote=${encodeURIComponent(inputLote)}`, '_blank');
-                            }
-                            
-                            // 4. Redirigir a la nueva página de Historial (tblrec_registros)
-                            window.location.href = resData.url_redireccion;
-                        } else {
-                            alert("Error al guardar el registro en la base de datos.");
-                            btnFinal.disabled = false;
+                        // 1. Preparar datos a guardar
+                        const formDataCierre = new FormData();
+                        formDataCierre.append('id_principal', idPrincipal);
+                        formDataCierre.append('lote', inputLote);
+                        formDataCierre.append('estado', data.veredicto);
+
+                        // Si es rechazado, extraemos los textos de las cajas
+                        if (data.veredicto === 'RECHAZADO') {
+                            formDataCierre.append('num_or', document.getElementById('input-or') ? document.getElementById('input-or').value : '');
+                            formDataCierre.append('num_scar', document.getElementById('input-scar') ? document.getElementById('input-scar').value : '');
+                            formDataCierre.append('num_desviacion', document.getElementById('input-desviacion') ? document.getElementById('input-desviacion').value : '');
                         }
-                    });
-                };
 
-                // Desplegar la ventana flotante
-                document.getElementById('modal-veredicto').classList.remove('oculto');
-            }
-        });
+                        // 2. Enviar a la base de datos para cierre definitivo
+                        const urlGuardar = document.getElementById('url_guardar_cierre').value;
+
+                        fetch(urlGuardar, {
+                            method: 'POST',
+                            body: formDataCierre,
+                            headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrfToken }
+                        })
+                            .then(res => res.json())
+                            .then(resData => {
+                                if (resData.status === 'success') {
+
+                                    // 3. Imprimir etiqueta Excel usando Pandas si el lote es ACEPTADO
+                                    if (data.veredicto === 'ACEPTADO') {
+                                        const urlEtiqueta = document.getElementById('url_etiqueta').value;
+                                        // Se abre en nueva pestaña para que descargue el excel sin interrumpir el flujo
+                                        window.open(`${urlEtiqueta}?lote=${encodeURIComponent(inputLote)}`, '_blank');
+                                    }
+
+                                    // 4. Redirigir a la nueva página de Historial (tblrec_registros)
+                                    window.location.href = resData.url_redireccion;
+                                } else {
+                                    alert("Error al guardar el registro en la base de datos.");
+                                    btnFinal.disabled = false;
+                                }
+                            });
+                    };
+
+                    // Desplegar la ventana flotante
+                    document.getElementById('modal-veredicto').classList.remove('oculto');
+                }
+            });
     }
 });

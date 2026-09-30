@@ -11,7 +11,7 @@
     <div class="contenedor-principal">
         <div class="encabezado">
             <h2>MOTORES REYNOSA - DATOS DEL LOTE</h2>
-            <button class="btn-salida" onclick="window.location.href='{% url 'modulo_principal:prioridades' %}'">Salida</button>
+            <button class="btn-salida" onclick="window.location=`{% url 'modulo_principal:prioridades' %}`">Salida</button>
             <input type="hidden" id="id_principal" value="{{ id_principal }}">
             <input type="hidden" id="url_medicion" value="{% url 'modulo_principal:panel_medicion_frame' %}">
             <input type="hidden" id="url_visual" value="{% url 'modulo_principal:panel_visual_frame' %}">
@@ -66,7 +66,7 @@
                     <h3>Características a Evaluar</h3>
                     <div class="lista-caracteristicas" id="lista-caracteristicas">
                         {% for car in caracteristicas %}
-                            <div class="item-caracteristica" data-id="{{ car.id }}" data-nombre="{{ car.caracteristica }}" data-min="{{ car.menos|default:0 }}" data-max="{{ car.mas|default:0 }}" data-categoria="{{ car.categoria|upper }}">
+                            <div class="item-caracteristica" data-id="{{ car.id }}" data-nombre="{{ car.caracteristica }}" data-min="{{ car.menos|default:0 }}" data-max="{{ car.mas|default:0 }}" data-categoria="{{ car.categoria|upper }}" data-metodo="{{ car.met_inspeccion|default:'N/A' }}">
                                 <strong>{{ car.caracteristica }}</strong><br>
                                 <small>(Min: {{ car.menos|default:"None" }} / Max: {{ car.mas|default:"None" }})</small>
                             </div>

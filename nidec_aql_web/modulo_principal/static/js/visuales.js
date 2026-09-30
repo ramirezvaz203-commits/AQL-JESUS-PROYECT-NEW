@@ -1,23 +1,26 @@
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', function () {
     const params = new URLSearchParams(window.location.search);
     const idCaract = params.get('id_caract');
     const idPrincipal = params.get('id_principal');
     const totalMuestra = parseInt(params.get('muestra')) || 1;
-    
+    const metodo = params.get('metodo') || 'N/A';
+
     document.getElementById('lbl-nombre-vis').textContent = params.get('nombre') || '---';
     document.getElementById('lbl-total-vis').textContent = totalMuestra;
+    const lblMetodo = document.getElementById('lbl-metodo-vis');
+    if (lblMetodo) lblMetodo.textContent = metodo;
 
     const lblActual = document.getElementById('lbl-actual-vis');
-    
+
     const urlEvaluar = document.getElementById('url-evaluar').value;
     const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
 
     let conteo = 0;
 
-    function procesarPieza(esConforme) { 
+    function procesarPieza(esConforme) {
         if (!esConforme) {
             const confirmacion = confirm(`⚠️ ADVERTENCIA: Está a punto de registrar un defecto visual .\n\n¿Confirma que la pieza es defectuosa?\n\n- Clic en Aceptar para registrar el defecto y rechazar el lote.\n- Clic en Cancelar para corregir.`);
-            
+
             if (!confirmacion) {
                 return; // Se detiene el proceso, no se guarda nada
             }
@@ -40,37 +43,37 @@ document.addEventListener('DOMContentLoaded', function() {
                 'X-CSRFToken': csrfToken
             }
         })
-        .then(response => response.json())
-        .then(data => {
-            document.getElementById('btn-go').disabled = false;
-            document.getElementById('btn-nogo').disabled = false;
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('btn-go').disabled = false;
+                document.getElementById('btn-nogo').disabled = false;
 
-            if (data.status === 'success') {
-                if (data.resultado === 'rechazada') {
-                    alert("Característica visual rechazada (NO GO).");
+                if (data.status === 'success') {
+                    if (data.resultado === 'rechazada') {
+                        alert("Característica visual rechazada (NO GO).");
+                    }
+
+                    if (window.parent.actualizarContadores) {
+                        window.parent.actualizarContadores(data.malos_medibles, data.malos_visuales);
+                    }
+
+                    conteo++;
+                    lblActual.textContent = conteo;
+
+                    if (conteo >= totalMuestra) {
+                        alert("Muestra visual completada para esta característica.");
+                        if (window.parent.cerrarPanel) window.parent.cerrarPanel();
+                    }
+                } else {
+                    alert("Error del servidor al evaluar la pieza.");
                 }
-
-                if (window.parent.actualizarContadores) {
-                    window.parent.actualizarContadores(data.malos_medibles, data.malos_visuales);
-                }
-
-                conteo++;
-                lblActual.textContent = conteo;
-
-                if (conteo >= totalMuestra) {
-                    alert("Muestra visual completada para esta característica.");
-                    if (window.parent.cerrarPanel) window.parent.cerrarPanel();
-                }
-            } else {
-                alert("Error del servidor al evaluar la pieza.");
-            }
-        })
-        .catch(error => {
-            document.getElementById('btn-go').disabled = false;
-            document.getElementById('btn-nogo').disabled = false;
-            console.error('Error:', error);
-            alert("Error de conexión al guardar.");
-        });
+            })
+            .catch(error => {
+                document.getElementById('btn-go').disabled = false;
+                document.getElementById('btn-nogo').disabled = false;
+                console.error('Error:', error);
+                alert("Error de conexión al guardar.");
+            });
     }
 
     document.getElementById('btn-go').addEventListener('click', () => procesarPieza(true));

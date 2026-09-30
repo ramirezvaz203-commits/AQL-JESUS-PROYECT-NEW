@@ -1,4 +1,4 @@
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', function () {
     const params = new URLSearchParams(window.location.search);
     const idCaract = params.get('id_caract');
     const idPrincipal = params.get('id_principal');
@@ -6,16 +6,19 @@ document.addEventListener('DOMContentLoaded', function() {
     const minVal = parseFloat(params.get('min'));
     const maxVal = parseFloat(params.get('max'));
     const totalMuestra = parseInt(params.get('muestra')) || 1;
+    const metodo = params.get('metodo') || 'N/A';
 
     document.getElementById('lbl-nombre').textContent = nombre;
     document.getElementById('val-min').value = isNaN(minVal) ? 'N/A' : minVal;
     document.getElementById('val-max').value = isNaN(maxVal) ? 'N/A' : maxVal;
     document.getElementById('lbl-total').textContent = totalMuestra;
+    const lblMetodo = document.getElementById('lbl-metodo');
+    if (lblMetodo) lblMetodo.textContent = metodo;
 
     const inputLectura = document.getElementById('input-lectura');
     const btnContinuar = document.getElementById('btn-continuar');
     const lblActual = document.getElementById('lbl-actual');
-    
+
     // Capturamos la URL y el Token de seguridad inyectados en el HTML
     const urlEvaluar = document.getElementById('url-evaluar').value;
     const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
@@ -33,12 +36,12 @@ document.addEventListener('DOMContentLoaded', function() {
         // 2. CANDADO ANTI-ERROR DE DEDO
         if (esMalo) {
             const confirmacion = confirm(`⚠️ ADVERTENCIA: La lectura ${lectura} está fuera de la conformidad.\n\n¿Confirmas esta medida?\n\n- Clic en Aceptar para registrar el defecto y rechazar el lote.\n- Clic en Cancelar para borrar y volver a medir.`);
-            
+
             if (!confirmacion) {
                 // Si el auditor cancela, limpiamos la caja y detenemos la función aquí
                 inputLectura.value = '';
                 inputLectura.focus();
-                return; 
+                return;
             }
         }
 
@@ -59,41 +62,41 @@ document.addEventListener('DOMContentLoaded', function() {
                 'X-CSRFToken': csrfToken
             }
         })
-        .then(response => response.json())
-        .then(data => {
-            btnContinuar.disabled = false;
-            
-            if (data.status === 'success') {
-                if (data.resultado === 'rechazada') {
-                    alert("Lectura rechazada: Fuera de tolerancia.");
-                }
+            .then(response => response.json())
+            .then(data => {
+                btnContinuar.disabled = false;
 
-                // Actualizamos los contadores de la ventana principal usando el valor oficial del servidor
-                if (window.parent.actualizarContadores) {
-                    window.parent.actualizarContadores(data.malos_medibles, data.malos_visuales);
-                }
+                if (data.status === 'success') {
+                    if (data.resultado === 'rechazada') {
+                        alert("Lectura rechazada: Fuera de tolerancia.");
+                    }
 
-                conteo++;
-                lblActual.textContent = conteo;
-                inputLectura.value = '';
-                inputLectura.focus();
+                    // Actualizamos los contadores de la ventana principal usando el valor oficial del servidor
+                    if (window.parent.actualizarContadores) {
+                        window.parent.actualizarContadores(data.malos_medibles, data.malos_visuales);
+                    }
 
-                if (conteo >= totalMuestra) {
-                    alert("Muestra medible completada para esta característica.");
-                    if (window.parent.cerrarPanel) window.parent.cerrarPanel();
+                    conteo++;
+                    lblActual.textContent = conteo;
+                    inputLectura.value = '';
+                    inputLectura.focus();
+
+                    if (conteo >= totalMuestra) {
+                        alert("Muestra medible completada para esta característica.");
+                        if (window.parent.cerrarPanel) window.parent.cerrarPanel();
+                    }
+                } else {
+                    alert("Error del servidor al evaluar la medición.");
                 }
-            } else {
-                alert("Error del servidor al evaluar la medición.");
-            }
-        })
-        .catch(error => {
-            btnContinuar.disabled = false;
-            console.error('Error:', error);
-            alert("Hubo un problema de conexión al guardar.");
-        });
+            })
+            .catch(error => {
+                btnContinuar.disabled = false;
+                console.error('Error:', error);
+                alert("Hubo un problema de conexión al guardar.");
+            });
     }
 
     btnContinuar.addEventListener('click', procesarLectura);
-    inputLectura.addEventListener('keypress', function(e) { if (e.key === 'Enter') procesarLectura(); });
+    inputLectura.addEventListener('keypress', function (e) { if (e.key === 'Enter') procesarLectura(); });
 });
 

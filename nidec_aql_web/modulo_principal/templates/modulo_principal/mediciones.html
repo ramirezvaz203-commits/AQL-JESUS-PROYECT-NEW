@@ -1,10 +1,12 @@
 {% load static %}
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
     <meta charset="UTF-8">
     <link rel="stylesheet" href="{% static 'css/mediciones.css' %}">
 </head>
+
 <body>
     {% csrf_token %}
     <input type="hidden" id="url-evaluar" value="{% url 'modulo_principal:evaluar_medicion' %}">
@@ -12,6 +14,9 @@
         <div class="fila-superior">
             <span class="titulo">Verificando: <span id="lbl-nombre"></span></span>
             <span class="progreso">Progreso: <span id="lbl-actual">0</span> / <span id="lbl-total">0</span></span>
+        </div>
+        <div class="fila-metodo" style="margin-bottom: 15px; font-size: 14px; color: #e0f7fa;">
+            <span class="metodo">Método de Inspección: <strong id="lbl-metodo">---</strong></span>
         </div>
         <div class="limites">
             <div><label>MÍNIMO</label><input type="text" id="val-min" readonly></div>
@@ -25,4 +30,5 @@
     </div>
     <script src="{% static 'js/mediciones.js' %}"></script>
 </body>
+
 </html>
