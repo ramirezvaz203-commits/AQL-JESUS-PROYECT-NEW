@@ -17,3 +17,13 @@ class caracteristicas(models.Model):
         managed = False
         db_table = 'tblRec_caracteristicas'
         db_table_comment = None
+
+class PartProv(models.Model):
+    num_parte = models.CharField(primary_key=True, max_length=100, db_column='Num_parte')
+    proveedor = models.CharField(max_length=100, db_column='proveedor')
+    aql_actual_medible = models.FloatField(db_column='Aql_Actual_Medible', null=True, blank=True)
+    aql_actual_visual = models.FloatField(db_column='Aql_Actual_Visual', null=True, blank=True)
+
+    class Meta:
+        managed = False
+        db_table = '[almacen].[tblrec_partprov]'

@@ -1,15 +1,15 @@
 # modulo_principal/views.py
 
-from django.shortcuts import render
 from datetime import datetime
-from modulo_principal.models import caracteristicas
-from listado.models import MaterialInspec # Tu modelo base de recibos
-from modulo_principal.utils import obtener_muestra_aql
+
 from django.http import JsonResponse
-from django.shortcuts import get_object_or_404
-from django.views.decorators.clickjacking import xframe_options_sameorigin
-from django.db import connection
+from django.shortcuts import render, get_object_or_404
 from django.urls import reverse
+from django.views.decorators.clickjacking import xframe_options_sameorigin
+
+from listado.models import MaterialInspec
+from modulo_principal.models import caracteristicas, PartProv
+from modulo_principal.utils import obtener_muestra_aql
 from registro_inspeccion.models import RegistroInspeccion
 
 def inspeccion_view(request, id_principal):
@@ -25,11 +25,25 @@ def inspeccion_view(request, id_principal):
     # Asumiendo que la guardaste en request.session['items_auditados'] en la Fase 1
     items_sesion = request.session.get('items_auditados', {})
     datos_temporales = items_sesion.get(str(id_principal), {})
-    cantidad_lote_confirmada = datos_temporales.get('SubT_Car', registro_base.qty if registro_base else 0)
+    cantidad_lote_raw = datos_temporales.get('SubT_Car', registro_base.qty if registro_base else 0)
+    try:
+        cantidad_lote_confirmada = int(float(cantidad_lote_raw))
+    except (ValueError, TypeError):
+        cantidad_lote_confirmada = 0
     
-    # 4. Cálculos AQL (Variables simuladas, debes reemplazarlas con la lógica de tu BD para saber qué AQL usa el N.P.)
-    aql_medible_nivel = 10.00 
-    aql_visual_nivel = 10.0  
+    from django.contrib import messages
+    from django.shortcuts import redirect
+    
+    # 4. Cálculos AQL: Tomar datos de almacen.tblrec_partprov (PartProv)
+    proveedor_actual = registro_base.Supplier if registro_base else "N/A"
+    part_prov = PartProv.objects.filter(num_parte=num_parte, proveedor=proveedor_actual).first()
+    
+    if not part_prov or part_prov.aql_actual_medible is None or part_prov.aql_actual_visual is None:
+        messages.error(request, f"No se ha encontrado información suficiente de AQL para el número de parte {num_parte} y proveedor {proveedor_actual}.")
+        return redirect('registro_inspeccion:listado')
+        
+    aql_medible_nivel = part_prov.aql_actual_medible
+    aql_visual_nivel = part_prov.aql_actual_visual
     
     muestra_medible = obtener_muestra_aql(cantidad_lote_confirmada, aql_medible_nivel)
     muestra_visual = obtener_muestra_aql(cantidad_lote_confirmada, aql_visual_nivel)
@@ -68,65 +82,65 @@ def evaluar_medicion_ajax(request):
     Recibe la medición vía AJAX, evalúa si es medible o visual,
     compara contra tolerancias y actualiza los contadores en la sesión.
     """
-    if request.method == 'POST':
-        caracteristica_id = request.POST.get('caracteristica_id')
-        valor_capturado = request.POST.get('valor_capturado') # Lectura del auditor o 'bueno'/'malo'
-        id_principal = request.POST.get('id_principal')
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'message': 'Método no permitido'}, status=405)
 
-        # 1. Obtener la característica de la base de datos
-        carac = get_object_or_404(caracteristicas, pk=caracteristica_id)
+    caracteristica_id = request.POST.get('caracteristica_id')
+    valor_capturado = request.POST.get('valor_capturado') # Lectura del auditor o 'bueno'/'malo'
+    id_principal = request.POST.get('id_principal')
 
-        # 2. Identificar si es MEDIBLE o VISUAL
-        es_medible = carac.categoria.upper() == 'MEDIBLE'
-        
-        resultado = "aceptada"
-        
-        if es_medible:
-            try:
-                val = float(valor_capturado)
-                # Ejemplo de validación: Rango entre (menos) y (mas) o valor nominal + tolerancia
-                # Ajusta esta lógica según cómo guardes tus límites en tu BD de SQL Server
-                limite_min = -float(carac.menos) if carac.menos else 0.0
-                limite_max = float(carac.mas) if carac.mas else 0.0
-                
-                # Validación simple de ejemplo (Valor dentro de tolerancia)
-                if not (limite_min <= val <= limite_max):
-                    resultado = "rechazada"
-            except ValueError:
-                resultado = "rechazada"
-        else:
-            # Característica VISUAL ('bueno' o 'malo')
-            if str(valor_capturado).lower() == 'malo':
-                resultado = "rechazada"
+    # 1. Obtener la característica de la base de datos
+    carac = get_object_or_404(caracteristicas, pk=caracteristica_id)
 
-        # 3. Actualizar contadores de componentes malos en la sesión temporal
-        if 'inspecciones_proceso' not in request.session:
-            request.session['inspecciones_proceso'] = {}
-        
-        if str(id_principal) not in request.session['inspecciones_proceso']:
-            request.session['inspecciones_proceso'][str(id_principal)] = {
-                'malos_medibles': 0,
-                'malos_visuales': 0
-            }
-
-        if resultado == "rechazada":
-            if es_medible:
-                request.session['inspecciones_proceso'][str(id_principal)]['malos_medibles'] += 1
-            else:
-                request.session['inspecciones_proceso'][str(id_principal)]['malos_visuales'] += 1
+    # 2. Identificar si es MEDIBLE o VISUAL
+    es_medible = carac.categoria.upper() == 'MEDIBLE'
+    
+    resultado = "aceptada"
+    
+    if es_medible:
+        try:
+            val = float(valor_capturado)
+            # Ejemplo de validación: Rango entre (menos) y (mas) o valor nominal + tolerancia
+            # Ajusta esta lógica según cómo guardes tus límites en tu BD de SQL Server
+            limite_min = -float(carac.menos) if carac.menos else 0.0
+            limite_max = float(carac.mas) if carac.mas else 0.0
             
-            request.session.modified = True
+            # Validación simple de ejemplo (Valor dentro de tolerancia)
+            if not (limite_min <= val <= limite_max):
+                resultado = "rechazada"
+        except ValueError:
+            resultado = "rechazada"
+    else:
+        # Característica VISUAL ('bueno' o 'malo')
+        if str(valor_capturado).lower() == 'malo':
+            resultado = "rechazada"
 
-        # 4. Retornar respuesta JSON para el JavaScript
-        return JsonResponse({
-            'status': 'success',
-            'categoria': 'MEDIBLE' if es_medible else 'VISUAL',
-            'resultado': resultado,
-            'malos_medibles': request.session['inspecciones_proceso'][str(id_principal)]['malos_medibles'],
-            'malos_visuales': request.session['inspecciones_proceso'][str(id_principal)]['malos_visuales']
-        })
+    # 3. Actualizar contadores de componentes malos en la sesión temporal
+    if 'inspecciones_proceso' not in request.session:
+        request.session['inspecciones_proceso'] = {}
+    
+    if str(id_principal) not in request.session['inspecciones_proceso']:
+        request.session['inspecciones_proceso'][str(id_principal)] = {
+            'malos_medibles': 0,
+            'malos_visuales': 0
+        }
 
-    return JsonResponse({'status': 'error', 'message': 'Método no permitido'}, status=400)
+    if resultado == "rechazada":
+        if es_medible:
+            request.session['inspecciones_proceso'][str(id_principal)]['malos_medibles'] += 1
+        else:
+            request.session['inspecciones_proceso'][str(id_principal)]['malos_visuales'] += 1
+        
+        request.session.modified = True
+
+    # 4. Retornar respuesta JSON para el JavaScript
+    return JsonResponse({
+        'status': 'success',
+        'categoria': 'MEDIBLE' if es_medible else 'VISUAL',
+        'resultado': resultado,
+        'malos_medibles': request.session['inspecciones_proceso'][str(id_principal)]['malos_medibles'],
+        'malos_visuales': request.session['inspecciones_proceso'][str(id_principal)]['malos_visuales']
+    })
 
 @xframe_options_sameorigin
 def panel_medicion_frame_view(request):
@@ -162,80 +176,82 @@ def dictamen_final_ajax(request):
     Evalúa el total de componentes malos en la sesión 
     y emite el veredicto definitivo del lote.
     """
-    if request.method == 'POST':
-        id_principal = request.POST.get('id_principal')
-        
-        # Leemos los datos temporales de la sesión
-        inspecciones = request.session.get('inspecciones_proceso', {})
-        datos_lote = inspecciones.get(str(id_principal), {'malos_medibles': 0, 'malos_visuales': 0})
-        
-        total_malos = datos_lote['malos_medibles'] + datos_lote['malos_visuales']
-        
-        # REGLA DE NEGOCIO ESTRICTA: > 0 es Rechazado
-        estado = "RECHAZADO" if total_malos > 0 else "ACEPTADO"
-        
-        return JsonResponse({
-          'status': 'success', 
-          'veredicto': estado, 
-          'total_defectos': total_malos,
-          'malos_medibles': datos_lote['malos_medibles'],
-          'malos_visuales': datos_lote['malos_visuales']
-       })
-        
-    return JsonResponse({'status': 'error'}, status=400)
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'message': 'Método no permitido'}, status=405)
+
+    id_principal = request.POST.get('id_principal')
+    
+    # Leemos los datos temporales de la sesión
+    inspecciones = request.session.get('inspecciones_proceso', {})
+    datos_lote = inspecciones.get(str(id_principal), {'malos_medibles': 0, 'malos_visuales': 0})
+    
+    total_malos = datos_lote['malos_medibles'] + datos_lote['malos_visuales']
+    
+    # REGLA DE NEGOCIO ESTRICTA: > 0 es Rechazado
+    estado = "RECHAZADO" if total_malos > 0 else "ACEPTADO"
+    
+    return JsonResponse({
+        'status': 'success', 
+        'veredicto': estado, 
+        'total_defectos': total_malos,
+        'malos_medibles': datos_lote['malos_medibles'],
+        'malos_visuales': datos_lote['malos_visuales']
+    })
 
 def guardar_cierre_lote_ajax(request):
     """
     Guarda el veredicto final en tblrec_registros y limpia la memoria temporal
     para que desaparezca del módulo de prioridades.
     """
-    if request.method == 'POST':
-        id_principal = request.POST.get('id_principal')
-        lote = request.POST.get('lote')
-        estado = request.POST.get('estado') # Vendrá como ACEPTADO o RECHAZADO
-        num_or = request.POST.get('num_or', '')
-        num_scar = request.POST.get('num_scar', '')
-        num_desviacion = request.POST.get('num_desviacion', '')
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'message': 'Método no permitido'}, status=405)
 
-        # 1. Recuperamos los datos base y el total de rechazos de la sesión
-        inspecciones = request.session.get('inspecciones_proceso', {})
-        datos_lote = inspecciones.get(str(id_principal), {})
-        rechazos_totales = datos_lote.get('malos_medibles', 0) + datos_lote.get('malos_visuales', 0)
+    id_principal = request.POST.get('id_principal')
+    lote = request.POST.get('lote')
+    estado = request.POST.get('estado') # Vendrá como ACEPTADO o RECHAZADO
+    num_or = request.POST.get('num_or', '')
+    num_scar = request.POST.get('num_scar', '')
+    num_desviacion = request.POST.get('num_desviacion', '')
 
-        registro_base = MaterialInspec.objects.filter(pk=id_principal).first()
-        descripcion_item = ''
-        proveedor_item = registro_base.Supplier if registro_base else 'N/A'
-        numero_parte_inspeccionado = registro_base.Item if registro_base else 'Desconocido'
+    # 1. Recuperamos los datos base y el total de rechazos de la sesión
+    inspecciones = request.session.get('inspecciones_proceso', {})
+    datos_lote = inspecciones.get(str(id_principal), {})
+    rechazos_totales = datos_lote.get('malos_medibles', 0) + datos_lote.get('malos_visuales', 0)
 
-        # 2. INSERTAMOS EN LA TABLA FINAL (tblrec_registros)
-        RegistroInspeccion.objects.create(
-            fecha=datetime.now().strftime('%Y-%m-%d'),
-            hora_inspeccion=datetime.now().strftime('%H:%M:%S'),
-            num_or=num_or,
-            num_desviacion=num_desviacion,
-            num_scar=num_scar,
-            descripcion=descripcion_item,
-            inspector='Auditor', # Cámbialo a request.user.username si ya tienes login
-            lote=lote,
-            proveedor=proveedor_item,
-            rechazos=rechazos_totales,
-            estado=estado,
-            num_parte=numero_parte_inspeccionado
-        )
+    registro_base = MaterialInspec.objects.filter(pk=id_principal).first()
+    descripcion_item = ''
+    proveedor_item = registro_base.Supplier if registro_base else 'N/A'
+    numero_parte_inspeccionado = registro_base.Item if registro_base else 'Desconocido'
 
-        # 3. ELIMINAMOS EL ÍTEM DE LA SESIÓN PARA OCULTARLO DE PRIORIDADES
-        if 'items_auditados' in request.session and str(id_principal) in request.session['items_auditados']:
-            del request.session['items_auditados'][str(id_principal)]
-            
-        if 'inspecciones_proceso' in request.session and str(id_principal) in request.session['inspecciones_proceso']:
-            del request.session['inspecciones_proceso'][str(id_principal)]
-            
-        request.session.modified = True # Obligatorio para guardar la eliminación
+    # 2. INSERTAMOS EN LA TABLA FINAL (tblrec_registros)
+    RegistroInspeccion.objects.create(
+        fecha=datetime.now().strftime('%Y-%m-%d'),
+        hora_inspeccion=datetime.now().strftime('%H:%M:%S'),
+        num_or=num_or,
+        num_desviacion=num_desviacion,
+        num_scar=num_scar,
+        descripcion=descripcion_item,
+        inspector='Auditor', # Cámbialo a request.user.username si ya tienes login
+        lote=lote,
+        proveedor=proveedor_item,
+        rechazos=rechazos_totales,
+        estado=estado,
+        num_parte=numero_parte_inspeccionado
+    )
+
+    # 3. ELIMINAMOS EL ÍTEM DE LA SESIÓN PARA OCULTARLO DE PRIORIDADES
+    if 'items_auditados' in request.session and str(id_principal) in request.session['items_auditados']:
+        del request.session['items_auditados'][str(id_principal)]
         
-        # Le enviamos la ruta de la nueva página (listado) para que JS redirija
-        url_nueva_pagina = reverse('registro_inspeccion:listado')
+    if 'inspecciones_proceso' in request.session and str(id_principal) in request.session['inspecciones_proceso']:
+        del request.session['inspecciones_proceso'][str(id_principal)]
+        
+    request.session.modified = True # Obligatorio para guardar la eliminación
+    
+    # Le enviamos la ruta de la nueva página (listado) para que JS redirija
+    url_nueva_pagina = reverse('registro_inspeccion:listado')
 
-        return JsonResponse({'status': 'success', 'url_redireccion': url_nueva_pagina})
+    return JsonResponse({'status': 'success', 'url_redireccion': url_nueva_pagina})
 
 
 

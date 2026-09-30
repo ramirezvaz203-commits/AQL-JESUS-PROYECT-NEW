@@ -29,4 +29,36 @@ GO
 
   SELECT TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME
 FROM INFORMATION_SCHEMA.COLUMNS
-WHERE COLUMN_NAME LIKE '%UOM%';
+WHERE COLUMN_NAME LIKE '%AQL%';
+
+select * from Almacen.tblrec_partprov;
+
+CREATE TABLE [Almacen].[tblrec_partprov] (
+    Num_parte VARCHAR(50),
+    proveedor VARCHAR(150),
+    Aql_orig_Medible FLOAT,
+    Aql_orig_Visual FLOAT,
+    Aql_Actual_Medible FLOAT,
+    Aql_Actual_Visual FLOAT
+);
+GO
+INSERT INTO [Almacen].[tblrec_partprov] 
+    (Num_parte, proveedor, Aql_orig_Medible, Aql_orig_Visual, Aql_Actual_Medible, Aql_Actual_Visual)
+VALUES 
+    -- =========================================================================
+    -- NÚMEROS DE PARTE PREVIOS 
+    -- =========================================================================
+    ('P802655000000', 'DOW SCREW PRODUCTS', 10, 10, 10, 10),
+    ('C597755060002', 'EAM IO Plant Paragould', 10, 10, 10, 10),
+    ('L357793520000', 'EAM IO Plant Paragould', 10, 10, 10, 10),
+    ('C307887610000', 'EAM IO Plant Paragould', 10, 10, 10, 10),
+    ('C087416140000', 'EAM IO Plant Paragould', 10, 10, 10, 10),
+    ('S457416160000', 'EAM IO Plant Paragould', 10, 10, 10, 10),
+    ('B907559500004', 'EAM IO Plant Paragould', 10, 10, 10, 10),
+    ('X677246970000', 'PLASTIC MOLDING CO', 10, 10, 10, 10),
+    ('X677246980000', 'PLASTIC MOLDING CO', 10, 10, 10, 10),
+    ('B907559500002', 'EAM IO Plant Paragould', 10, 10, 10, 10),
+    ('C187470550001', 'EAM IO Plant Paragould', 10, 10, 10, 10),
+    ('C187416130001', 'EAM IO Plant Paragould', 10, 10, 10, 10),
+    ('C187416130000', 'EAM IO Plant Paragould', 10, 10, 10, 10),
+    ('C187416120001', 'EAM IO Plant Paragould', 10, 10, 10, 10);

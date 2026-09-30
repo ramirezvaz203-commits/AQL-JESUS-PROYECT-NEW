@@ -1,13 +1,13 @@
 from django.urls import path
 from modulo_principal import views_principal
 from modulo_principal import views_inspeccion
-from modulo_principal import views_agregar_num_parte
+from modulo_principal import views_adm_numparte
 
 app_name = 'modulo_principal'
 
 urlpatterns = [
     path('', views_principal.prioridades_asignadas_view, name='prioridades'),
-    path('agregar-numeros-parte/', views_agregar_num_parte.agregar_num_parte_view, name='agregar_numeros_parte'),
+    path('administrar-numeros-parte/', views_adm_numparte.agregar_num_parte_view, name='adm_num_parte'),
     path('inspeccion/<int:id_principal>/',views_inspeccion.inspeccion_view, name='inspeccion'),
     path('inspeccion/evaluar/', views_inspeccion.evaluar_medicion_ajax, name='evaluar_medicion'),
     path('inspeccion/panel-medicion/', views_inspeccion.panel_medicion_frame_view, name='panel_medicion_frame'),
