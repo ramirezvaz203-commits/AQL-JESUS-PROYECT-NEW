@@ -5,14 +5,14 @@
 <head>
     <meta charset="UTF-8">
     <title>Agregar Numeros de Parte</title>
-    <link rel="stylesheet" href="{% static 'css/agregar_num_parte.css' %}">
+    <link rel="stylesheet" href="{% static 'css/adm_numparte.css' %}">
 </head>
 <body>
 
     <!-- ENCABEZADO -->
     <div class="header">
         <div class="header-logo">Nidec <span>All for dreams</span></div>
-        <div class="titulo-centro">Agregar Numeros de Parte----------------Motores Reynosa-----------</div>
+        <div class="titulo-centro">Administrar numeros de parte----------------Motores Reynosa-----------</div>
         <!-- Botón para cerrar o regresar (opcional según el diseño web) -->
         <button class="btn" style="border: 2px solid #333;" onclick="window.location=`{% url 'main:index' %}`">Menu Principal</button>
     </div>
@@ -54,19 +54,43 @@
                         <div>
                             <label>Medible</label>
                             <select id="aql_medible">
-                                <option value="4.0">4.0</option>
-                                <option value="2.5">2.5</option>
-                                <option value="1.5">1.5</option>
+                                <option value="0.010">0.010</option>
+                                <option value="0.15">0.15</option>
+                                <option value="0.25">0.25</option>
+                                <option value="0.40">0.40</option>
+                                <option value="0.65">0.65</option>
+                                <option value="0.100">0.100</option>
+                                <option value="0.150">0.150</option>
+                                <option value="0.250">0.250</option>
+                                <option value="0.400">0.400</option>
+                                <option value="0.650">0.650</option>
                                 <option value="1.0">1.0</option>
+                                <option value="1.5">1.5</option>
+                                <option value="2.5">2.5</option>
+                                <option value="4.0">4.0</option>
+                                <option value="6.5">6.5</option>
+                                <option value="10.0">10.0</option>
                             </select>
                         </div>
                         <div>
                             <label>Visual</label>
                             <select id="aql_visual">
+                                <option value="0.010">0.010</option>
+                                <option value="0.15">0.15</option>
+                                <option value="0.25">0.25</option>
+                                <option value="0.40">0.40</option>
+                                <option value="0.65">0.65</option>
+                                <option value="0.100">0.100</option>
+                                <option value="0.150">0.150</option>
+                                <option value="0.250">0.250</option>
+                                <option value="0.400">0.400</option>
+                                <option value="0.650">0.650</option>
                                 <option value="1.0">1.0</option>
                                 <option value="1.5">1.5</option>
                                 <option value="2.5">2.5</option>
                                 <option value="4.0">4.0</option>
+                                <option value="6.5">6.5</option>
+                                <option value="10.0">10.0</option>
                             </select>
                         </div>
                     </div>

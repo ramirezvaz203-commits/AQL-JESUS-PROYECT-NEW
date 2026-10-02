@@ -29,7 +29,7 @@ GO
 
   SELECT TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME
 FROM INFORMATION_SCHEMA.COLUMNS
-WHERE COLUMN_NAME LIKE '%AQL%';
+WHERE COLUMN_NAME LIKE '%caracteristica%';
 
 select * from Almacen.tblrec_partprov;
 
@@ -62,3 +62,6 @@ VALUES
     ('C187416130001', 'EAM IO Plant Paragould', 10, 10, 10, 10),
     ('C187416130000', 'EAM IO Plant Paragould', 10, 10, 10, 10),
     ('C187416120001', 'EAM IO Plant Paragould', 10, 10, 10, 10);
+
+    select * from Almacen.tblAF_Numpartes;
+    select * from dbo.tblcfa_medibles;

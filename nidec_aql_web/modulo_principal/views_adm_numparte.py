@@ -16,4 +16,4 @@ def agregar_num_parte_view(request):
     context = {
         'caracteristicas': lista_caracteristicas
     }
-    return render(request, 'modulo_principal/agregar_num_parte.html', context)
+    return render(request, 'modulo_principal/adm_numparte.html', context)
