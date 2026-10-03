@@ -137,5 +137,9 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+
+# Configuración del servidor de dibujos
+# Puede ser una ruta de red (UNC) ej: r'\\servidor-red\dibujos'
+# O una URL web ej: 'http://servidor-red/dibujos'
  
 

@@ -1,155 +1,118 @@
 {% load static %}
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>Agregar Numeros de Parte</title>
-    <link rel="stylesheet" href="{% static 'css/adm_numparte.css' %}">
+    <title>Administración de Números de Parte</title>
+       <link rel="stylesheet" href="{% static 'css/adm_numparte.css' %}">
 </head>
 <body>
-
-    <!-- ENCABEZADO -->
-    <div class="header">
-        <div class="header-logo">Nidec <span>All for dreams</span></div>
-        <div class="titulo-centro">Administrar numeros de parte----------------Motores Reynosa-----------</div>
-        <!-- Botón para cerrar o regresar (opcional según el diseño web) -->
-        <button class="btn" style="border: 2px solid #333;" onclick="window.location=`{% url 'main:index' %}`">Menu Principal</button>
-    </div>
-
-    <!-- CONTENEDOR PRINCIPAL -->
-    <div class="main-container">
-        
-        <div class="form-grid">
-            <!-- Columna Izquierda (Formulario) -->
-            <div class="left-panel">
-                <div class="input-group">
-                    <label>Numero de Parte</label>
-                    <select id="select_num_parte">
-                        <option value="">-- Seleccionar o escribir --</option>
-                        <!-- Opciones dinámicas -->
-                    </select>
-                </div>
-                
-                <div class="input-group">
-                    <label>Numero de Parte</label>
-                    <input type="text" id="input_num_parte" placeholder="Ej: 12345-67">
-                </div>
-
-                <div class="input-group">
-                    <label>Proveedor</label>
-                    <select id="select_proveedor">
-                        <option value="">-- Seleccione Proveedor --</option>
-                    </select>
-                </div>
-
-                <div class="input-group">
-                    <label>Descripcion Componente</label>
-                    <input type="text" id="input_descripcion">
-                </div>
-
-                <div style="text-align: center; margin-top: 5px;">
-                    <label style="font-weight: bold; color: #008000; font-size: 14px;">AQL</label>
-                    <div class="aql-group">
-                        <div>
-                            <label>Medible</label>
-                            <select id="aql_medible">
-                                <option value="0.010">0.010</option>
-                                <option value="0.15">0.15</option>
-                                <option value="0.25">0.25</option>
-                                <option value="0.40">0.40</option>
-                                <option value="0.65">0.65</option>
-                                <option value="0.100">0.100</option>
-                                <option value="0.150">0.150</option>
-                                <option value="0.250">0.250</option>
-                                <option value="0.400">0.400</option>
-                                <option value="0.650">0.650</option>
-                                <option value="1.0">1.0</option>
-                                <option value="1.5">1.5</option>
-                                <option value="2.5">2.5</option>
-                                <option value="4.0">4.0</option>
-                                <option value="6.5">6.5</option>
-                                <option value="10.0">10.0</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label>Visual</label>
-                            <select id="aql_visual">
-                                <option value="0.010">0.010</option>
-                                <option value="0.15">0.15</option>
-                                <option value="0.25">0.25</option>
-                                <option value="0.40">0.40</option>
-                                <option value="0.65">0.65</option>
-                                <option value="0.100">0.100</option>
-                                <option value="0.150">0.150</option>
-                                <option value="0.250">0.250</option>
-                                <option value="0.400">0.400</option>
-                                <option value="0.650">0.650</option>
-                                <option value="1.0">1.0</option>
-                                <option value="1.5">1.5</option>
-                                <option value="2.5">2.5</option>
-                                <option value="4.0">4.0</option>
-                                <option value="6.5">6.5</option>
-                                <option value="10.0">10.0</option>
-                            </select>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="eco-group">
-                    <label style="font-weight: bold; color: #008000; font-size: 14px;">ECO #</label>
-                    <input type="text" id="input_eco" style="width: 100px;">
-                    <button type="button" class="btn">Registrar</button>
-                </div>
-
-            </div>
-
-            <!-- Columna Derecha (Imagen/Instrucción) -->
-            <div style="display: flex; flex-direction: column; gap: 10px;">
-                <div class="right-panel">
-                    <!-- Aquí iría la imagen del componente o PDF -->
-                </div>
-                
-                <div class="action-buttons">
-                    <button type="button" class="btn">&lt;Actualizar NP&gt;</button>
-                    <button type="button" class="btn">Nueva Instruccion</button>
-                </div>
+    <div class="contenedor-principal">
+        <!-- Encabezado con Botones de Acción -->
+        <div class="encabezado">
+            <h2>Administrar Números de Parte</h2>
+            <div class="botones-encabezado">
+                <button id="btn-nuevo-np" class="btn-primario">Nuevo NP</button>
+                <button id="btn-editar-np" class="btn-secundario">Editar NP</button>
             </div>
         </div>
 
-        <!-- SECCIÓN DE CARACTERÍSTICAS -->
-        <div class="characteristics-section">
-            <div class="characteristics-header">
-                <button type="button" class="btn">Agregar Caracteristicas</button>
+        <!-- Formulario Principal -->
+        <div class="cuerpo-formulario">
+            {% csrf_token %}
+            <div class="grupo-campos">
+                <div class="campo">
+                    <label for="num_parte">Num parte</label>
+                    <!-- Puede ser un select o un input dependiendo del modo (editar/nuevo) -->
+                    <input type="text" id="num_parte" placeholder="Ingresar o seleccionar NP">
+                </div>
+                <div class="campo">
+                    <label for="proveedor">Proveedor</label>
+                    <input type="text" id="proveedor" placeholder="Ingresar o seleccionar Proveedor">
+                </div>
+                <div class="campo">
+                    <label for="descripcion">Descripción</label>
+                    <input type="text" id="descripcion" placeholder="Descripción del componente">
+                </div>
+                <div class="campo">
+                    <label for="eco">ECO</label>
+                    <input type="text" id="eco" placeholder="ECO">
+                </div>
             </div>
 
-            <div class="lists-container">
-                
-                <div class="list-wrapper">
-                    <button type="button" class="btn btn-eliminar">Eliminar</button>
-                    <div class="list-title">Caracteristicas Agregadas</div>
-                    <div class="list-box" id="list_agregadas">
-                        <!-- Las características se agregarán aquí -->
-                    </div>
+            <!-- Sección de AQL Actual -->
+            <div class="grupo-campos caja-niveles-aql">
+                <span class="etiqueta-aql">AQL Actual</span>
+                <div class="campo">
+                    <label for="aql_medible">Medible</label>
+                    <input type="number" id="aql_medible" class="input-editable" step="0.01">
+                </div>
+                <div class="campo">
+                    <label for="aql_visual">Visual</label>
+                    <input type="number" id="aql_visual" class="input-editable" step="0.01">
+                </div>
+            </div>
+
+            <!-- Contenedor de Tablas de Características -->
+            <div class="contenedor-tablas">
+                <!-- Tabla Izquierda: Características de N_P del Proveedor -->
+                <div class="tabla-seccion">
+                    <h3>Características de N_P del proveedor</h3>
+                    <table class="tabla-caracteristicas">
+                        <thead>
+                            <tr>
+                                <th>Caract</th>
+                                <th>Med</th>
+                                <th>Visual</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><input type="text" placeholder="Ej. Diámetro"></td>
+                                <td><input type="text"></td>
+                                <td><input type="text"></td>
+                            </tr>
+                            <tr>
+                                <td><input type="text"></td>
+                                <td><input type="text"></td>
+                                <td><input type="text"></td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
 
-                <div class="list-wrapper">
-                    <div class="list-title" style="margin-top: 25px;">Caracteristicas Pertenecientes a la FAMILIA</div>
-                    <div class="list-box" id="list_familia">
-                        <!-- Características por familia -->
-                    </div>
+                <!-- Tabla Derecha: Características del N_P -->
+                <div class="tabla-seccion">
+                    <h3>Características del N_P</h3>
+                    <table class="tabla-caracteristicas">
+                        <thead>
+                            <tr>
+                                <th>Caract</th>
+                                <th>Med</th>
+                                <th>Visual</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><input type="text" placeholder="Ej. Longitud"></td>
+                                <td><input type="text"></td>
+                                <td><input type="text"></td>
+                            </tr>
+                            <tr>
+                                <td><input type="text"></td>
+                                <td><input type="text"></td>
+                                <td><input type="text"></td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
-                
             </div>
             
-            <div style="text-align: right; margin-top: 10px;">
-                <button type="button" class="btn" style="padding: 6px 30px; font-weight: bold;">Agregar</button>
+            <div style="text-align: right; margin-top: 20px;">
+                <button class="btn-primario" style="background-color: #008000;">Guardar Cambios</button>
             </div>
         </div>
-
     </div>
-
-    <!-- Scripts opcionales -->
-    <!-- <script src="{% static 'js/agregar_num_parte.js' %}"></script> -->
+    <script src="{% static 'js/adm_numparte.js' %}"></script>
 </body>
 </html>
