@@ -1,7 +1,7 @@
 from django.shortcuts import render
 from django.http import JsonResponse
 import json
-from modulo_principal.models import caracteristicas, PartProv
+from modulo_principal.models import caracteristicas, PartProv, DescripcionComponente
 from django.views.decorators.csrf import csrf_exempt
 
 def agregar_num_parte_view(request):
@@ -26,39 +26,48 @@ def api_get_detalles_np(request):
     
     part_prov = PartProv.objects.filter(num_parte=np, proveedor=prov).first()
     
-    # Valores por defecto para campos que podrían no estar en el modelo aún
+    # Valores por defecto para campos
     descripcion = ""
     eco = ""
     aql_medible = ""
     aql_visual = ""
     
     if part_prov:
-        # En caso de que estos campos se añadan después a PartProv
-        descripcion = getattr(part_prov, 'descripcion', '')
-        eco = getattr(part_prov, 'eco', '')
         aql_medible = part_prov.aql_actual_medible if part_prov.aql_actual_medible else ''
         aql_visual = part_prov.aql_actual_visual if part_prov.aql_actual_visual else ''
 
-    # Aquí se simula la separación entre características generales y de proveedor.
-    # Como el modelo actual 'caracteristicas' solo tiene 'num_parte' y 'categoria',
-    # usaremos la 'categoria' para separarlas, o si tienes otro campo 'proveedor', se usaría.
-    # Asumimos que categoria='general' es para generales, y categoria=prov es para específicas.
-    caract_db = caracteristicas.objects.filter(num_parte=np)
-    
+    desc_comp = DescripcionComponente.objects.filter(num_parte=np).first()
+    if desc_comp:
+        descripcion = desc_comp.descripcion if desc_comp.descripcion else ''
+        eco = desc_comp.num_eco if desc_comp.num_eco else ''
+
     caracteristicas_gen = []
     caracteristicas_prov = []
     
-    for c in caract_db:
-        obj = {
+    # 1. Características específicas del N_P
+    # La tabla caracteristicas no tiene proveedor, por lo tanto ligamos al num_parte.
+    caract_prov_db = caracteristicas.objects.filter(num_parte=np)
+
+    for c in caract_prov_db:
+        caracteristicas_prov.append({
             'caracteristica': c.caracteristica,
-            'medible': c.mas if c.mas is not None else '', # Asumiendo uso de campos para mostrar
-            'visual': c.menos if c.menos is not None else '' # Se puede ajustar según los campos reales
-        }
-        # Lógica provisional de separación:
-        if c.categoria == 'general':
-            caracteristicas_gen.append(obj)
-        else:
-            caracteristicas_prov.append(obj)
+            'mas': c.mas if c.mas is not None else '',
+            'menos': c.menos if c.menos is not None else '',
+            'met_inspeccion': c.met_inspeccion if c.met_inspeccion else '',
+            'categoria': c.categoria if c.categoria else ''
+        })
+
+    # 2. Características generales según la descripción del componente
+    if descripcion:
+        caract_gen_db = caracteristicas.objects.filter(num_parte=descripcion)
+        for c in caract_gen_db:
+            caracteristicas_gen.append({
+                'caracteristica': c.caracteristica,
+                'mas': c.mas if c.mas is not None else '',
+                'menos': c.menos if c.menos is not None else '',
+                'met_inspeccion': c.met_inspeccion if c.met_inspeccion else '',
+                'categoria': c.categoria if c.categoria else ''
+            })
             
     return JsonResponse({
         'descripcion': descripcion,
@@ -97,21 +106,32 @@ def api_guardar_np(request):
             if not created:
                 if aql_medible: part_prov.aql_actual_medible = float(aql_medible)
                 if aql_visual: part_prov.aql_actual_visual = float(aql_visual)
-                # part_prov.descripcion = descripcion
-                # part_prov.eco = eco
                 part_prov.save()
+
+            # Guardar o actualizar DescripcionComponente
+            desc_comp, created_desc = DescripcionComponente.objects.get_or_create(
+                num_parte=num_parte,
+                defaults={
+                    'descripcion': descripcion,
+                    'num_eco': int(eco) if eco and eco.isdigit() else None,
+                    'proveedor': proveedor
+                }
+            )
+            if not created_desc:
+                desc_comp.descripcion = descripcion
+                desc_comp.num_eco = int(eco) if eco and eco.isdigit() else None
+                desc_comp.proveedor = proveedor
+                desc_comp.save()
                 
-            # Limpiar características existentes y guardar nuevas (ejemplo simple)
-            # caracteristicas.objects.filter(num_parte=num_parte).delete()
-            
-            # Guardar características_gen
+            # Guardar características_gen (si la descripción es la llave para las generales)
             for c in caracteristicas_gen:
                 # caracteristicas.objects.create(
-                #     num_parte=num_parte,
+                #     num_parte=descripcion,
                 #     caracteristica=c['caracteristica'],
-                #     categoria='general',
-                #     mas=float(c['medible']) if c['medible'] else None,
-                #     menos=float(c['visual']) if c['visual'] else None
+                #     mas=float(c['mas']) if c['mas'] else None,
+                #     menos=float(c['menos']) if c['menos'] else None,
+                #     met_inspeccion=c['met_inspeccion'],
+                #     categoria=c['categoria']
                 # )
                 pass
                 
@@ -120,9 +140,10 @@ def api_guardar_np(request):
                 # caracteristicas.objects.create(
                 #     num_parte=num_parte,
                 #     caracteristica=c['caracteristica'],
-                #     categoria=proveedor,
-                #     mas=float(c['medible']) if c['medible'] else None,
-                #     menos=float(c['visual']) if c['visual'] else None
+                #     mas=float(c['mas']) if c['mas'] else None,
+                #     menos=float(c['menos']) if c['menos'] else None,
+                #     met_inspeccion=c['met_inspeccion'],
+                #     categoria=c['categoria']
                 # )
                 pass
                 

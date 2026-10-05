@@ -54,55 +54,39 @@
             </div>
 
             <!-- Contenedor de Tablas de Características -->
-            <div class="contenedor-tablas">
+            <div class="contenedor-tablas" style="display: flex; gap: 20px;">
                 <!-- Tabla Izquierda: Características de N_P del Proveedor -->
-                <div class="tabla-seccion">
+                <div class="tabla-seccion" style="flex: 2; overflow-x: auto;">
                     <h3>Características de N_P del proveedor</h3>
-                    <table class="tabla-caracteristicas">
+                    <table class="tabla-caracteristicas" id="tabla-caract-prov">
                         <thead>
                             <tr>
-                                <th>Caract</th>
-                                <th>Med</th>
-                                <th>Visual</th>
+                                <th>caracteristica</th>
+                                <th>mas</th>
+                                <th>menos</th>
+                                <th>met_inspeccion</th>
+                                <th>categoria</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr>
-                                <td><input type="text" placeholder="Ej. Diámetro"></td>
-                                <td><input type="text"></td>
-                                <td><input type="text"></td>
-                            </tr>
-                            <tr>
-                                <td><input type="text"></td>
-                                <td><input type="text"></td>
-                                <td><input type="text"></td>
-                            </tr>
                         </tbody>
                     </table>
                 </div>
 
                 <!-- Tabla Derecha: Características del N_P -->
-                <div class="tabla-seccion">
-                    <h3>Características del N_P</h3>
-                    <table class="tabla-caracteristicas">
+                <div class="tabla-seccion" style="flex: 1; overflow-x: auto;">
+                    <h3>Características generales de la pieza</h3>
+                    <table class="tabla-caracteristicas" id="tabla-caract-gen">
                         <thead>
                             <tr>
-                                <th>Caract</th>
-                                <th>Med</th>
-                                <th>Visual</th>
+                                <th>caracteristica</th>
+                                <th>mas</th>
+                                <th>menos</th>
+                                <th>met_inspeccion</th>
+                                <th>categoria</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr>
-                                <td><input type="text" placeholder="Ej. Longitud"></td>
-                                <td><input type="text"></td>
-                                <td><input type="text"></td>
-                            </tr>
-                            <tr>
-                                <td><input type="text"></td>
-                                <td><input type="text"></td>
-                                <td><input type="text"></td>
-                            </tr>
                         </tbody>
                     </table>
                 </div>

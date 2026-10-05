@@ -1,0 +1,1 @@
+import os, django; os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'nidec_aql_web.settings'); django.setup(); from django.db import connection; cursor = connection.cursor(); cursor.execute("SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME LIKE '%caracteristicas%'"); print([row[0] for row in cursor.fetchall()])

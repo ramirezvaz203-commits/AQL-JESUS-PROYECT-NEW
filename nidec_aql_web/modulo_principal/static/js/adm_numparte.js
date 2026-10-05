@@ -29,9 +29,10 @@ document.addEventListener('DOMContentLoaded', function() {
         ecoInput.value = '';
         aqlMedibleInput.value = '';
         aqlVisualInput.value = '';
-        document.querySelectorAll('.tabla-caracteristicas tbody').forEach(tbody => tbody.innerHTML = '');
-        agregarFilaVacia(document.querySelector('.contenedor-tablas .tabla-seccion:nth-child(1) tbody'));
-        agregarFilaVacia(document.querySelector('.contenedor-tablas .tabla-seccion:nth-child(2) tbody'));
+        document.querySelector('#tabla-caract-prov tbody').innerHTML = '';
+        document.querySelector('#tabla-caract-gen tbody').innerHTML = '';
+        agregarFilaVacia('#tabla-caract-prov');
+        agregarFilaVacia('#tabla-caract-gen');
     }
 
     btnNuevoNP.addEventListener('click', function() {
@@ -46,7 +47,6 @@ document.addEventListener('DOMContentLoaded', function() {
         modo = 'editar';
         limpiarFormulario();
         habilitarCampos(true); 
-        // Deshabilitar excepto NumParte al inicio
         proveedorInput.disabled = true;
         descripcionInput.disabled = true;
         ecoInput.disabled = true;
@@ -82,28 +82,40 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     numParteInput.addEventListener('change', function() {
-        if (modo === 'editar' && this.value) {
-            // Cargar proveedores para este NP
-            fetch(`/modulo_principal/administrar-numeros-parte/api/proveedores/?np=${encodeURIComponent(this.value)}`)
+        if (this.value) {
+            fetch(`/modulo_principal/administrar-numeros-parte/api/detalles-np/?np=${encodeURIComponent(this.value)}&prov=`)
                 .then(response => response.json())
                 .then(data => {
-                    dlProveedor.innerHTML = '';
-                    if(data.proveedores) {
-                        data.proveedores.forEach(prov => {
-                            const option = document.createElement('option');
-                            option.value = prov;
-                            dlProveedor.appendChild(option);
-                        });
-                    }
-                    proveedorInput.disabled = false; // Habilitar proveedor
-                    proveedorInput.focus();
+                    descripcionInput.value = data.descripcion || '';
+                    ecoInput.value = data.eco || '';
+                    descripcionInput.disabled = false;
+                    ecoInput.disabled = false;
+                    
+                    llenarTabla('#tabla-caract-prov', data.caracteristicas_prov);
+                    llenarTabla('#tabla-caract-gen', data.caracteristicas_gen);
                 });
+
+            if (modo === 'editar') {
+                fetch(`/modulo_principal/administrar-numeros-parte/api/proveedores/?np=${encodeURIComponent(this.value)}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        dlProveedor.innerHTML = '';
+                        if(data.proveedores) {
+                            data.proveedores.forEach(prov => {
+                                const option = document.createElement('option');
+                                option.value = prov;
+                                dlProveedor.appendChild(option);
+                            });
+                        }
+                        proveedorInput.disabled = false;
+                        proveedorInput.focus();
+                    });
+            }
         }
     });
 
     proveedorInput.addEventListener('change', function() {
         if (modo === 'editar' && numParteInput.value && this.value) {
-            // Cargar detalles
             fetch(`/modulo_principal/administrar-numeros-parte/api/detalles-np/?np=${encodeURIComponent(numParteInput.value)}&prov=${encodeURIComponent(this.value)}`)
                 .then(response => response.json())
                 .then(data => {
@@ -112,53 +124,61 @@ document.addEventListener('DOMContentLoaded', function() {
                     aqlMedibleInput.value = data.aql_medible || '';
                     aqlVisualInput.value = data.aql_visual || '';
                     
-                    // Habilitar todos
                     descripcionInput.disabled = false;
                     ecoInput.disabled = false;
                     aqlMedibleInput.disabled = false;
                     aqlVisualInput.disabled = false;
 
-                    llenarTabla('.contenedor-tablas .tabla-seccion:nth-child(1) tbody', data.caracteristicas_prov);
-                    llenarTabla('.contenedor-tablas .tabla-seccion:nth-child(2) tbody', data.caracteristicas_gen);
+                    llenarTabla('#tabla-caract-prov', data.caracteristicas_prov);
+                    llenarTabla('#tabla-caract-gen', data.caracteristicas_gen);
                 });
         }
     });
 
+    function crearFilaHTML(tablaId, item = {}) {
+        return `
+            <td><input type="text" value="${item.caracteristica || ''}" placeholder="Característica"></td>
+            <td><input type="text" value="${item.mas !== null && item.mas !== undefined ? item.mas : ''}" style="width: 50px;"></td>
+            <td><input type="text" value="${item.menos !== null && item.menos !== undefined ? item.menos : ''}" style="width: 50px;"></td>
+            <td><input type="text" value="${item.met_inspeccion || ''}"></td>
+            <td>
+                <select>
+                    <option value="MEDIBLE" ${item.categoria === 'MEDIBLE' ? 'selected' : ''}>MEDIBLE</option>
+                    <option value="VISUAL" ${item.categoria === 'VISUAL' ? 'selected' : ''}>VISUAL</option>
+                    <option value="" ${!item.categoria ? 'selected' : ''}></option>
+                </select>
+            </td>
+        `;
+    }
+
     function llenarTabla(selector, datos) {
-        const tbody = document.querySelector(selector);
+        const tbody = document.querySelector(`${selector} tbody`);
         tbody.innerHTML = '';
         if (datos && datos.length > 0) {
             datos.forEach(item => {
                 const tr = document.createElement('tr');
                 tr.draggable = true;
-                tr.innerHTML = `
-                    <td><input type="text" value="${item.caracteristica || ''}"></td>
-                    <td><input type="text" value="${item.medible || ''}"></td>
-                    <td><input type="text" value="${item.visual || ''}"></td>
-                `;
+                tr.innerHTML = crearFilaHTML(selector, item);
                 tbody.appendChild(tr);
-                configurarFilaDragDrop(tr);
-                configurarFilaInput(tr);
+                configurarFilaDragDrop(tr, selector);
+                configurarFilaInput(tr, selector);
             });
         }
-        agregarFilaVacia(tbody);
+        agregarFilaVacia(selector);
     }
 
-    function agregarFilaVacia(tbody) {
+    function agregarFilaVacia(selector) {
+        const tbody = document.querySelector(`${selector} tbody`);
         const tr = document.createElement('tr');
         tr.draggable = true;
-        tr.innerHTML = `
-            <td><input type="text" placeholder="Nueva caract"></td>
-            <td><input type="text"></td>
-            <td><input type="text"></td>
-        `;
+        tr.innerHTML = crearFilaHTML(selector);
         tbody.appendChild(tr);
-        configurarFilaDragDrop(tr);
-        configurarFilaInput(tr);
+        configurarFilaDragDrop(tr, selector);
+        configurarFilaInput(tr, selector);
     }
 
-    function configurarFilaInput(tr) {
-        const inputs = tr.querySelectorAll('input');
+    function configurarFilaInput(tr, selector) {
+        const inputs = tr.querySelectorAll('input, select');
         inputs.forEach(input => {
             input.addEventListener('input', function() {
                 const tbody = tr.parentElement;
@@ -168,7 +188,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 let hasValue = Array.from(inputs).some(inp => inp.value.trim() !== '');
                 
                 if (isLastRow && hasValue) {
-                    agregarFilaVacia(tbody);
+                    agregarFilaVacia(selector);
                 }
             });
         });
@@ -176,20 +196,24 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // --- Lógica Drag & Drop ---
     let draggedRow = null;
+    let draggedSource = null;
 
-    function configurarFilaDragDrop(tr) {
+    function configurarFilaDragDrop(tr, selector) {
         tr.addEventListener('dragstart', function(e) {
             draggedRow = tr;
+            draggedSource = selector;
             e.dataTransfer.effectAllowed = 'move';
             tr.style.opacity = '0.5';
         });
         tr.addEventListener('dragend', function() {
             draggedRow = null;
+            draggedSource = null;
             tr.style.opacity = '1';
         });
     }
 
-    document.querySelectorAll('.tabla-caracteristicas tbody').forEach(tbody => {
+    ['#tabla-caract-prov', '#tabla-caract-gen'].forEach(selector => {
+        const tbody = document.querySelector(`${selector} tbody`);
         tbody.addEventListener('dragover', function(e) {
             e.preventDefault();
             e.dataTransfer.dropEffect = 'move';
@@ -201,23 +225,28 @@ document.addEventListener('DOMContentLoaded', function() {
         tbody.addEventListener('drop', function(e) {
             e.preventDefault();
             if (draggedRow && draggedRow.parentElement !== tbody) {
-                // Mover fila (clonarla y agregarla)
-                const trCopy = draggedRow.cloneNode(true);
-                configurarFilaDragDrop(trCopy);
-                configurarFilaInput(trCopy);
-                // Insertarla antes de la última fila vacía
+                // Mover fila desde el otro contenedor
+                let caracteristicaValue = draggedRow.querySelector('input').value;
+                
+                // Creamos una nueva fila adaptada al contenedor destino
+                const trCopy = document.createElement('tr');
+                trCopy.draggable = true;
+                trCopy.innerHTML = crearFilaHTML(selector, { caracteristica: caracteristicaValue });
+                
                 tbody.insertBefore(trCopy, tbody.lastElementChild);
+                configurarFilaDragDrop(trCopy, selector);
+                configurarFilaInput(trCopy, selector);
+                
+                // Opcional: remover la original si se desea "mover" en vez de "copiar"
+                // draggedRow.remove(); 
             }
             return false;
         });
     });
 
     // Inicializar tablas
-    document.querySelectorAll('.tabla-caracteristicas tbody').forEach(tbody => {
-        tbody.innerHTML = '';
-        agregarFilaVacia(tbody);
-    });
-    habilitarCampos(false); // Iniciar bloqueado hasta elegir modo
+    limpiarFormulario();
+    habilitarCampos(false); 
 
     // Guardar
     btnGuardar.addEventListener('click', function() {
@@ -229,8 +258,8 @@ document.addEventListener('DOMContentLoaded', function() {
             eco: ecoInput.value,
             aql_medible: aqlMedibleInput.value,
             aql_visual: aqlVisualInput.value,
-            caracteristicas_prov: obtenerDatosTabla('.contenedor-tablas .tabla-seccion:nth-child(1) tbody'),
-            caracteristicas_gen: obtenerDatosTabla('.contenedor-tablas .tabla-seccion:nth-child(2) tbody')
+            caracteristicas_prov: obtenerDatosTabla('#tabla-caract-prov'),
+            caracteristicas_gen: obtenerDatosTabla('#tabla-caract-gen')
         };
 
         if(!payload.num_parte) {
@@ -261,13 +290,15 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function obtenerDatosTabla(selector) {
         const datos = [];
-        document.querySelectorAll(`${selector} tr`).forEach(tr => {
-            const inputs = tr.querySelectorAll('input');
-            if (inputs[0].value.trim() !== '') {
+        document.querySelectorAll(`${selector} tbody tr`).forEach(tr => {
+            const inputs = tr.querySelectorAll('input, select');
+            if (inputs.length > 0 && inputs[0].value.trim() !== '') {
                 datos.push({
                     caracteristica: inputs[0].value.trim(),
-                    medible: inputs[1].value.trim(),
-                    visual: inputs[2].value.trim()
+                    mas: inputs[1].value.trim(),
+                    menos: inputs[2].value.trim(),
+                    met_inspeccion: inputs[3].value.trim(),
+                    categoria: inputs[4].value
                 });
             }
         });
