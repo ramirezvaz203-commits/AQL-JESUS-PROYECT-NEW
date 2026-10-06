@@ -7,6 +7,9 @@ document.addEventListener('DOMContentLoaded', function() {
     const ecoInput = document.getElementById('eco');
     const aqlMedibleInput = document.getElementById('aql_medible');
     const aqlVisualInput = document.getElementById('aql_visual');
+    const cajaNuevoAql = document.getElementById('caja-nuevo-aql');
+    const nuevoAqlMedibleInput = document.getElementById('nuevo_aql_medible');
+    const nuevoAqlVisualInput = document.getElementById('nuevo_aql_visual');
     const btnGuardar = document.querySelector('.cuerpo-formulario .btn-primario[style*="background-color: #008000;"]');
 
     let modo = 'nuevo'; // 'nuevo' o 'editar'
@@ -29,6 +32,8 @@ document.addEventListener('DOMContentLoaded', function() {
         ecoInput.value = '';
         aqlMedibleInput.value = '';
         aqlVisualInput.value = '';
+        if (nuevoAqlMedibleInput) nuevoAqlMedibleInput.value = '';
+        if (nuevoAqlVisualInput) nuevoAqlVisualInput.value = '';
         document.querySelector('#tabla-caract-prov tbody').innerHTML = '';
         document.querySelector('#tabla-caract-gen tbody').innerHTML = '';
         agregarFilaVacia('#tabla-caract-prov');
@@ -38,6 +43,7 @@ document.addEventListener('DOMContentLoaded', function() {
     btnNuevoNP.addEventListener('click', function() {
         if (modo !== 'nuevo' && !confirm('¿Desea cambiar a Nuevo NP? Los datos no guardados se perderán.')) return;
         modo = 'nuevo';
+        if (cajaNuevoAql) cajaNuevoAql.style.display = 'none';
         limpiarFormulario();
         habilitarCampos(true);
         numParteInput.focus();
@@ -45,6 +51,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     btnEditarNP.addEventListener('click', function() {
         modo = 'editar';
+        if (cajaNuevoAql) cajaNuevoAql.style.display = 'flex';
         limpiarFormulario();
         habilitarCampos(true); 
         proveedorInput.disabled = true;
@@ -62,8 +69,17 @@ document.addEventListener('DOMContentLoaded', function() {
         proveedorInput.disabled = !habilitar;
         descripcionInput.disabled = !habilitar;
         ecoInput.disabled = !habilitar;
-        aqlMedibleInput.disabled = !habilitar;
-        aqlVisualInput.disabled = !habilitar;
+        
+        if (modo === 'editar') {
+            aqlMedibleInput.disabled = true;
+            aqlVisualInput.disabled = true;
+        } else {
+            aqlMedibleInput.disabled = !habilitar;
+            aqlVisualInput.disabled = !habilitar;
+        }
+        
+        if (nuevoAqlMedibleInput) nuevoAqlMedibleInput.disabled = !habilitar;
+        if (nuevoAqlVisualInput) nuevoAqlVisualInput.disabled = !habilitar;
     }
 
     function cargarListaNPs() {
@@ -126,8 +142,8 @@ document.addEventListener('DOMContentLoaded', function() {
                     
                     descripcionInput.disabled = false;
                     ecoInput.disabled = false;
-                    aqlMedibleInput.disabled = false;
-                    aqlVisualInput.disabled = false;
+                    if (nuevoAqlMedibleInput) nuevoAqlMedibleInput.disabled = false;
+                    if (nuevoAqlVisualInput) nuevoAqlVisualInput.disabled = false;
 
                     llenarTabla('#tabla-caract-prov', data.caracteristicas_prov);
                     llenarTabla('#tabla-caract-gen', data.caracteristicas_gen);
@@ -256,8 +272,8 @@ document.addEventListener('DOMContentLoaded', function() {
             proveedor: proveedorInput.value,
             descripcion: descripcionInput.value,
             eco: ecoInput.value,
-            aql_medible: aqlMedibleInput.value,
-            aql_visual: aqlVisualInput.value,
+            aql_medible: (modo === 'editar' && nuevoAqlMedibleInput && nuevoAqlMedibleInput.value) ? nuevoAqlMedibleInput.value : aqlMedibleInput.value,
+            aql_visual: (modo === 'editar' && nuevoAqlVisualInput && nuevoAqlVisualInput.value) ? nuevoAqlVisualInput.value : aqlVisualInput.value,
             caracteristicas_prov: obtenerDatosTabla('#tabla-caract-prov'),
             caracteristicas_gen: obtenerDatosTabla('#tabla-caract-gen')
         };

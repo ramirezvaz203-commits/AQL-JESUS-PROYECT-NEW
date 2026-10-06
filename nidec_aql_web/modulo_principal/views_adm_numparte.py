@@ -1,7 +1,8 @@
 from django.shortcuts import render
 from django.http import JsonResponse
 import json
-from modulo_principal.models import caracteristicas, PartProv, DescripcionComponente
+from modulo_principal.models import ReporteGeneralInspeccion, caracteristicas, PartProv, DescripcionComponente
+from django.db.models import F
 from django.views.decorators.csrf import csrf_exempt
 
 def agregar_num_parte_view(request):
@@ -11,63 +12,65 @@ def agregar_num_parte_view(request):
     return render(request, 'modulo_principal/adm_numparte.html', {})
 
 def api_get_nps(request):
-    # Obtener lista única de números de parte de PartProv
-    nps = PartProv.objects.values_list('num_parte', flat=True).distinct()
+    # Obtener lista única de números de parte desde la vista
+    nps = ReporteGeneralInspeccion.objects.values_list('num_parte', flat=True).distinct()
     return JsonResponse({'nps': list(nps)})
 
 def api_get_proveedores(request):
     np = request.GET.get('np', '')
-    proveedores = PartProv.objects.filter(num_parte=np).values_list('proveedor', flat=True).distinct()
+    proveedores = ReporteGeneralInspeccion.objects.filter(num_parte=np).exclude(proveedor__isnull=True).values_list('proveedor', flat=True).distinct()
     return JsonResponse({'proveedores': list(proveedores)})
 
 def api_get_detalles_np(request):
     np = request.GET.get('np', '')
     prov = request.GET.get('prov', '')
     
-    part_prov = PartProv.objects.filter(num_parte=np, proveedor=prov).first()
+    query = ReporteGeneralInspeccion.objects.filter(num_parte=np)
+    if prov:
+        query = query.filter(proveedor=prov)
+        
+    registros = list(query)
     
-    # Valores por defecto para campos
     descripcion = ""
     eco = ""
     aql_medible = ""
     aql_visual = ""
-    
-    if part_prov:
-        aql_medible = part_prov.aql_actual_medible if part_prov.aql_actual_medible else ''
-        aql_visual = part_prov.aql_actual_visual if part_prov.aql_actual_visual else ''
-
-    desc_comp = DescripcionComponente.objects.filter(num_parte=np).first()
-    if desc_comp:
-        descripcion = desc_comp.descripcion if desc_comp.descripcion else ''
-        eco = desc_comp.num_eco if desc_comp.num_eco else ''
-
-    caracteristicas_gen = []
     caracteristicas_prov = []
     
-    # 1. Características específicas del N_P
-    # La tabla caracteristicas no tiene proveedor, por lo tanto ligamos al num_parte.
-    caract_prov_db = caracteristicas.objects.filter(num_parte=np)
+    if registros:
+        primer = registros[0]
+        descripcion = primer.descripcion if primer.descripcion else ''
+        eco = primer.num_eco if primer.num_eco else ''
+        aql_medible = primer.aql_actual_medible if primer.aql_actual_medible else ''
+        aql_visual = primer.aql_actual_visual if primer.aql_actual_visual else ''
+        
+        vistas_caract = set()
+        for r in registros:
+            if r.caracteristica and r.caracteristica not in vistas_caract:
+                vistas_caract.add(r.caracteristica)
+                caracteristicas_prov.append({
+                    'caracteristica': r.caracteristica,
+                    'mas': r.mas if r.mas is not None else '',
+                    'menos': r.menos if r.menos is not None else '',
+                    'met_inspeccion': r.met_inspeccion if r.met_inspeccion else '',
+                    'categoria': r.categoria if r.categoria else ''
+                })
 
-    for c in caract_prov_db:
-        caracteristicas_prov.append({
-            'caracteristica': c.caracteristica,
-            'mas': c.mas if c.mas is not None else '',
-            'menos': c.menos if c.menos is not None else '',
-            'met_inspeccion': c.met_inspeccion if c.met_inspeccion else '',
-            'categoria': c.categoria if c.categoria else ''
-        })
-
-    # 2. Características generales según la descripción del componente
+    caracteristicas_gen = []
     if descripcion:
-        caract_gen_db = caracteristicas.objects.filter(num_parte=descripcion)
+        # Buscar todas las características que compartan la misma descripción, sin importar el número de parte
+        caract_gen_db = ReporteGeneralInspeccion.objects.filter(descripcion=descripcion)
+        vistas_caract_gen = set()
         for c in caract_gen_db:
-            caracteristicas_gen.append({
-                'caracteristica': c.caracteristica,
-                'mas': c.mas if c.mas is not None else '',
-                'menos': c.menos if c.menos is not None else '',
-                'met_inspeccion': c.met_inspeccion if c.met_inspeccion else '',
-                'categoria': c.categoria if c.categoria else ''
-            })
+            if c.caracteristica and c.caracteristica not in vistas_caract_gen:
+                vistas_caract_gen.add(c.caracteristica)
+                caracteristicas_gen.append({
+                    'caracteristica': c.caracteristica,
+                    'mas': c.mas if c.mas is not None else '',
+                    'menos': c.menos if c.menos is not None else '',
+                    'met_inspeccion': c.met_inspeccion if c.met_inspeccion else '',
+                    'categoria': c.categoria if c.categoria else ''
+                })
             
     return JsonResponse({
         'descripcion': descripcion,
@@ -92,36 +95,54 @@ def api_guardar_np(request):
             caracteristicas_prov = data.get('caracteristicas_prov', [])
             caracteristicas_gen = data.get('caracteristicas_gen', [])
             
-            # Guardar o actualizar PartProv
-            # Como las tablas tienen managed=False, este ORM save podría fallar si 
-            # las columnas no coinciden con la BD. Lo dejamos esquematizado.
-            part_prov, created = PartProv.objects.get_or_create(
-                num_parte=num_parte,
-                proveedor=proveedor,
-                defaults={
-                    'aql_actual_medible': float(aql_medible) if aql_medible else None,
-                    'aql_actual_visual': float(aql_visual) if aql_visual else None,
-                }
-            )
-            if not created:
-                if aql_medible: part_prov.aql_actual_medible = float(aql_medible)
-                if aql_visual: part_prov.aql_actual_visual = float(aql_visual)
-                part_prov.save()
+            # Guardar o actualizar PartProv usando filter().update() para prevenir errores
+            # si existen filas duplicadas en la tabla y para manejar de forma segura 
+            # la tabla sin clave primaria compuesta en Django.
+            part_provs = PartProv.objects.filter(num_parte=num_parte, proveedor=proveedor)
+            
+            nuevo_aql_m = float(aql_medible) if aql_medible else None
+            nuevo_aql_v = float(aql_visual) if aql_visual else None
+            
+            if part_provs.exists():
+                # Actualizar si cambió medible
+                medibles_a_actualizar = part_provs.exclude(aql_actual_medible=nuevo_aql_m)
+                if medibles_a_actualizar.exists():
+                    medibles_a_actualizar.update(
+                        aql_original_medible=F('aql_actual_medible'),
+                        aql_actual_medible=nuevo_aql_m
+                    )
+                
+                # Actualizar si cambió visual
+                visuales_a_actualizar = part_provs.exclude(aql_actual_visual=nuevo_aql_v)
+                if visuales_a_actualizar.exists():
+                    visuales_a_actualizar.update(
+                        aql_original_visual=F('aql_actual_visual'),
+                        aql_actual_visual=nuevo_aql_v
+                    )
+            else:
+                PartProv.objects.create(
+                    num_parte=num_parte,
+                    proveedor=proveedor,
+                    aql_actual_medible=nuevo_aql_m,
+                    aql_actual_visual=nuevo_aql_v,
+                )
 
             # Guardar o actualizar DescripcionComponente
-            desc_comp, created_desc = DescripcionComponente.objects.get_or_create(
-                num_parte=num_parte,
-                defaults={
-                    'descripcion': descripcion,
-                    'num_eco': int(eco) if eco and eco.isdigit() else None,
-                    'proveedor': proveedor
-                }
-            )
-            if not created_desc:
-                desc_comp.descripcion = descripcion
-                desc_comp.num_eco = int(eco) if eco and eco.isdigit() else None
-                desc_comp.proveedor = proveedor
-                desc_comp.save()
+            desc_comp_qs = DescripcionComponente.objects.filter(num_parte=num_parte)
+            num_eco_val = int(eco) if eco and eco.isdigit() else None
+            if desc_comp_qs.exists():
+                desc_comp_qs.update(
+                    descripcion=descripcion,
+                    num_eco=num_eco_val,
+                    proveedor=proveedor
+                )
+            else:
+                DescripcionComponente.objects.create(
+                    num_parte=num_parte,
+                    descripcion=descripcion,
+                    num_eco=num_eco_val,
+                    proveedor=proveedor
+                )
                 
             # Guardar características_gen (si la descripción es la llave para las generales)
             for c in caracteristicas_gen:

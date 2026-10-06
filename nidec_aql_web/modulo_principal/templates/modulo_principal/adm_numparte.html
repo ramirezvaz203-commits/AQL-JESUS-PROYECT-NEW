@@ -40,23 +40,37 @@
                 </div>
             </div>
 
-            <!-- Sección de AQL Actual -->
-            <div class="grupo-campos caja-niveles-aql">
-                <span class="etiqueta-aql">AQL Actual</span>
-                <div class="campo">
-                    <label for="aql_medible">Medible</label>
-                    <input type="number" id="aql_medible" class="input-editable" step="0.01">
+            <!-- Sección de AQL -->
+            <div class="grupo-campos caja-niveles-aql" style="display: flex;">
+                <div style="flex: 1; display: flex; flex-wrap: wrap; gap: 15px;">
+                    <span class="etiqueta-aql">AQL Actual</span>
+                    <div class="campo">
+                        <label for="aql_medible">Medible</label>
+                        <input type="number" id="aql_medible" class="input-editable" step="0.01">
+                    </div>
+                    <div class="campo">
+                        <label for="aql_visual">Visual</label>
+                        <input type="number" id="aql_visual" class="input-editable" step="0.01">
+                    </div>
                 </div>
-                <div class="campo">
-                    <label for="aql_visual">Visual</label>
-                    <input type="number" id="aql_visual" class="input-editable" step="0.01">
+
+                <div id="caja-nuevo-aql" style="flex: 1; display: none; flex-wrap: wrap; gap: 15px; border-left: 2px solid #ffb74d; padding-left: 15px; margin-left: 15px;">
+                    <span class="etiqueta-aql" style="color: #d32f2f;">Nuevo AQL</span>
+                    <div class="campo">
+                        <label for="nuevo_aql_medible">Nuevo Medible</label>
+                        <input type="number" id="nuevo_aql_medible" class="input-editable" step="0.01">
+                    </div>
+                    <div class="campo">
+                        <label for="nuevo_aql_visual">Nuevo Visual</label>
+                        <input type="number" id="nuevo_aql_visual" class="input-editable" step="0.01">
+                    </div>
                 </div>
             </div>
 
             <!-- Contenedor de Tablas de Características -->
             <div class="contenedor-tablas" style="display: flex; gap: 20px;">
                 <!-- Tabla Izquierda: Características de N_P del Proveedor -->
-                <div class="tabla-seccion" style="flex: 2; overflow-x: auto;">
+                <div class="tabla-seccion" style="flex: 1; overflow-x: auto;">
                     <h3>Características de N_P del proveedor</h3>
                     <table class="tabla-caracteristicas" id="tabla-caract-prov">
                         <thead>
