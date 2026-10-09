@@ -78,15 +78,14 @@ WSGI_APPLICATION = 'nidec_aql_web.wsgi.application'
 
 DATABASES = {
     'default': {
-        'ENGINE': 'mssql',
-        'NAME': 'prueba_jesus',             # El nombre de tu base de datos
-        'HOST': 'REYMXNDSVPDB01',           # El nombre de tu servidor
-        'USER': 'AppUserMR',               # Tu usuario de SQL Server[cite: 4]
-        'PASSWORD': 'N1d3cPass',        # Tu contraseña de SQL Server[cite: 4]
-        'PORT': '',                         # Déjalo vacío a menos que uses un puerto específico
-        'OPTIONS':  {
-            'driver': 'ODBC Driver 18 for SQL Server', # El controlador que ya tienes instalado
-            'extra_params': 'TrustServerCertificate=yes;' # Evita errores de certificados de red interna
+        'ENGINE': 'django.db.backends.mysql',
+        'NAME': 'programa_aql',            # El nombre de tu base de datos MySQL
+        'USER': 'root',        # Tu usuario de MySQL
+        'PASSWORD': 'JNidec2026',   # Tu contraseña de MySQL
+        'HOST': 'localhost',               # 'localhost' si está en tu pc, o la IP del servidor
+        'PORT': '3306',                    # Puerto por defecto de MySQL (generalmente 3306)
+        'OPTIONS': {
+            'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
         }
     }
 }
@@ -141,5 +140,10 @@ MAILERS = {
 # Configuración del servidor de dibujos
 # Puede ser una ruta de red (UNC) ej: r'\\servidor-red\dibujos'
 # O una URL web ej: 'http://servidor-red/dibujos'
- 
 
+# -- Omitir validación estricta de versión de MySQL (Django 6.1+ vs MySQL 8.0) --
+try:
+    from django.db.backends.mysql.features import DatabaseFeatures
+    DatabaseFeatures.minimum_database_version = (8, 0, 0)
+except ImportError:
+    pass

@@ -1,7 +1,7 @@
 
 use prueba_jesus;
 
-select * from dbo.tblrec_caracteristicas; 
+select * from Almacen.tblrec_caracteristicas; 
 
 select * from dbo.tbl_INUsuarios where uNombre like 'Luc%';
 
@@ -36,7 +36,3 @@ WHERE COLUMN_NAME LIKE '%min%';
 select * from Almacen.tblrec_partprov;
 
 
-select * from Almacen.tblAF_Numpartes;
-select * from dbo.tblcfa_medibles;
-
-    

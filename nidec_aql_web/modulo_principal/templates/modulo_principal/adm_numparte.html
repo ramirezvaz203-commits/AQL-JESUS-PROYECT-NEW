@@ -12,8 +12,8 @@
         <div class="encabezado">
             <h2>Administrar Números de Parte</h2>
             <div class="botones-encabezado">
-                <button id="btn-nuevo-np" class="btn-primario">Nuevo NP</button>
-                <button id="btn-editar-np" class="btn-secundario">Editar NP</button>
+                <button id="btn-nuevo-np" class="btn-primario">Nuevo Numero de Parte</button>
+                <button id="btn-editar-np" class="btn-secundario">Editar Numero de Parte</button>
             </div>
         </div>
 
@@ -46,11 +46,47 @@
                     <span class="etiqueta-aql">AQL Actual</span>
                     <div class="campo">
                         <label for="aql_medible">Medible</label>
-                        <input type="number" id="aql_medible" class="input-editable" step="0.01">
+                        <select id="aql_medible" class="input-editable">
+                            <option value="">Seleccione...</option>
+                            <option value="0.010">0.010</option>
+                            <option value="0.015">0.015</option>
+                            <option value="0.025">0.025</option>
+                            <option value="0.040">0.040</option>
+                            <option value="0.065">0.065</option>
+                            <option value="0.100">0.100</option>
+                            <option value="0.150">0.150</option>
+                            <option value="0.250">0.250</option>
+                            <option value="0.400">0.400</option>
+                            <option value="0.650">0.650</option>
+                            <option value="1.000">1.000</option>
+                            <option value="1.500">1.500</option>
+                            <option value="2.500">2.500</option>
+                            <option value="4.000">4.000</option>
+                            <option value="6.500">6.500</option>
+                            <option value="10.000">10.000</option>
+                        </select>
                     </div>
                     <div class="campo">
                         <label for="aql_visual">Visual</label>
-                        <input type="number" id="aql_visual" class="input-editable" step="0.01">
+                        <select id="aql_visual" class="input-editable">
+                            <option value="">Seleccione...</option>
+                            <option value="0.010">0.010</option>
+                            <option value="0.015">0.015</option>
+                            <option value="0.025">0.025</option>
+                            <option value="0.040">0.040</option>
+                            <option value="0.065">0.065</option>
+                            <option value="0.100">0.100</option>
+                            <option value="0.150">0.150</option>
+                            <option value="0.250">0.250</option>
+                            <option value="0.400">0.400</option>
+                            <option value="0.650">0.650</option>
+                            <option value="1.000">1.000</option>
+                            <option value="1.500">1.500</option>
+                            <option value="2.500">2.500</option>
+                            <option value="4.000">4.000</option>
+                            <option value="6.500">6.500</option>
+                            <option value="10.000">10.000</option>
+                        </select>
                     </div>
                 </div>
 
@@ -58,11 +94,47 @@
                     <span class="etiqueta-aql" style="color: #d32f2f;">Nuevo AQL</span>
                     <div class="campo">
                         <label for="nuevo_aql_medible">Nuevo Medible</label>
-                        <input type="number" id="nuevo_aql_medible" class="input-editable" step="0.01">
+                        <select id="nuevo_aql_medible" class="input-editable">
+                            <option value="">Seleccione...</option>
+                            <option value="0.010">0.010</option>
+                            <option value="0.015">0.015</option>
+                            <option value="0.025">0.025</option>
+                            <option value="0.040">0.040</option>
+                            <option value="0.065">0.065</option>
+                            <option value="0.100">0.100</option>
+                            <option value="0.150">0.150</option>
+                            <option value="0.250">0.250</option>
+                            <option value="0.400">0.400</option>
+                            <option value="0.650">0.650</option>
+                            <option value="1.000">1.000</option>
+                            <option value="1.500">1.500</option>
+                            <option value="2.500">2.500</option>
+                            <option value="4.000">4.000</option>
+                            <option value="6.500">6.500</option>
+                            <option value="10.000">10.000</option>
+                        </select>
                     </div>
                     <div class="campo">
                         <label for="nuevo_aql_visual">Nuevo Visual</label>
-                        <input type="number" id="nuevo_aql_visual" class="input-editable" step="0.01">
+                        <select id="nuevo_aql_visual" class="input-editable">
+                            <option value="">Seleccione...</option>
+                            <option value="0.010">0.010</option>
+                            <option value="0.015">0.015</option>
+                            <option value="0.025">0.025</option>
+                            <option value="0.040">0.040</option>
+                            <option value="0.065">0.065</option>
+                            <option value="0.100">0.100</option>
+                            <option value="0.150">0.150</option>
+                            <option value="0.250">0.250</option>
+                            <option value="0.400">0.400</option>
+                            <option value="0.650">0.650</option>
+                            <option value="1.000">1.000</option>
+                            <option value="1.500">1.500</option>
+                            <option value="2.500">2.500</option>
+                            <option value="4.000">4.000</option>
+                            <option value="6.500">6.500</option>
+                            <option value="10.000">10.000</option>
+                        </select>
                     </div>
                 </div>
             </div>
@@ -71,15 +143,19 @@
             <div class="contenedor-tablas" style="display: flex; gap: 20px;">
                 <!-- Tabla Izquierda: Características de N_P del Proveedor -->
                 <div class="tabla-seccion" style="flex: 1; overflow-x: auto;">
-                    <h3>Características de N_P del proveedor</h3>
-                    <table class="tabla-caracteristicas" id="tabla-caract-prov">
+                    <h3>Características Item</h3>
+                    <div style="margin-bottom: 10px; display: flex; gap: 10px;">
+                        <button type="button" class="btn-secundario btn-filtro-cat" data-tabla="#tabla-caract-prov" data-cat="VISUAL">Visuales</button>
+                        <button type="button" class="btn-secundario btn-filtro-cat" data-tabla="#tabla-caract-prov" data-cat="MEDIBLE">Medibles</button>
+                    </div>
+                    <table class="tabla-caracteristicas" id="tabla-caract-prov" style="display: none;">
                         <thead>
                             <tr>
-                                <th>caracteristica</th>
-                                <th>mas</th>
-                                <th>menos</th>
-                                <th>met_inspeccion</th>
-                                <th>categoria</th>
+                                <th>Caracteristica</th>
+                                <th>Mas</th>
+                                <th>Menos</th>
+                                <th>Met. Inspeccion</th>
+                                <th style="display: none;">Categoria</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -89,15 +165,19 @@
 
                 <!-- Tabla Derecha: Características del N_P -->
                 <div class="tabla-seccion" style="flex: 1; overflow-x: auto;">
-                    <h3>Características generales de la pieza</h3>
-                    <table class="tabla-caracteristicas" id="tabla-caract-gen">
+                    <h3>Características de componente</h3>
+                    <div style="margin-bottom: 10px; display: flex; gap: 10px;">
+                        <button type="button" class="btn-secundario btn-filtro-cat" data-tabla="#tabla-caract-gen" data-cat="VISUAL">Visuales</button>
+                        <button type="button" class="btn-secundario btn-filtro-cat" data-tabla="#tabla-caract-gen" data-cat="MEDIBLE">Medibles</button>
+                    </div>
+                    <table class="tabla-caracteristicas" id="tabla-caract-gen" style="display: none;">
                         <thead>
                             <tr>
-                                <th>caracteristica</th>
-                                <th>mas</th>
-                                <th>menos</th>
-                                <th>met_inspeccion</th>
-                                <th>categoria</th>
+                                <th>Caracteristica</th>
+                                <th>Mas</th>
+                                <th>Menos</th>
+                                <th>Met. Inspeccion</th>
+                                <th style="display: none;">Categoria</th>
                             </tr>
                         </thead>
                         <tbody>

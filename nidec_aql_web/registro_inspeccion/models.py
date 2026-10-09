@@ -14,10 +14,9 @@ class RegistroInspeccion(models.Model):
     lote = models.CharField(max_length=100, db_column='lote')
     proveedor = models.CharField(max_length=150, db_column='proveedor', null=True, blank=True)
     componente = models.CharField(max_length=50, db_column='Componente')
-    rechazos = models.IntegerField(db_column='rechazos', default=0)
     estado = models.CharField(max_length=50, db_column='estado')
     
 
     class Meta:
-        managed = False # False indica que Django solo leerá/escribirá, pero la tabla ya debe existir en SQL Server
-        db_table = '[almacen].[tblrec_registros]' # Ajusta si tu esquema en SQL Server usa corchetes, ej: '[almacen].[tblrec_registros]'
+        managed = False 
+        db_table = 'tblrec_registros' 

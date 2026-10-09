@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 
 from listado.models import MaterialInspec
-from modulo_principal.models import caracteristicas, PartProv
+from modulo_principal.models import caracteristicas
 from modulo_principal.utils import obtener_muestra_aql
 from registro_inspeccion.models import RegistroInspeccion
 
@@ -34,16 +34,16 @@ def inspeccion_view(request, id_principal):
     from django.contrib import messages
     from django.shortcuts import redirect
     
-    # 4. Cálculos AQL: Tomar datos de almacen.tblrec_partprov (PartProv)
+    # 4. Cálculos AQL: Tomar datos de caracteristicas
     proveedor_actual = registro_base.Supplier if registro_base else "N/A"
-    part_prov = PartProv.objects.filter(num_parte=num_parte, proveedor=proveedor_actual).first()
+    caract_info = caracteristicas.objects.filter(num_parte=num_parte, proveedor=proveedor_actual).first()
     
-    if not part_prov or part_prov.aql_actual_medible is None or part_prov.aql_actual_visual is None:
+    if not caract_info or caract_info.aql_actual_medible is None or caract_info.aql_actual_visual is None:
         messages.error(request, f"No se ha encontrado información suficiente de AQL para el número de parte {num_parte} y proveedor {proveedor_actual}.")
         return redirect('registro_inspeccion:listado')
         
-    aql_medible_nivel = part_prov.aql_actual_medible
-    aql_visual_nivel = part_prov.aql_actual_visual
+    aql_medible_nivel = caract_info.aql_actual_medible
+    aql_visual_nivel = caract_info.aql_actual_visual
     
     muestra_medible = obtener_muestra_aql(cantidad_lote_confirmada, aql_medible_nivel)
     muestra_visual = obtener_muestra_aql(cantidad_lote_confirmada, aql_visual_nivel)

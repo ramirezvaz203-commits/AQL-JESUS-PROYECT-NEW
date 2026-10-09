@@ -34,10 +34,18 @@ document.addEventListener('DOMContentLoaded', function() {
         aqlVisualInput.value = '';
         if (nuevoAqlMedibleInput) nuevoAqlMedibleInput.value = '';
         if (nuevoAqlVisualInput) nuevoAqlVisualInput.value = '';
-        document.querySelector('#tabla-caract-prov tbody').innerHTML = '';
-        document.querySelector('#tabla-caract-gen tbody').innerHTML = '';
-        agregarFilaVacia('#tabla-caract-prov');
-        agregarFilaVacia('#tabla-caract-gen');
+        ['#tabla-caract-prov', '#tabla-caract-gen'].forEach(selector => {
+            const tabla = document.querySelector(selector);
+            tabla.querySelector('tbody').innerHTML = '';
+            tabla.style.display = 'none';
+            tabla.removeAttribute('data-categoria-activa');
+            const botones = tabla.parentElement.querySelectorAll('.btn-filtro-cat');
+            botones.forEach(b => {
+                b.classList.remove('btn-primario');
+                b.classList.add('btn-secundario');
+            });
+            agregarFilaVacia(selector);
+        });
     }
 
     btnNuevoNP.addEventListener('click', function() {
@@ -137,8 +145,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 .then(data => {
                     descripcionInput.value = data.descripcion || '';
                     ecoInput.value = data.eco || '';
-                    aqlMedibleInput.value = data.aql_medible || '';
-                    aqlVisualInput.value = data.aql_visual || '';
+                    aqlMedibleInput.value = data.aql_medible !== null && data.aql_medible !== undefined && data.aql_medible !== '' ? parseFloat(data.aql_medible).toFixed(3) : '';
+                    aqlVisualInput.value = data.aql_visual !== null && data.aql_visual !== undefined && data.aql_visual !== '' ? parseFloat(data.aql_visual).toFixed(3) : '';
                     
                     descripcionInput.disabled = false;
                     ecoInput.disabled = false;
@@ -157,8 +165,8 @@ document.addEventListener('DOMContentLoaded', function() {
             <td><input type="text" value="${item.mas !== null && item.mas !== undefined ? item.mas : ''}" style="width: 50px;"></td>
             <td><input type="text" value="${item.menos !== null && item.menos !== undefined ? item.menos : ''}" style="width: 50px;"></td>
             <td><input type="text" value="${item.met_inspeccion || ''}"></td>
-            <td>
-                <select>
+            <td style="display:none;">
+                <select class="select-categoria">
                     <option value="MEDIBLE" ${item.categoria === 'MEDIBLE' ? 'selected' : ''}>MEDIBLE</option>
                     <option value="VISUAL" ${item.categoria === 'VISUAL' ? 'selected' : ''}>VISUAL</option>
                     <option value="" ${!item.categoria ? 'selected' : ''}></option>
@@ -181,13 +189,16 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         }
         agregarFilaVacia(selector);
+        aplicarFiltroCategoria(selector);
     }
 
     function agregarFilaVacia(selector) {
         const tbody = document.querySelector(`${selector} tbody`);
         const tr = document.createElement('tr');
         tr.draggable = true;
-        tr.innerHTML = crearFilaHTML(selector);
+        const tabla = document.querySelector(selector);
+        const categoriaActiva = tabla.dataset.categoriaActiva || '';
+        tr.innerHTML = crearFilaHTML(selector, { categoria: categoriaActiva });
         tbody.appendChild(tr);
         configurarFilaDragDrop(tr, selector);
         configurarFilaInput(tr, selector);
@@ -209,6 +220,60 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         });
     }
+
+    function aplicarFiltroCategoria(selector) {
+        const tabla = document.querySelector(selector);
+        const categoriaActiva = tabla.dataset.categoriaActiva;
+        if (!categoriaActiva) return;
+
+        let tbody = tabla.querySelector('tbody');
+        let filas = tbody.querySelectorAll('tr');
+        let tieneFilaVacia = false;
+
+        filas.forEach(tr => {
+            const select = tr.querySelector('.select-categoria');
+            if (select) {
+                if (select.value === categoriaActiva) {
+                    tr.style.display = '';
+                    const inputs = tr.querySelectorAll('input');
+                    if (inputs.length > 0 && inputs[0].value.trim() === '') {
+                        tieneFilaVacia = true;
+                    }
+                } else if (!select.value && Array.from(tr.querySelectorAll('input')).every(inp => inp.value.trim() === '')) {
+                    select.value = categoriaActiva;
+                    tr.style.display = '';
+                    tieneFilaVacia = true;
+                } else {
+                    tr.style.display = 'none';
+                }
+            }
+        });
+
+        if (!tieneFilaVacia) {
+            agregarFilaVacia(selector);
+        }
+    }
+
+    document.querySelectorAll('.btn-filtro-cat').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const tablaSelector = this.dataset.tabla;
+            const categoria = this.dataset.cat;
+            const tabla = document.querySelector(tablaSelector);
+            
+            const botonesGrupo = this.parentElement.querySelectorAll('.btn-filtro-cat');
+            botonesGrupo.forEach(b => {
+                b.classList.remove('btn-primario');
+                b.classList.add('btn-secundario');
+            });
+            this.classList.remove('btn-secundario');
+            this.classList.add('btn-primario');
+
+            tabla.dataset.categoriaActiva = categoria;
+            tabla.style.display = 'table';
+            
+            aplicarFiltroCategoria(tablaSelector);
+        });
+    });
 
     // --- Lógica Drag & Drop ---
     let draggedRow = null;
@@ -243,18 +308,21 @@ document.addEventListener('DOMContentLoaded', function() {
             if (draggedRow && draggedRow.parentElement !== tbody) {
                 // Mover fila desde el otro contenedor
                 let caracteristicaValue = draggedRow.querySelector('input').value;
+                const tabla = document.querySelector(selector);
+                const categoriaActiva = tabla.dataset.categoriaActiva || draggedRow.querySelector('.select-categoria').value;
                 
                 // Creamos una nueva fila adaptada al contenedor destino
                 const trCopy = document.createElement('tr');
                 trCopy.draggable = true;
-                trCopy.innerHTML = crearFilaHTML(selector, { caracteristica: caracteristicaValue });
+                trCopy.innerHTML = crearFilaHTML(selector, { caracteristica: caracteristicaValue, categoria: categoriaActiva });
                 
                 tbody.insertBefore(trCopy, tbody.lastElementChild);
                 configurarFilaDragDrop(trCopy, selector);
                 configurarFilaInput(trCopy, selector);
                 
-                // Opcional: remover la original si se desea "mover" en vez de "copiar"
-                // draggedRow.remove(); 
+                if (tabla.dataset.categoriaActiva && tabla.dataset.categoriaActiva !== categoriaActiva) {
+                    trCopy.style.display = 'none';
+                }
             }
             return false;
         });
