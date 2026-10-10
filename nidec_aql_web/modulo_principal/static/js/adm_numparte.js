@@ -37,14 +37,7 @@ document.addEventListener('DOMContentLoaded', function() {
         ['#tabla-caract-prov', '#tabla-caract-gen'].forEach(selector => {
             const tabla = document.querySelector(selector);
             tabla.querySelector('tbody').innerHTML = '';
-            tabla.style.display = 'none';
-            tabla.removeAttribute('data-categoria-activa');
-            const botones = tabla.parentElement.querySelectorAll('.btn-filtro-cat');
-            botones.forEach(b => {
-                b.classList.remove('btn-primario');
-                b.classList.add('btn-secundario');
-            });
-            agregarFilaVacia(selector);
+            tabla.style.display = 'table';
         });
     }
 
@@ -53,6 +46,7 @@ document.addEventListener('DOMContentLoaded', function() {
         modo = 'nuevo';
         if (cajaNuevoAql) cajaNuevoAql.style.display = 'none';
         limpiarFormulario();
+        ['#tabla-caract-prov', '#tabla-caract-gen'].forEach(selector => agregarFilaVacia(selector));
         habilitarCampos(true);
         numParteInput.focus();
     });
@@ -159,13 +153,17 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
-    function crearFilaHTML(tablaId, item = {}) {
+    function crearFilaHTML(tablaId, item = {}, isNew = false) {
+        let masVal = isNew ? '' : (item.mas !== null && item.mas !== undefined && item.mas !== '' ? item.mas : 'N/A');
+        let menosVal = isNew ? '' : (item.menos !== null && item.menos !== undefined && item.menos !== '' ? item.menos : 'N/A');
+        let metVal = isNew ? '' : (item.met_inspeccion !== null && item.met_inspeccion !== undefined && item.met_inspeccion !== '' ? item.met_inspeccion : 'N/A');
+        
         return `
             <td><input type="text" value="${item.caracteristica || ''}" placeholder="Característica"></td>
-            <td><input type="text" value="${item.mas !== null && item.mas !== undefined ? item.mas : ''}" style="width: 50px;"></td>
-            <td><input type="text" value="${item.menos !== null && item.menos !== undefined ? item.menos : ''}" style="width: 50px;"></td>
-            <td><input type="text" value="${item.met_inspeccion || ''}"></td>
-            <td style="display:none;">
+            <td><input type="text" value="${masVal}" style="width: 50px;"></td>
+            <td><input type="text" value="${menosVal}" style="width: 50px;"></td>
+            <td><input type="text" value="${metVal}"></td>
+            <td>
                 <select class="select-categoria">
                     <option value="MEDIBLE" ${item.categoria === 'MEDIBLE' ? 'selected' : ''}>MEDIBLE</option>
                     <option value="VISUAL" ${item.categoria === 'VISUAL' ? 'selected' : ''}>VISUAL</option>
@@ -182,23 +180,20 @@ document.addEventListener('DOMContentLoaded', function() {
             datos.forEach(item => {
                 const tr = document.createElement('tr');
                 tr.draggable = true;
-                tr.innerHTML = crearFilaHTML(selector, item);
+                tr.innerHTML = crearFilaHTML(selector, item, false);
                 tbody.appendChild(tr);
                 configurarFilaDragDrop(tr, selector);
                 configurarFilaInput(tr, selector);
             });
         }
         agregarFilaVacia(selector);
-        aplicarFiltroCategoria(selector);
     }
 
     function agregarFilaVacia(selector) {
         const tbody = document.querySelector(`${selector} tbody`);
         const tr = document.createElement('tr');
         tr.draggable = true;
-        const tabla = document.querySelector(selector);
-        const categoriaActiva = tabla.dataset.categoriaActiva || '';
-        tr.innerHTML = crearFilaHTML(selector, { categoria: categoriaActiva });
+        tr.innerHTML = crearFilaHTML(selector, {}, true);
         tbody.appendChild(tr);
         configurarFilaDragDrop(tr, selector);
         configurarFilaInput(tr, selector);
@@ -221,59 +216,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    function aplicarFiltroCategoria(selector) {
-        const tabla = document.querySelector(selector);
-        const categoriaActiva = tabla.dataset.categoriaActiva;
-        if (!categoriaActiva) return;
 
-        let tbody = tabla.querySelector('tbody');
-        let filas = tbody.querySelectorAll('tr');
-        let tieneFilaVacia = false;
-
-        filas.forEach(tr => {
-            const select = tr.querySelector('.select-categoria');
-            if (select) {
-                if (select.value === categoriaActiva) {
-                    tr.style.display = '';
-                    const inputs = tr.querySelectorAll('input');
-                    if (inputs.length > 0 && inputs[0].value.trim() === '') {
-                        tieneFilaVacia = true;
-                    }
-                } else if (!select.value && Array.from(tr.querySelectorAll('input')).every(inp => inp.value.trim() === '')) {
-                    select.value = categoriaActiva;
-                    tr.style.display = '';
-                    tieneFilaVacia = true;
-                } else {
-                    tr.style.display = 'none';
-                }
-            }
-        });
-
-        if (!tieneFilaVacia) {
-            agregarFilaVacia(selector);
-        }
-    }
-
-    document.querySelectorAll('.btn-filtro-cat').forEach(btn => {
-        btn.addEventListener('click', function() {
-            const tablaSelector = this.dataset.tabla;
-            const categoria = this.dataset.cat;
-            const tabla = document.querySelector(tablaSelector);
-            
-            const botonesGrupo = this.parentElement.querySelectorAll('.btn-filtro-cat');
-            botonesGrupo.forEach(b => {
-                b.classList.remove('btn-primario');
-                b.classList.add('btn-secundario');
-            });
-            this.classList.remove('btn-secundario');
-            this.classList.add('btn-primario');
-
-            tabla.dataset.categoriaActiva = categoria;
-            tabla.style.display = 'table';
-            
-            aplicarFiltroCategoria(tablaSelector);
-        });
-    });
 
     // --- Lógica Drag & Drop ---
     let draggedRow = null;
@@ -307,22 +250,27 @@ document.addEventListener('DOMContentLoaded', function() {
             e.preventDefault();
             if (draggedRow && draggedRow.parentElement !== tbody) {
                 // Mover fila desde el otro contenedor
-                let caracteristicaValue = draggedRow.querySelector('input').value;
-                const tabla = document.querySelector(selector);
-                const categoriaActiva = tabla.dataset.categoriaActiva || draggedRow.querySelector('.select-categoria').value;
+                const inputs = draggedRow.querySelectorAll('input, select');
+                const caracteristicaValue = inputs[0].value;
+                const masValue = inputs[1].value;
+                const menosValue = inputs[2].value;
+                const metValue = inputs[3].value;
+                const categoriaValue = inputs[4].value;
                 
                 // Creamos una nueva fila adaptada al contenedor destino
                 const trCopy = document.createElement('tr');
                 trCopy.draggable = true;
-                trCopy.innerHTML = crearFilaHTML(selector, { caracteristica: caracteristicaValue, categoria: categoriaActiva });
+                trCopy.innerHTML = crearFilaHTML(selector, { 
+                    caracteristica: caracteristicaValue, 
+                    mas: masValue,
+                    menos: menosValue,
+                    met_inspeccion: metValue,
+                    categoria: categoriaValue 
+                }, false);
                 
                 tbody.insertBefore(trCopy, tbody.lastElementChild);
                 configurarFilaDragDrop(trCopy, selector);
                 configurarFilaInput(trCopy, selector);
-                
-                if (tabla.dataset.categoriaActiva && tabla.dataset.categoriaActiva !== categoriaActiva) {
-                    trCopy.style.display = 'none';
-                }
             }
             return false;
         });
@@ -379,9 +327,9 @@ document.addEventListener('DOMContentLoaded', function() {
             if (inputs.length > 0 && inputs[0].value.trim() !== '') {
                 datos.push({
                     caracteristica: inputs[0].value.trim(),
-                    mas: inputs[1].value.trim(),
-                    menos: inputs[2].value.trim(),
-                    met_inspeccion: inputs[3].value.trim(),
+                    mas: inputs[1].value.trim() === 'N/A' ? '' : inputs[1].value.trim(),
+                    menos: inputs[2].value.trim() === 'N/A' ? '' : inputs[2].value.trim(),
+                    met_inspeccion: inputs[3].value.trim() === 'N/A' ? '' : inputs[3].value.trim(),
                     categoria: inputs[4].value
                 });
             }

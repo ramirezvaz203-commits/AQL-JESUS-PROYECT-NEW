@@ -10,7 +10,7 @@ select * from Almacen.tblRec_registros where fecha_manufactura like '%2026%';
 
 select * from dbo.tblrec_materialinspeccion3 where DateT like '%2026%' ; 
 
-select * from Almacen.tblrec_caracteristicas; 
+select * from Almacen.tblrec_caracteristicas where Numero_Parte= 'B453273510000'; 
 
 select * from dbo.tblRec_Numpartes ;
 
@@ -19,7 +19,7 @@ select * from Almacen.tblrec_partprov;
 
   SELECT TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME
 FROM INFORMATION_SCHEMA.COLUMNS
-WHERE COLUMN_NAME LIKE '%min%';
+WHERE COLUMN_NAME LIKE '%SKIPLOT%';
 
 
 SELECT 
