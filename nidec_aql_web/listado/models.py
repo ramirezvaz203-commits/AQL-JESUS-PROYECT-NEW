@@ -14,5 +14,5 @@ class MaterialInspec(models.Model):
 
     class Meta:
         managed = False
-        db_table = 'tblrec_materialinspeccion3'
+        db_table = 'tblrec_materialinspeccion'
         db_table_comment = None

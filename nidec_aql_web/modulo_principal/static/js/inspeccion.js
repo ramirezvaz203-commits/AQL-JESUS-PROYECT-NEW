@@ -33,6 +33,42 @@ document.addEventListener('DOMContentLoaded', function () {
     if (inputLote) inputLote.addEventListener('input', validarCandado);
     if (selectUom) selectUom.addEventListener('change', validarCandado);
 
+    // --- BOTÓN DE DIBUJO (ABRIR PDF) ---
+    const btnDibujo = document.getElementById('btn-dibujo');
+    if (btnDibujo) {
+        btnDibujo.addEventListener('click', function () {
+            const urlBuscar = document.getElementById('url_buscar_dibujo') ? document.getElementById('url_buscar_dibujo').value : '';
+            const numParte = btnDibujo.dataset.numParte || '';
+
+            if (!urlBuscar || !numParte) {
+                alert("No se pudo identificar el numero de parte");
+                return;
+            }
+
+            const textoOriginal = btnDibujo.textContent;
+            btnDibujo.disabled = true;
+            btnDibujo.textContent = "Buscando...";
+
+            fetch(`${urlBuscar}?num_parte=${encodeURIComponent(numParte)}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success' && data.url) {
+                        window.open(data.url, '_blank');
+                    } else {
+                        alert(data.message || "No se pudo identificar el numero de parte");
+                    }
+                })
+                .catch(err => {
+                    console.error("Error al buscar el dibujo:", err);
+                    alert("No se pudo identificar el numero de parte");
+                })
+                .finally(() => {
+                    btnDibujo.disabled = false;
+                    btnDibujo.textContent = textoOriginal;
+                });
+        });
+    }
+
     // --- PASO 2: SELECCIONAR CARACTERÍSTICA DE LA LISTA ---
     if (listaCaracteristicas) {
         listaCaracteristicas.addEventListener('click', function (e) {

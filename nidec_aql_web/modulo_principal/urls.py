@@ -18,4 +18,6 @@ urlpatterns = [
     path('inspeccion/panel-visual/', views_inspeccion.panel_visual_frame_view, name='panel_visual_frame'),
     path('inspeccion/dictamen/', views_inspeccion.dictamen_final_ajax, name='dictamen_final'),
     path('inspeccion/guardar-cierre/', views_inspeccion.guardar_cierre_lote_ajax, name='guardar_cierre'),
+    path('inspeccion/buscar-dibujo/', views_inspeccion.buscar_dibujo_ajax, name='buscar_dibujo'),
+    path('inspeccion/ver-dibujo/', views_inspeccion.ver_dibujo_pdf_view, name='ver_dibujo'),
 ]

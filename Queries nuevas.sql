@@ -10,7 +10,7 @@ select * from Almacen.tblRec_registros where fecha_manufactura like '%2026%';
 
 select * from dbo.tblrec_materialinspeccion3 where DateT like '%2026%' ; 
 
-select * from Almacen.tblrec_caracteristicas where Numero_Parte= 'B453273510000'; 
+select * from Almacen.tblrec_caracteristicas where Numero_Parte= 'X278053480005'; 
 
 select * from dbo.tblRec_Numpartes ;
 
@@ -42,3 +42,11 @@ LEFT JOIN dbo.tblRec_Numpartes n
     ON c.Numero_Parte = n.Num_parte -- Ajusta el nombre de la columna si es diferente en tu tabla
 LEFT JOIN Almacen.tblrec_partprov p 
     ON c.Numero_Parte = p.Num_parte;
+
+    SELECT 
+    COLUMN_NAME, 
+    DATA_TYPE, 
+    CHARACTER_MAXIMUM_LENGTH, 
+    IS_NULLABLE
+FROM INFORMATION_SCHEMA.COLUMNS
+WHERE TABLE_NAME = 'tblrec_Histrecibos';

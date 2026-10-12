@@ -17,6 +17,7 @@
             <input type="hidden" id="url_visual" value="{% url 'modulo_principal:panel_visual_frame' %}">
             <input type="hidden" id="url_dictamen" value="{% url 'modulo_principal:dictamen_final' %}">
             <input type="hidden" id="url_guardar_cierre" value="{% url 'modulo_principal:guardar_cierre' %}">
+            <input type="hidden" id="url_buscar_dibujo" value="{% url 'modulo_principal:buscar_dibujo' %}">
         </div>
 
         <div class="cuerpo-inspeccion">
@@ -24,6 +25,7 @@
             <div class="columna col-izq">
                 <div class="campo"><label>Auditor:</label><input type="text" value="{{ auditor }}" readonly class="input-readonly"></div>
                 <div class="campo"><label>Número de Parte:</label><input type="text" value="{{ num_parte }}" readonly class="input-readonly"></div>
+                <div class="campo"><label>Componente:</label><input type="text" value="{{ componente|default:descripcion }}" readonly class="input-readonly"></div>
                 <div class="campo"><label>Proveedor:</label><input type="text" value="{{ proveedor }}" readonly class="input-readonly"></div>
                 <div class="campo"><label>Fecha de Inspección:</label><input type="text" value="{{ fecha_inspeccion }}" readonly class="input-readonly"></div>
                 
@@ -32,7 +34,7 @@
                     <p>AQL Visual: {{ aql_visual }}</p>
                 </div>
                 <div class="botones-multimedia">
-                    <button type="button" class="btn-secundario">Dibujo</button>
+                    <button type="button" class="btn-secundario" id="btn-dibujo" data-num-parte="{{ num_parte }}">Dibujo</button>
                     <button type="button" class="btn-secundario">Imagen</button>
                 </div>
             </div>
@@ -96,6 +98,7 @@
         <div class="datos-reporte">
             <p><strong>LOTE:</strong> <span id="rep-lote"></span></p>
             <p><strong>PARTE:</strong> {{ num_parte }}</p>
+            <p><strong>COMPONENTE:</strong> {{ componente|default:descripcion }}</p>
             <p><strong>PROVEEDOR:</strong> {{ proveedor }}</p>
         </div>
 

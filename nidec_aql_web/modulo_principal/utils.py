@@ -57,3 +57,81 @@ def obtener_muestra_aql(cantidad_lote, nivel_aql):
             return muestra
             
     return 0
+
+import os
+import re
+import glob
+import time
+
+# Caché en memoria (incluye aciertos y fallos recientes para no repetir búsquedas en red)
+_CACHE_DIBUJOS = {}
+_TTL_NO_ENCONTRADO = 60  # Segundos que recuerda que un NP no existe para no re-buscar
+
+def buscar_archivo_dibujo(num_parte, ruta_directorio):
+    """
+    Busca un archivo PDF que coincida o sea similar (estilo LIKE) al número de parte dado.
+    Optimizado tanto para aciertos como para fallos inmediatos (sin barridos lentos de red).
+    """
+    if not ruta_directorio or not num_parte:
+        return None
+
+    np_limpio = num_parte.strip().upper()
+    if len(np_limpio) < 3:
+        return None
+
+    ahora = time.time()
+    cache_key = (np_limpio, ruta_directorio)
+
+    # 1. Revisar caché (aciertos y fallos recientes)
+    if cache_key in _CACHE_DIBUJOS:
+        rel_cached, ts = _CACHE_DIBUJOS[cache_key]
+        if rel_cached is None:
+            # Si ya sabemos que no existe hace menos de 60s, abortar al instante (0 ms)
+            if ahora - ts < _TTL_NO_ENCONTRADO:
+                return None
+        elif os.path.isfile(os.path.join(ruta_directorio, rel_cached)):
+            return rel_cached
+
+    # 2. Generar únicamente los candidatos esenciales (máximo 3)
+    candidatos = [np_limpio]
+
+    # Quitar sufijos tipo "0005" o ceros finales (ej. X273321280005 -> X27332128)
+    cand_sin_sufijo = re.sub(r'0+\d{0,4}$', '', np_limpio)
+    if cand_sin_sufijo and len(cand_sin_sufijo) >= 5 and cand_sin_sufijo not in candidatos:
+        candidatos.append(cand_sin_sufijo)
+
+    # Si no tenía ceros intermedios pero es un NP largo (> 9 chars), probar sin los últimos 4 dígitos
+    if len(np_limpio) > 9:
+        cand_recorte = np_limpio[:-4]
+        if len(cand_recorte) >= 5 and cand_recorte not in candidatos:
+            candidatos.append(cand_recorte)
+
+    # =========================================================================
+    # FASE 1: BÚSQUEDA DIRECTA O(1) (2 a 3 peticiones puntuales, ~1-2 ms)
+    # Windows/SMB es insensible a mayúsculas, no hace falta duplicar .pdf y .PDF
+    # =========================================================================
+    for cand in candidatos:
+        archivo_directo = os.path.join(ruta_directorio, f"{cand}.pdf")
+        if os.path.isfile(archivo_directo):
+            rel_res = os.path.basename(archivo_directo)
+            _CACHE_DIBUJOS[cache_key] = (rel_res, ahora)
+            return rel_res
+
+    # =========================================================================
+    # FASE 2: UNA SOLA CONSULTA INDEXADA POR PREFIJO (B-Tree NTFS)
+    # Usamos el candidato base más corto (ej. "X27332128*.pdf") que abarca todas
+    # las variantes que inicien con esa raíz en una única operación de red.
+    # Si no hay resultado, retorna None de inmediato sin escanear toda la carpeta.
+    # =========================================================================
+    prefijo_base = candidatos[-1]  # El candidato con el sufijo ya recortado
+    patron = os.path.join(ruta_directorio, f"{prefijo_base}*.pdf")
+    primer_match = next(glob.iglob(patron), None)
+
+    if primer_match:
+        rel_res = os.path.relpath(primer_match, ruta_directorio)
+        _CACHE_DIBUJOS[cache_key] = (rel_res, ahora)
+        return rel_res
+
+    # Registrar fallo en caché y retornar de inmediato sin perder tiempo
+    _CACHE_DIBUJOS[cache_key] = (None, ahora)
+    return None

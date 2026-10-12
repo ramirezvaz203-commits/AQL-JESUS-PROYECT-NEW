@@ -81,7 +81,7 @@ DATABASES = {
         'ENGINE': 'django.db.backends.mysql',
         'NAME': 'programa_aql',            # El nombre de tu base de datos MySQL
         'USER': 'root',        # Tu usuario de MySQL
-        'PASSWORD': 'JNidec2026',   # Tu contraseña de MySQL
+        'PASSWORD': '',   # Tu contraseña de MySQL
         'HOST': 'localhost',               # 'localhost' si está en tu pc, o la IP del servidor
         'PORT': '3306',                    # Puerto por defecto de MySQL (generalmente 3306)
         'OPTIONS': {
@@ -137,9 +137,13 @@ MAILERS = {
     },
 }
 
-# Configuración del servidor de dibujos
-# Puede ser una ruta de red (UNC) ej: r'\\servidor-red\dibujos'
-# O una URL web ej: 'http://servidor-red/dibujos'
+# Configuración del servidor o carpeta de dibujos (PDF)
+# Coloca aquí la ruta de red (UNC), directorio local o enlace web:
+# Ejemplos:
+#   RUTA_DIBUJOS = r'\\servidor-red\dibujos'
+#   RUTA_DIBUJOS = r'C:\Planos'
+#   RUTA_DIBUJOS = 'http://servidor-red/dibujos'
+RUTA_DIBUJOS = r'\\daluseqxvpfs01\Quality_Site\FRONTPAGE\CALIDAD\EspecificacionesGA\Dibujos'
 
 # -- Omitir validación estricta de versión de MySQL (Django 6.1+ vs MySQL 8.0) --
 try:

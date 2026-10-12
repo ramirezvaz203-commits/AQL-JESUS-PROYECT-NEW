@@ -1,15 +1,15 @@
-# modulo_principal/views.py
-
+import os
 from datetime import datetime
 
-from django.http import JsonResponse
+from django.conf import settings
+from django.http import JsonResponse, FileResponse, Http404
 from django.shortcuts import render, get_object_or_404
 from django.urls import reverse
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 
 from listado.models import MaterialInspec
 from modulo_principal.models import caracteristicas
-from modulo_principal.utils import obtener_muestra_aql
+from modulo_principal.utils import obtener_muestra_aql, buscar_archivo_dibujo
 from registro_inspeccion.models import RegistroInspeccion
 
 def inspeccion_view(request, id_principal):
@@ -35,8 +35,10 @@ def inspeccion_view(request, id_principal):
     from django.shortcuts import redirect
     
     # 4. Cálculos AQL: Tomar datos de caracteristicas
-    proveedor_actual = registro_base.Supplier if registro_base else "N/A"
+    proveedor_actual = (registro_base.Supplier or "N/A").strip() if registro_base else "N/A"
     caract_info = caracteristicas.objects.filter(num_parte=num_parte, proveedor=proveedor_actual).first()
+    if not caract_info and registro_base:
+        caract_info = caracteristicas.objects.filter(num_parte=num_parte, proveedor__iexact=proveedor_actual).first()
     
     if not caract_info or caract_info.aql_actual_medible is None or caract_info.aql_actual_visual is None:
         messages.error(request, f"No se ha encontrado información suficiente de AQL para el número de parte {num_parte} y proveedor {proveedor_actual}.")
@@ -48,6 +50,22 @@ def inspeccion_view(request, id_principal):
     muestra_medible = obtener_muestra_aql(cantidad_lote_confirmada, aql_medible_nivel)
     muestra_visual = obtener_muestra_aql(cantidad_lote_confirmada, aql_visual_nivel)
 
+    # Obtener el componente (descripción) según número de parte y proveedor
+    componente = ""
+    if caract_info and caract_info.descripcion:
+        componente = caract_info.descripcion
+    else:
+        caract_desc = caracteristicas.objects.filter(num_parte=num_parte, proveedor=proveedor_actual).exclude(descripcion__isnull=True).exclude(descripcion='').first()
+        if not caract_desc:
+            caract_desc = caracteristicas.objects.filter(num_parte=num_parte, proveedor__iexact=proveedor_actual).exclude(descripcion__isnull=True).exclude(descripcion='').first()
+        if not caract_desc:
+            caract_desc = caracteristicas.objects.filter(num_parte=num_parte).exclude(descripcion__isnull=True).exclude(descripcion='').first()
+        
+        if caract_desc and caract_desc.descripcion:
+            componente = caract_desc.descripcion
+        else:
+            componente = "N/A"
+
     # 5. Obtener el listado de características medibles y visuales de la base de datos
     caracteristicas_lista = caracteristicas.objects.filter(num_parte=num_parte)
 
@@ -57,9 +75,11 @@ def inspeccion_view(request, id_principal):
         # Datos estáticos a mostrar
         'auditor': 'Usuario Actual', # Reemplazar con request.user.username cuando tengas login
         'num_parte': num_parte,
+        'componente': componente,
+        'descripcion': componente,
         'cantidad_lote': cantidad_lote_confirmada,
         'fecha_inspeccion': datetime.now().strftime("%m/%d/%Y"),
-        'proveedor': registro_base.Supplier if registro_base else "N/A",
+        'proveedor': proveedor_actual,
         
         # Datos AQL
         'aql_medible': aql_medible_nivel,
@@ -219,9 +239,17 @@ def guardar_cierre_lote_ajax(request):
     rechazos_totales = datos_lote.get('malos_medibles', 0) + datos_lote.get('malos_visuales', 0)
 
     registro_base = MaterialInspec.objects.filter(pk=id_principal).first()
-    descripcion_item = ''
-    proveedor_item = registro_base.Supplier if registro_base else 'N/A'
+    proveedor_item = (registro_base.Supplier or "N/A").strip() if registro_base else 'N/A'
     numero_parte_inspeccionado = registro_base.Item if registro_base else 'Desconocido'
+
+    # Obtener componente según número de parte y proveedor
+    caract = caracteristicas.objects.filter(num_parte=numero_parte_inspeccionado, proveedor=proveedor_item).exclude(descripcion__isnull=True).exclude(descripcion='').first()
+    if not caract:
+        caract = caracteristicas.objects.filter(num_parte=numero_parte_inspeccionado, proveedor__iexact=proveedor_item).exclude(descripcion__isnull=True).exclude(descripcion='').first()
+    if not caract:
+        caract = caracteristicas.objects.filter(num_parte=numero_parte_inspeccionado).exclude(descripcion__isnull=True).exclude(descripcion='').first()
+    componente_item = caract.descripcion if (caract and caract.descripcion) else 'N/A'
+    descripcion_item = ''
 
     # 2. INSERTAMOS EN LA TABLA FINAL (tblrec_registros)
     RegistroInspeccion.objects.create(
@@ -234,7 +262,7 @@ def guardar_cierre_lote_ajax(request):
         inspector='Auditor', # Cámbialo a request.user.username si ya tienes login
         lote=lote,
         proveedor=proveedor_item,
-        rechazos=rechazos_totales,
+        componente=componente_item,
         estado=estado,
         num_parte=numero_parte_inspeccionado
     )
@@ -252,6 +280,58 @@ def guardar_cierre_lote_ajax(request):
     url_nueva_pagina = reverse('registro_inspeccion:listado')
 
     return JsonResponse({'status': 'success', 'url_redireccion': url_nueva_pagina})
+
+def buscar_dibujo_ajax(request):
+    """
+    Busca si existe el dibujo PDF según el número de parte (usando lógica LIKE flexible)
+    y retorna la URL para abrirlo o un mensaje de error si no se encuentra.
+    """
+    num_parte = request.GET.get('num_parte', '').strip()
+    if not num_parte:
+        return JsonResponse({'status': 'error', 'message': 'No se pudo identificar el numero de parte'})
+
+    ruta_dibujos = getattr(settings, 'RUTA_DIBUJOS', '')
+
+    # Soporte para URL web si la configuración es un enlace HTTP(S)
+    if ruta_dibujos and ruta_dibujos.startswith(('http://', 'https://')):
+        url_destino = f"{ruta_dibujos.rstrip('/')}/{num_parte}.pdf"
+        return JsonResponse({'status': 'success', 'url': url_destino})
+
+    # Si es ruta de red UNC o directorio local de archivos
+    archivo_relativo = buscar_archivo_dibujo(num_parte, ruta_dibujos)
+
+    if archivo_relativo:
+        archivo_url = archivo_relativo.replace('\\', '/')
+        url_pdf = reverse('modulo_principal:ver_dibujo') + f"?archivo={archivo_url}"
+        return JsonResponse({'status': 'success', 'url': url_pdf, 'archivo': archivo_relativo})
+    else:
+        return JsonResponse({'status': 'error', 'message': 'No se pudo identificar el numero de parte'})
+
+def ver_dibujo_pdf_view(request):
+    """
+    Sirve el archivo PDF encontrado de forma segura para abrirlo en el navegador.
+    """
+    rel_archivo = request.GET.get('archivo', '').strip()
+    if not rel_archivo:
+        raise Http404("Archivo no especificado")
+
+    ruta_dibujos = getattr(settings, 'RUTA_DIBUJOS', '')
+    if not ruta_dibujos or not os.path.exists(ruta_dibujos):
+        raise Http404("La ruta de dibujos no está configurada o no es accesible")
+
+    ruta_absoluta = os.path.abspath(os.path.join(ruta_dibujos, rel_archivo))
+    ruta_base_abs = os.path.abspath(ruta_dibujos)
+
+    # Seguridad contra Directory Traversal
+    if not ruta_absoluta.startswith(ruta_base_abs) or not os.path.exists(ruta_absoluta):
+        raise Http404("Archivo de dibujo no encontrado")
+
+    try:
+        response = FileResponse(open(ruta_absoluta, 'rb'), content_type='application/pdf')
+        response['Content-Disposition'] = f'inline; filename="{os.path.basename(ruta_absoluta)}"'
+        return response
+    except Exception as e:
+        raise Http404(f"Error al abrir el archivo de dibujo: {e}")
 
 
 

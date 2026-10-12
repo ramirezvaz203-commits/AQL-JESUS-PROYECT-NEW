@@ -8,7 +8,7 @@ class RegistroInspeccion(models.Model):
     hora_inspeccion = models.TimeField(db_column='Fecha_Fin')
     num_or = models.CharField(max_length=100, db_column='Num_OR', null=True, blank=True)
     num_desviacion = models.CharField(max_length=100, db_column='Num_Desviacion', null=True, blank=True)
-    num_scar = models.CharField(max_length=100, db_column='Num_SCAR', null=True, blank=True)
+    num_scar = models.CharField(max_length=100, db_column='Num_sir', null=True, blank=True)
     descripcion = models.CharField(max_length=200, db_column='descripcion') # Indica si es SKIPLOT o si no aplica
     inspector = models.CharField(max_length=100, db_column='inspector')
     lote = models.CharField(max_length=100, db_column='lote')
