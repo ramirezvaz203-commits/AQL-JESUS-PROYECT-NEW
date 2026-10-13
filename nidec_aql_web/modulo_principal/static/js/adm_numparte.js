@@ -1,354 +1,667 @@
-document.addEventListener('DOMContentLoaded', function() {
-    const btnNuevoNP = document.getElementById('btn-nuevo-np');
-    const btnEditarNP = document.getElementById('btn-editar-np');
-    const numParteInput = document.getElementById('num_parte');
-    const proveedorInput = document.getElementById('proveedor');
-    const descripcionInput = document.getElementById('descripcion');
-    const ecoInput = document.getElementById('eco');
-    const aqlMedibleInput = document.getElementById('aql_medible');
-    const aqlVisualInput = document.getElementById('aql_visual');
-    const cajaNuevoAql = document.getElementById('caja-nuevo-aql');
-    const nuevoAqlMedibleInput = document.getElementById('nuevo_aql_medible');
-    const nuevoAqlVisualInput = document.getElementById('nuevo_aql_visual');
-    const btnGuardar = document.querySelector('.cuerpo-formulario .btn-primario[style*="background-color: #008000;"]');
+/**
+ * ==========================================================================
+ * LÓGICA DE ADMINISTRACIÓN DE NÚMEROS DE PARTE - NIDEC AQL
+ * Vanilla JavaScript
+ * ==========================================================================
+ */
 
-    let modo = 'nuevo'; // 'nuevo' o 'editar'
-
-    // Elementos de autocompletado (DataLists)
-    const dlNumParte = document.createElement('datalist');
-    dlNumParte.id = 'dl_num_parte';
-    document.body.appendChild(dlNumParte);
-    numParteInput.setAttribute('list', 'dl_num_parte');
-
-    const dlProveedor = document.createElement('datalist');
-    dlProveedor.id = 'dl_proveedor';
-    document.body.appendChild(dlProveedor);
-    proveedorInput.setAttribute('list', 'dl_proveedor');
-
-    function limpiarFormulario() {
-        numParteInput.value = '';
-        proveedorInput.value = '';
-        descripcionInput.value = '';
-        ecoInput.value = '';
-        aqlMedibleInput.value = '';
-        aqlVisualInput.value = '';
-        if (nuevoAqlMedibleInput) nuevoAqlMedibleInput.value = '';
-        if (nuevoAqlVisualInput) nuevoAqlVisualInput.value = '';
-        ['#tabla-caract-prov', '#tabla-caract-gen'].forEach(selector => {
-            const tabla = document.querySelector(selector);
-            tabla.querySelector('tbody').innerHTML = '';
-            tabla.style.display = 'table';
-        });
+document.addEventListener('DOMContentLoaded', function () {
+    // Inicializar componentes al cargar el DOM
+    inicializarEventos();
+    cargarListaNPs();
+    toggleSkipLotCampos();
+    
+    // Si la tabla está vacía al inicio, agregar una fila vacía para facilidad de captura
+    const tbody = document.getElementById('tbody-caracteristicas');
+    if (tbody && tbody.children.length === 0) {
+        agregarFilaCaracteristica();
     }
+});
 
-    btnNuevoNP.addEventListener('click', function() {
-        if (modo !== 'nuevo' && !confirm('¿Desea cambiar a Nuevo NP? Los datos no guardados se perderán.')) return;
-        modo = 'nuevo';
-        if (cajaNuevoAql) cajaNuevoAql.style.display = 'none';
-        limpiarFormulario();
-        ['#tabla-caract-prov', '#tabla-caract-gen'].forEach(selector => agregarFilaVacia(selector));
-        habilitarCampos(true);
-        numParteInput.focus();
-    });
+/**
+ * Inicializa listeners de eventos principales
+ */
+function inicializarEventos() {
+    const inputBuscarNP = document.getElementById('buscar_num_parte');
+    const selectBuscarProv = document.getElementById('buscar_proveedor');
 
-    btnEditarNP.addEventListener('click', function() {
-        modo = 'editar';
-        if (cajaNuevoAql) cajaNuevoAql.style.display = 'flex';
-        limpiarFormulario();
-        habilitarCampos(true); 
-        proveedorInput.disabled = true;
-        descripcionInput.disabled = true;
-        ecoInput.disabled = true;
-        aqlMedibleInput.disabled = true;
-        aqlVisualInput.disabled = true;
-        
-        cargarListaNPs();
-        numParteInput.focus();
-    });
-
-    function habilitarCampos(habilitar) {
-        numParteInput.disabled = !habilitar;
-        proveedorInput.disabled = !habilitar;
-        descripcionInput.disabled = !habilitar;
-        ecoInput.disabled = !habilitar;
-        
-        if (modo === 'editar') {
-            aqlMedibleInput.disabled = true;
-            aqlVisualInput.disabled = true;
-        } else {
-            aqlMedibleInput.disabled = !habilitar;
-            aqlVisualInput.disabled = !habilitar;
-        }
-        
-        if (nuevoAqlMedibleInput) nuevoAqlMedibleInput.disabled = !habilitar;
-        if (nuevoAqlVisualInput) nuevoAqlVisualInput.disabled = !habilitar;
-    }
-
-    function cargarListaNPs() {
-        fetch('/modulo_principal/administrar-numeros-parte/api/nps/')
-            .then(response => response.json())
-            .then(data => {
-                dlNumParte.innerHTML = '';
-                if(data.nps) {
-                    data.nps.forEach(np => {
-                        const option = document.createElement('option');
-                        option.value = np;
-                        dlNumParte.appendChild(option);
-                    });
-                }
-            });
-    }
-
-    numParteInput.addEventListener('change', function() {
-        if (this.value) {
-            fetch(`/modulo_principal/administrar-numeros-parte/api/detalles-np/?np=${encodeURIComponent(this.value)}&prov=`)
-                .then(response => response.json())
-                .then(data => {
-                    descripcionInput.value = data.descripcion || '';
-                    ecoInput.value = data.eco || '';
-                    descripcionInput.disabled = false;
-                    ecoInput.disabled = false;
-                    
-                    llenarTabla('#tabla-caract-prov', data.caracteristicas_prov);
-                    llenarTabla('#tabla-caract-gen', data.caracteristicas_gen);
-                });
-
-            if (modo === 'editar') {
-                fetch(`/modulo_principal/administrar-numeros-parte/api/proveedores/?np=${encodeURIComponent(this.value)}`)
-                    .then(response => response.json())
-                    .then(data => {
-                        dlProveedor.innerHTML = '';
-                        if(data.proveedores) {
-                            data.proveedores.forEach(prov => {
-                                const option = document.createElement('option');
-                                option.value = prov;
-                                dlProveedor.appendChild(option);
-                            });
-                        }
-                        proveedorInput.disabled = false;
-                        proveedorInput.focus();
-                    });
+    // Al teclear o seleccionar un N.P. en el buscador, actualizar lista de proveedores disponibles
+    if (inputBuscarNP) {
+        inputBuscarNP.addEventListener('change', function () {
+            const np = this.value.trim();
+            if (np) {
+                cargarProveedoresPorNP(np);
             }
-        }
-    });
-
-    proveedorInput.addEventListener('change', function() {
-        if (modo === 'editar' && numParteInput.value && this.value) {
-            fetch(`/modulo_principal/administrar-numeros-parte/api/detalles-np/?np=${encodeURIComponent(numParteInput.value)}&prov=${encodeURIComponent(this.value)}`)
-                .then(response => response.json())
-                .then(data => {
-                    descripcionInput.value = data.descripcion || '';
-                    ecoInput.value = data.eco || '';
-                    aqlMedibleInput.value = data.aql_medible !== null && data.aql_medible !== undefined && data.aql_medible !== '' ? parseFloat(data.aql_medible).toFixed(3) : '';
-                    aqlVisualInput.value = data.aql_visual !== null && data.aql_visual !== undefined && data.aql_visual !== '' ? parseFloat(data.aql_visual).toFixed(3) : '';
-                    
-                    descripcionInput.disabled = false;
-                    ecoInput.disabled = false;
-                    if (nuevoAqlMedibleInput) nuevoAqlMedibleInput.disabled = false;
-                    if (nuevoAqlVisualInput) nuevoAqlVisualInput.disabled = false;
-
-                    llenarTabla('#tabla-caract-prov', data.caracteristicas_prov);
-                    llenarTabla('#tabla-caract-gen', data.caracteristicas_gen);
-                });
-        }
-    });
-
-    function crearFilaHTML(tablaId, item = {}, isNew = false) {
-        let masVal = isNew ? '' : (item.mas !== null && item.mas !== undefined && item.mas !== '' ? item.mas : 'N/A');
-        let menosVal = isNew ? '' : (item.menos !== null && item.menos !== undefined && item.menos !== '' ? item.menos : 'N/A');
-        let metVal = isNew ? '' : (item.met_inspeccion !== null && item.met_inspeccion !== undefined && item.met_inspeccion !== '' ? item.met_inspeccion : 'N/A');
-        
-        return `
-            <td><input type="text" value="${item.caracteristica || ''}" placeholder="Característica"></td>
-            <td><input type="text" value="${masVal}" style="width: 50px;"></td>
-            <td><input type="text" value="${menosVal}" style="width: 50px;"></td>
-            <td><input type="text" value="${metVal}"></td>
-            <td>
-                <select class="select-categoria">
-                    <option value="MEDIBLE" ${item.categoria === 'MEDIBLE' ? 'selected' : ''}>MEDIBLE</option>
-                    <option value="VISUAL" ${item.categoria === 'VISUAL' ? 'selected' : ''}>VISUAL</option>
-                    <option value="" ${!item.categoria ? 'selected' : ''}></option>
-                </select>
-            </td>
-        `;
-    }
-
-    function llenarTabla(selector, datos) {
-        const tbody = document.querySelector(`${selector} tbody`);
-        tbody.innerHTML = '';
-        if (datos && datos.length > 0) {
-            datos.forEach(item => {
-                const tr = document.createElement('tr');
-                tr.draggable = true;
-                tr.innerHTML = crearFilaHTML(selector, item, false);
-                tbody.appendChild(tr);
-                configurarFilaDragDrop(tr, selector);
-                configurarFilaInput(tr, selector);
-            });
-        }
-        agregarFilaVacia(selector);
-    }
-
-    function agregarFilaVacia(selector) {
-        const tbody = document.querySelector(`${selector} tbody`);
-        const tr = document.createElement('tr');
-        tr.draggable = true;
-        tr.innerHTML = crearFilaHTML(selector, {}, true);
-        tbody.appendChild(tr);
-        configurarFilaDragDrop(tr, selector);
-        configurarFilaInput(tr, selector);
-    }
-
-    function configurarFilaInput(tr, selector) {
-        const inputs = tr.querySelectorAll('input, select');
-        inputs.forEach(input => {
-            input.addEventListener('input', function() {
-                const tbody = tr.parentElement;
-                const lastRow = tbody.lastElementChild;
-                const isLastRow = tr === lastRow;
-                
-                let hasValue = Array.from(inputs).some(inp => inp.value.trim() !== '');
-                
-                if (isLastRow && hasValue) {
-                    agregarFilaVacia(selector);
-                }
-            });
         });
-    }
 
-
-
-    // --- Lógica Drag & Drop ---
-    let draggedRow = null;
-    let draggedSource = null;
-
-    function configurarFilaDragDrop(tr, selector) {
-        tr.addEventListener('dragstart', function(e) {
-            draggedRow = tr;
-            draggedSource = selector;
-            e.dataTransfer.effectAllowed = 'move';
-            tr.style.opacity = '0.5';
-        });
-        tr.addEventListener('dragend', function() {
-            draggedRow = null;
-            draggedSource = null;
-            tr.style.opacity = '1';
-        });
-    }
-
-    ['#tabla-caract-prov', '#tabla-caract-gen'].forEach(selector => {
-        const tbody = document.querySelector(`${selector} tbody`);
-        tbody.addEventListener('dragover', function(e) {
-            e.preventDefault();
-            e.dataTransfer.dropEffect = 'move';
-            return false;
-        });
-        tbody.addEventListener('dragenter', function(e) {
-            e.preventDefault();
-        });
-        tbody.addEventListener('drop', function(e) {
-            e.preventDefault();
-            if (draggedRow && draggedRow.parentElement !== tbody) {
-                // Mover fila desde el otro contenedor
-                const inputs = draggedRow.querySelectorAll('input, select');
-                const caracteristicaValue = inputs[0].value;
-                const masValue = inputs[1].value;
-                const menosValue = inputs[2].value;
-                const metValue = inputs[3].value;
-                const categoriaValue = inputs[4].value;
-                
-                // Creamos una nueva fila adaptada al contenedor destino
-                const trCopy = document.createElement('tr');
-                trCopy.draggable = true;
-                trCopy.innerHTML = crearFilaHTML(selector, { 
-                    caracteristica: caracteristicaValue, 
-                    mas: masValue,
-                    menos: menosValue,
-                    met_inspeccion: metValue,
-                    categoria: categoriaValue 
-                }, false);
-                
-                tbody.insertBefore(trCopy, tbody.lastElementChild);
-                configurarFilaDragDrop(trCopy, selector);
-                configurarFilaInput(trCopy, selector);
+        // Permitir presionar Enter para cargar inmediatamente
+        inputBuscarNP.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                cargarDatosNP();
             }
-            return false;
         });
-    });
+    }
 
-    // Inicializar tablas
-    limpiarFormulario();
-    habilitarCampos(false); 
+    // Al cambiar de proveedor, sincronizar con el formulario si ya hay un NP cargado
+    if (selectBuscarProv) {
+        selectBuscarProv.addEventListener('change', function () {
+            if (inputBuscarNP && inputBuscarNP.value.trim() && this.value) {
+                cargarDatosNP();
+            }
+        });
+    }
+}
 
-    // Guardar
-    btnGuardar.addEventListener('click', function() {
-        const payload = {
-            modo: modo,
-            num_parte: numParteInput.value,
-            proveedor: proveedorInput.value,
-            descripcion: descripcionInput.value,
-            eco: ecoInput.value,
-            aql_medible: (modo === 'editar' && nuevoAqlMedibleInput && nuevoAqlMedibleInput.value) ? nuevoAqlMedibleInput.value : aqlMedibleInput.value,
-            aql_visual: (modo === 'editar' && nuevoAqlVisualInput && nuevoAqlVisualInput.value) ? nuevoAqlVisualInput.value : aqlVisualInput.value,
-            caracteristicas_prov: obtenerDatosTabla('#tabla-caract-prov'),
-            caracteristicas_gen: obtenerDatosTabla('#tabla-caract-gen')
-        };
+/**
+ * 1. FUNCIÓN: cargarDatosNP()
+ * Obtiene el Número de Parte y Proveedor tecleados y hace un fetch GET a Django
+ * para traer todos los datos (ECO, AQL, Skip Lot y Características) y poblar las tarjetas.
+ */
+function cargarDatosNP() {
+    const inputBuscarNP = document.getElementById('buscar_num_parte');
+    const selectBuscarProv = document.getElementById('buscar_proveedor');
 
-        if(!payload.num_parte) {
-            alert('Ingrese el Número de Parte');
+    const np = inputBuscarNP ? inputBuscarNP.value.trim() : '';
+    const prov = selectBuscarProv ? selectBuscarProv.value.trim() : '';
+
+    if (!np) {
+        mostrarNotificacion('Por favor ingrese un Número de Parte para buscar.', 'error');
+        if (inputBuscarNP) inputBuscarNP.focus();
+        return;
+    }
+
+    // Indicador visual de carga
+    const btnCargar = document.getElementById('btn-cargar-np');
+    const textoOriginalBtn = btnCargar ? btnCargar.innerHTML : '';
+    if (btnCargar) {
+        btnCargar.disabled = true;
+        btnCargar.innerHTML = 'Cargando...';
+    }
+
+    const url = `/modulo_principal/administrar-numeros-parte/api/detalles-np/?np=${encodeURIComponent(np)}&prov=${encodeURIComponent(prov)}`;
+
+    fetch(url)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`Error en la respuesta del servidor: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (btnCargar) {
+                btnCargar.disabled = false;
+                btnCargar.innerHTML = textoOriginalBtn;
+            }
+
+            // Validar si encontramos registros o si es un NP nuevo
+            const existeRegistro = data.encontrado !== false && (data.descripcion || data.num_parte || (data.caracteristicas && data.caracteristicas.length > 0));
+
+            // Sincronizar Tarjeta 1: General y ECO
+            document.getElementById('np_general').value = data.num_parte || np;
+            document.getElementById('proveedor_general').value = data.proveedor || prov;
+            document.getElementById('descripcion').value = data.descripcion || '';
+            document.getElementById('eco').value = (data.eco !== null && data.eco !== undefined) ? data.eco : '';
+
+            // Sincronizar Tarjeta 2: AQL
+            const selectAqlMedible = document.getElementById('aql_medible');
+            const selectAqlVisual = document.getElementById('aql_visual');
+            
+            if (selectAqlMedible) {
+                selectAqlMedible.value = (data.aql_medible !== null && data.aql_medible !== undefined && data.aql_medible !== '') 
+                    ? parseFloat(data.aql_medible).toFixed(3) 
+                    : '';
+            }
+            if (selectAqlVisual) {
+                selectAqlVisual.value = (data.aql_visual !== null && data.aql_visual !== undefined && data.aql_visual !== '') 
+                    ? parseFloat(data.aql_visual).toFixed(3) 
+                    : '';
+            }
+
+            // Sincronizar Tarjeta 3: Reglas de Skip Lot
+            const chkSkipLot = document.getElementById('skip_lot_habilitado');
+            const inputMetaLotes = document.getElementById('meta_lotes');
+            const inputLotesSaltar = document.getElementById('lotes_saltar');
+
+            if (chkSkipLot) {
+                chkSkipLot.checked = Boolean(data.skip_lot_habilitado);
+            }
+            if (inputMetaLotes) {
+                inputMetaLotes.value = (data.meta_lotes !== null && data.meta_lotes !== undefined) ? data.meta_lotes : '';
+            }
+            if (inputLotesSaltar) {
+                inputLotesSaltar.value = (data.lotes_saltar !== null && data.lotes_saltar !== undefined) ? data.lotes_saltar : '';
+            }
+            toggleSkipLotCampos();
+
+            // Sincronizar Tarjeta 4: Características
+            const listaCaract = data.caracteristicas || data.caracteristicas_prov || [];
+            poblarTablaCaracteristicas(listaCaract);
+
+            // Actualizar etiqueta de estado
+            const lblEstado = document.getElementById('estado-edicion');
+            if (lblEstado) {
+                if (existeRegistro) {
+                    lblEstado.textContent = `Modo: Editando N.P. [${data.num_parte || np}]`;
+                    lblEstado.classList.add('activo');
+                    mostrarNotificacion(`Datos cargados correctamente para ${np}`, 'success');
+                } else {
+                    lblEstado.textContent = `Modo: Nuevo Registro [${np}]`;
+                    lblEstado.classList.remove('activo');
+                    mostrarNotificacion(`N.P. no encontrado en base de datos. Puede capturarlo como nuevo.`, 'info');
+                }
+            }
+        })
+        .catch(error => {
+            console.error('Error al cargar datos:', error);
+            if (btnCargar) {
+                btnCargar.disabled = false;
+                btnCargar.innerHTML = textoOriginalBtn;
+            }
+            mostrarNotificacion('Error de comunicación al consultar el Número de Parte: ' + error.message, 'error');
+        });
+}
+
+/**
+ * 2. FUNCIÓN: guardarConfiguracion(event)
+ * Previene el submit por defecto, recopila la totalidad de datos de las 4 tarjetas
+ * en un objeto JSON unificado y realiza una petición POST/PUT a Django.
+ */
+function guardarConfiguracion(event) {
+    if (event) event.preventDefault();
+
+    // Validaciones básicas de campos obligatorios
+    const npInput = document.getElementById('np_general');
+    const provInput = document.getElementById('proveedor_general');
+    const numParte = npInput ? npInput.value.trim() : '';
+    const proveedor = provInput ? provInput.value.trim() : '';
+
+    if (!numParte) {
+        mostrarNotificacion('El Número de Parte es obligatorio.', 'error');
+        if (npInput) npInput.focus();
+        return;
+    }
+
+    if (!proveedor) {
+        mostrarNotificacion('El Proveedor es obligatorio para registrar o actualizar el componente.', 'error');
+        if (provInput) provInput.focus();
+        return;
+    }
+
+    // Recolectar datos de las 4 tarjetas en un solo objeto JSON unificado
+    const descripcion = document.getElementById('descripcion').value.trim();
+    const ecoVal = document.getElementById('eco').value.trim();
+    const aqlMedible = document.getElementById('aql_medible').value;
+    const aqlVisual = document.getElementById('aql_visual').value;
+
+    const skipLotHabilitado = document.getElementById('skip_lot_habilitado').checked;
+    const metaLotesVal = document.getElementById('meta_lotes').value.trim();
+    const lotesSaltarVal = document.getElementById('lotes_saltar').value.trim();
+
+    // Validación estricta de Reglas de Skip Lot: Prevenir 0 o valores negativos
+    let metaLotesNum = null;
+    let lotesSaltarNum = null;
+
+    if (skipLotHabilitado) {
+        metaLotesNum = parseInt(metaLotesVal, 10);
+        lotesSaltarNum = parseInt(lotesSaltarVal, 10);
+
+        if (isNaN(metaLotesNum) || metaLotesNum <= 0) {
+            mostrarNotificacion('La Meta de lotes debe ser un número entero mayor a 0 (ej. 10 lotes consecutivos).', 'error');
+            const inpMeta = document.getElementById('meta_lotes');
+            if (inpMeta) inpMeta.focus();
             return;
         }
 
-        fetch('/modulo_principal/administrar-numeros-parte/api/guardar-np/', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]') ? document.querySelector('[name=csrfmiddlewaretoken]').value : getCookie('csrftoken')
-            },
-            body: JSON.stringify(payload)
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                alert('Guardado exitosamente');
-                if(confirm('¿Desea hacer otra operación?')) {
-                    window.location.reload();
-                }
-            } else {
-                alert('Error al guardar: ' + data.error);
+        if (isNaN(lotesSaltarNum) || lotesSaltarNum <= 0) {
+            mostrarNotificacion('Los Lotes a saltar deben ser un número entero mayor a 0 (ej. 3 lotes omitidos). Si no se omitirán lotes, deshabilite Skip Lot.', 'error');
+            const inpSalto = document.getElementById('lotes_saltar');
+            if (inpSalto) inpSalto.focus();
+            return;
+        }
+    }
+
+    // Recolectar lista dinámica de características
+    const caracteristicasArray = recolectarDatosTablaCaracteristicas();
+
+    const payload = {
+        num_parte: numParte,
+        proveedor: proveedor,
+        descripcion: descripcion,
+        eco: ecoVal !== '' ? parseInt(ecoVal, 10) : null,
+        aql_medible: aqlMedible !== '' ? parseFloat(aqlMedible) : null,
+        aql_visual: aqlVisual !== '' ? parseFloat(aqlVisual) : null,
+        // Reglas de Skip Lot (sanitizadas)
+        skip_lot_habilitado: skipLotHabilitado,
+        meta_lotes: skipLotHabilitado ? metaLotesNum : null,
+        lotes_saltar: skipLotHabilitado ? lotesSaltarNum : null,
+        // Características de calidad
+        caracteristicas: caracteristicasArray
+    };
+
+    // Indicador visual en botón de guardar
+    const btnGuardar = document.getElementById('btn-guardar-cambios');
+    const textoOriginal = btnGuardar ? btnGuardar.innerHTML : '';
+    if (btnGuardar) {
+        btnGuardar.disabled = true;
+        btnGuardar.innerHTML = 'Guardando...';
+    }
+
+    // Petición fetch a la vista Django
+    fetch('/modulo_principal/administrar-numeros-parte/api/guardar-np/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': obtenerCsrfToken()
+        },
+        body: JSON.stringify(payload)
+    })
+    .then(response => {
+        if (!response.ok) {
+            return response.json().then(errData => {
+                throw new Error(errData.error || `Error HTTP ${response.status}`);
+            });
+        }
+        return response.json();
+    })
+    .then(result => {
+        if (btnGuardar) {
+            btnGuardar.disabled = false;
+            btnGuardar.innerHTML = textoOriginal;
+        }
+
+        if (result.success) {
+            mostrarNotificacion('¡Configuración guardada exitosamente en la base de datos!', 'success');
+            // Actualizar lista de autocompletado y estado
+            cargarListaNPs();
+            cargarProveedoresPorNP(numParte);
+            const lblEstado = document.getElementById('estado-edicion');
+            if (lblEstado) {
+                lblEstado.textContent = `Modo: Registrado [${numParte}]`;
+                lblEstado.classList.add('activo');
             }
+        } else {
+            mostrarNotificacion('Error al guardar: ' + (result.error || 'Ocurrió un error inesperado'), 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Error al guardar configuración:', error);
+        if (btnGuardar) {
+            btnGuardar.disabled = false;
+            btnGuardar.innerHTML = textoOriginal;
+        }
+        mostrarNotificacion('Error al procesar la solicitud: ' + error.message, 'error');
+    });
+}
+
+/**
+ * 3. GESTIÓN DINÁMICA DE LA TABLA DE CARACTERÍSTICAS
+ */
+
+/**
+ * Agrega una nueva fila de característica a la tabla
+ * @param {Object|null} item - Datos preexistentes de la característica
+ */
+function agregarFilaCaracteristica(item = null) {
+    const tbody = document.getElementById('tbody-caracteristicas');
+    if (!tbody) return;
+
+    // Remover mensaje de "sin características" si existe
+    const filaMensaje = tbody.querySelector('.fila-vacia-mensaje');
+    if (filaMensaje) filaMensaje.remove();
+
+    const numeroFila = tbody.children.length + 1;
+    const tr = document.createElement('tr');
+
+    const caractVal = item ? (item.caracteristica || '') : '';
+    const masVal = item ? (item.mas !== null && item.mas !== undefined ? item.mas : '') : '';
+    const menosVal = item ? (item.menos !== null && item.menos !== undefined ? item.menos : '') : '';
+    const metVal = item ? (item.met_inspeccion || '') : '';
+    const catVal = item ? (item.categoria || 'MEDIBLE') : 'MEDIBLE';
+
+    tr.innerHTML = `
+        <td class="col-indice" style="text-align: center; font-weight: bold; color: #64748b;">${numeroFila}</td>
+        <td>
+            <input type="text" class="tabla-input inp-caract" value="${escapeHtml(caractVal)}" placeholder="Ej. Diámetro exterior, Longitud...">
+        </td>
+        <td>
+            <input type="text" class="tabla-input inp-mas" value="${escapeHtml(masVal)}" placeholder="+0.005">
+        </td>
+        <td>
+            <input type="text" class="tabla-input inp-menos" value="${escapeHtml(menosVal)}" placeholder="-0.005">
+        </td>
+        <td>
+            <input type="text" class="tabla-input inp-met" value="${escapeHtml(metVal)}" placeholder="Ej. VERNIER, MICROMETRO...">
+        </td>
+        <td>
+            <select class="tabla-select inp-cat">
+                <option value="MEDIBLE" ${catVal === 'MEDIBLE' ? 'selected' : ''}>MEDIBLE</option>
+                <option value="VISUAL" ${catVal === 'VISUAL' ? 'selected' : ''}>VISUAL</option>
+                <option value="ESPECIFICACION" ${catVal === 'ESPECIFICACION' ? 'selected' : ''}>ESPECIFICACIÓN</option>
+            </select>
+        </td>
+        <td style="text-align: center;">
+            <button type="button" class="btn-eliminar-fila" title="Eliminar fila" onclick="eliminarFilaCaracteristica(this)">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="3 6 5 6 21 6"></polyline>
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                </svg>
+            </button>
+        </td>
+    `;
+
+    tbody.appendChild(tr);
+
+    // Autoenfocar el input de característica si es una fila nueva manual
+    if (!item) {
+        const nuevoInput = tr.querySelector('.inp-caract');
+        if (nuevoInput) nuevoInput.focus();
+    }
+}
+
+/**
+ * Elimina una fila específica de la tabla de características
+ * @param {HTMLElement} btn - Botón presionado
+ */
+function eliminarFilaCaracteristica(btn) {
+    const tr = btn.closest('tr');
+    if (!tr) return;
+
+    const tbody = tr.parentElement;
+    tr.remove();
+
+    // Reindexar filas
+    actualizarNumerosDeFila();
+
+    // Si no quedaron filas, mostrar mensaje informativo o una vacía
+    if (tbody.children.length === 0) {
+        agregarFilaCaracteristica();
+    }
+}
+
+/**
+ * Actualiza los números correlativos (#) de la tabla de características
+ */
+function actualizarNumerosDeFila() {
+    const tbody = document.getElementById('tbody-caracteristicas');
+    if (!tbody) return;
+
+    Array.from(tbody.children).forEach((tr, index) => {
+        const celdaIndice = tr.querySelector('.col-indice');
+        if (celdaIndice) {
+            celdaIndice.textContent = index + 1;
+        }
+    });
+}
+
+/**
+ * Limpia y puebla la tabla de características con una lista de datos
+ * @param {Array} lista - Array de objetos de características
+ */
+function poblarTablaCaracteristicas(lista) {
+    const tbody = document.getElementById('tbody-caracteristicas');
+    if (!tbody) return;
+
+    tbody.innerHTML = '';
+
+    if (lista && Array.isArray(lista) && lista.length > 0) {
+        lista.forEach(item => {
+            agregarFilaCaracteristica(item);
         });
+    } else {
+        // Al menos una fila lista para capturar
+        agregarFilaCaracteristica();
+    }
+}
+
+/**
+ * Recolecta todas las características válidas de la tabla
+ * @returns {Array} Lista de características formateadas
+ */
+function recolectarDatosTablaCaracteristicas() {
+    const caracteristicas = [];
+    const filas = document.querySelectorAll('#tbody-caracteristicas tr');
+
+    filas.forEach(tr => {
+        const inpCaract = tr.querySelector('.inp-caract');
+        const inpMas = tr.querySelector('.inp-mas');
+        const inpMenos = tr.querySelector('.inp-menos');
+        const inpMet = tr.querySelector('.inp-met');
+        const inpCat = tr.querySelector('.inp-cat');
+
+        if (inpCaract && inpCaract.value.trim() !== '') {
+            caracteristicas.push({
+                caracteristica: inpCaract.value.trim(),
+                mas: inpMas ? inpMas.value.trim() : '',
+                menos: inpMenos ? inpMenos.value.trim() : '',
+                met_inspeccion: inpMet ? inpMet.value.trim() : '',
+                categoria: inpCat ? inpCat.value : 'MEDIBLE'
+            });
+        }
     });
 
-    function obtenerDatosTabla(selector) {
-        const datos = [];
-        document.querySelectorAll(`${selector} tbody tr`).forEach(tr => {
-            const inputs = tr.querySelectorAll('input, select');
-            if (inputs.length > 0 && inputs[0].value.trim() !== '') {
-                datos.push({
-                    caracteristica: inputs[0].value.trim(),
-                    mas: inputs[1].value.trim() === 'N/A' ? '' : inputs[1].value.trim(),
-                    menos: inputs[2].value.trim() === 'N/A' ? '' : inputs[2].value.trim(),
-                    met_inspeccion: inputs[3].value.trim() === 'N/A' ? '' : inputs[3].value.trim(),
-                    categoria: inputs[4].value
-                });
-            }
-        });
-        return datos;
+    return caracteristicas;
+}
+
+/**
+ * 4. FUNCIONALIDADES AUXILIARES Y REGLAS DE NEGOCIO
+ */
+
+/**
+ * Activa o desactiva visualmente los inputs de Skip Lot según el checkbox
+ */
+function toggleSkipLotCampos() {
+    const chk = document.getElementById('skip_lot_habilitado');
+    const contenedor = document.getElementById('contenedor-campos-skiplot');
+    const meta = document.getElementById('meta_lotes');
+    const salto = document.getElementById('lotes_saltar');
+
+    const activo = chk ? chk.checked : false;
+
+    if (contenedor) {
+        if (activo) {
+            contenedor.classList.remove('deshabilitado');
+        } else {
+            contenedor.classList.add('deshabilitado');
+        }
     }
 
-    function getCookie(name) {
-        let cookieValue = null;
-        if (document.cookie && document.cookie !== '') {
-            const cookies = document.cookie.split(';');
-            for (let i = 0; i < cookies.length; i++) {
-                const cookie = cookies[i].trim();
-                if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                    break;
+    if (meta) meta.disabled = !activo;
+    if (salto) salto.disabled = !activo;
+}
+
+/**
+ * Carga la lista global de Números de Parte en el Datalist para autocompletado
+ */
+function cargarListaNPs() {
+    fetch('/modulo_principal/administrar-numeros-parte/api/nps/')
+        .then(response => response.json())
+        .then(data => {
+            const dl = document.getElementById('dl_nps');
+            if (!dl) return;
+            dl.innerHTML = '';
+
+            if (data.nps && Array.isArray(data.nps)) {
+                data.nps.forEach(np => {
+                    if (np) {
+                        const opt = document.createElement('option');
+                        opt.value = np;
+                        dl.appendChild(opt);
+                    }
+                });
+            }
+        })
+        .catch(err => console.error('Error al cargar lista de N.P. para autocompletado:', err));
+}
+
+/**
+ * Carga los proveedores asociados a un Número de Parte específico
+ * @param {string} np - Número de parte
+ */
+function cargarProveedoresPorNP(np) {
+    const selectProv = document.getElementById('buscar_proveedor');
+    if (!selectProv || !np) return;
+
+    fetch(`/modulo_principal/administrar-numeros-parte/api/proveedores/?np=${encodeURIComponent(np)}`)
+        .then(response => response.json())
+        .then(data => {
+            selectProv.innerHTML = '<option value="">-- Todos / Sin asignar --</option>';
+            if (data.proveedores && Array.isArray(data.proveedores)) {
+                data.proveedores.forEach(prov => {
+                    if (prov) {
+                        const opt = document.createElement('option');
+                        opt.value = prov;
+                        opt.textContent = prov;
+                        selectProv.appendChild(opt);
+                    }
+                });
+
+                // Si solo hay un proveedor, seleccionarlo automáticamente
+                if (data.proveedores.length === 1) {
+                    selectProv.value = data.proveedores[0];
                 }
             }
-        }
-        return cookieValue;
+        })
+        .catch(err => console.error('Error al cargar proveedores:', err));
+}
+
+/**
+ * Limpia todos los campos del formulario y restablece el estado
+ */
+function limpiarFormulario() {
+    const form = document.getElementById('form-numparte');
+    if (form) form.reset();
+
+    const buscarNP = document.getElementById('buscar_num_parte');
+    if (buscarNP) buscarNP.value = '';
+
+    const buscarProv = document.getElementById('buscar_proveedor');
+    if (buscarProv) buscarProv.innerHTML = '<option value="">-- Todos / Sin asignar --</option>';
+
+    const lblEstado = document.getElementById('estado-edicion');
+    if (lblEstado) {
+        lblEstado.textContent = 'Modo: Esperando selección';
+        lblEstado.classList.remove('activo');
     }
-});
+
+    // Vaciar y reiniciar tabla de características con una fila
+    poblarTablaCaracteristicas([]);
+
+    // Restablecer Skip Lot
+    toggleSkipLotCampos();
+
+    mostrarNotificacion('Formulario reiniciado para nueva captura.', 'info');
+    if (buscarNP) buscarNP.focus();
+}
+
+/**
+ * Elimina el Número de Parte activo en la base de datos tras confirmación
+ */
+function eliminarNP() {
+    const np = document.getElementById('np_general').value.trim();
+    const prov = document.getElementById('proveedor_general').value.trim();
+
+    if (!np) {
+        mostrarNotificacion('No hay ningún Número de Parte seleccionado para eliminar.', 'error');
+        return;
+    }
+
+    const mensajeConfirm = prov 
+        ? `¿Está seguro de que desea ELIMINAR el Número de Parte "${np}" asociado al proveedor "${prov}"?\n\nEsta acción eliminará sus reglas de AQL, ECO, Skip Lot y todas sus características de forma irreversible.`
+        : `¿Está seguro de que desea ELIMINAR el Número de Parte "${np}"?\n\nEsta acción eliminará todos sus registros asociados.`;
+
+    if (!confirm(mensajeConfirm)) {
+        return;
+    }
+
+    const payload = {
+        num_parte: np,
+        proveedor: prov
+    };
+
+    fetch('/modulo_principal/administrar-numeros-parte/api/eliminar-np/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': obtenerCsrfToken()
+        },
+        body: JSON.stringify(payload)
+    })
+    .then(response => response.json())
+    .then(result => {
+        if (result.success) {
+            mostrarNotificacion(`El Número de Parte "${np}" fue eliminado exitosamente.`, 'success');
+            limpiarFormulario();
+            cargarListaNPs();
+        } else {
+            mostrarNotificacion('Error al eliminar: ' + (result.error || 'No se pudo completar la operación'), 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Error al eliminar NP:', error);
+        mostrarNotificacion('Error al procesar la eliminación: ' + error.message, 'error');
+    });
+}
+
+/**
+ * Obtiene el token CSRF de las cookies o del input del formulario
+ * @returns {string} CSRF Token
+ */
+function obtenerCsrfToken() {
+    const csrfInput = document.querySelector('[name=csrfmiddlewaretoken]');
+    if (csrfInput && csrfInput.value) {
+        return csrfInput.value;
+    }
+
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, 10) === ('csrftoken=')) {
+                cookieValue = decodeURIComponent(cookie.substring(10));
+                break;
+            }
+        }
+    }
+    return cookieValue || '';
+}
+
+/**
+ * Muestra notificaciones flotantes temporales (Toast)
+ * @param {string} mensaje - Texto a mostrar
+ * @param {string} tipo - 'success', 'error', 'info'
+ */
+function mostrarNotificacion(mensaje, tipo = 'info') {
+    const container = document.getElementById('toast-container');
+    if (!container) {
+        alert(mensaje);
+        return;
+    }
+
+    const toast = document.createElement('div');
+    toast.className = `toast ${tipo}`;
+    toast.textContent = mensaje;
+
+    container.appendChild(toast);
+
+    setTimeout(() => {
+        toast.style.transition = 'opacity 0.4s, transform 0.4s';
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateX(100%)';
+        setTimeout(() => toast.remove(), 400);
+    }, 4000);
+}
+
+/**
+ * Escapa caracteres HTML para prevenir problemas de renderizado
+ */
+function escapeHtml(text) {
+    if (text === null || text === undefined) return '';
+    return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}

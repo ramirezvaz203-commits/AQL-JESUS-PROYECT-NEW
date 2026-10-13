@@ -41,3 +41,93 @@ body { font-family: Arial, sans-serif; background-color: #f0f4f8; margin: 0; pad
 .metricas-reporte div, .campos-rechazo div { display: flex; justify-content: space-between; align-items: center;}
 .metricas-reporte input, .campos-rechazo input { width: 60%; padding: 6px;}
 .acciones-reporte { text-align: center; margin-top: 20px;}
+
+/* Sección Impresión de Etiquetas */
+.seccion-etiquetas {
+    background-color: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 12px 16px;
+    margin-bottom: 20px;
+}
+.control-etiquetas-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.control-etiquetas-row label {
+    font-size: 14px;
+    color: #334155;
+}
+.stepper-cantidad {
+    display: flex;
+    align-items: center;
+}
+.btn-stepper {
+    width: 32px;
+    height: 32px;
+    background-color: #e2e8f0;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    font-size: 16px;
+    font-weight: bold;
+    color: #1e293b;
+    cursor: pointer;
+    transition: background-color 0.15s;
+}
+.btn-stepper:hover {
+    background-color: #cbd5e1;
+}
+#cant-etiquetas {
+    width: 50px;
+    height: 32px;
+    text-align: center;
+    font-size: 15px;
+    font-weight: bold;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    margin: 0 4px;
+    box-sizing: border-box;
+    color: #0f172a;
+}
+.btn-imprimir {
+    background-color: #0d6efd;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    padding: 8px 16px;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background-color 0.2s, opacity 0.2s;
+}
+.btn-imprimir:hover {
+    background-color: #0b5ed7;
+}
+.btn-imprimir:disabled {
+    background-color: #94a3b8;
+    cursor: not-allowed;
+    opacity: 0.7;
+}
+.alerta-impresion {
+    margin-top: 10px;
+    padding: 8px 12px;
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: bold;
+    text-align: center;
+}
+.alerta-impresion.exito {
+    background-color: #d1e7dd;
+    color: #0f5132;
+    border: 1px solid #badbcc;
+}
+.alerta-impresion.error {
+    background-color: #f8d7da;
+    color: #842029;
+    border: 1px solid #f5c2c7;
+}

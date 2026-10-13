@@ -17,6 +17,7 @@
             <input type="hidden" id="url_visual" value="{% url 'modulo_principal:panel_visual_frame' %}">
             <input type="hidden" id="url_dictamen" value="{% url 'modulo_principal:dictamen_final' %}">
             <input type="hidden" id="url_guardar_cierre" value="{% url 'modulo_principal:guardar_cierre' %}">
+            <input type="hidden" id="url_imprimir_etiqueta" value="{% url 'modulo_principal:imprimir_etiqueta' %}">
             <input type="hidden" id="url_buscar_dibujo" value="{% url 'modulo_principal:buscar_dibujo' %}">
         </div>
 
@@ -115,8 +116,24 @@
             <div><label>Número de SCAR:</label> <input type="text" id="input-scar"></div>
         </div>
 
+        <!-- Sección condicional (Solo si es aceptado): Impresión de Etiquetas -->
+        <div id="seccion-etiquetas" class="seccion-etiquetas oculto">
+            <div class="control-etiquetas-row">
+                <label for="cant-etiquetas"><strong>Cantidad de Etiquetas:</strong></label>
+                <div class="stepper-cantidad">
+                    <button type="button" id="btn-restar-etiqueta" class="btn-stepper" title="Disminuir">-</button>
+                    <input type="number" id="cant-etiquetas" value="1" min="1" max="99">
+                    <button type="button" id="btn-sumar-etiqueta" class="btn-stepper" title="Aumentar">+</button>
+                </div>
+                <button type="button" id="btn-imprimir-etiqueta" class="btn-imprimir">
+                    🖨️ Imprimir Etiquetas
+                </button>
+            </div>
+            <div id="alerta-impresion" class="alerta-impresion oculto"></div>
+        </div>
+
         <div class="acciones-reporte">
-            <button id="btn-accion-final" class="btn-primario activo">Procesar Información</button>
+            <button id="btn-accion-final" class="btn-primario activo">Guardar y Finalizar</button>
         </div>
     </div>
 </div>    

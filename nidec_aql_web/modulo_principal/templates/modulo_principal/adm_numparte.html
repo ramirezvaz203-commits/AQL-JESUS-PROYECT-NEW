@@ -3,186 +3,293 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>Administración de Números de Parte</title>
-       <link rel="stylesheet" href="{% static 'css/adm_numparte.css' %}">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Administración de Números de Parte - Nidec AQL</title>
+    <!-- Hoja de estilos principal corporativa -->
+    <link rel="stylesheet" href="{% static 'css/adm_numparte.css' %}">
 </head>
 <body>
-    <div class="contenedor-principal">
-        <!-- Encabezado con Botones de Acción -->
-        <div class="encabezado">
-            <h2>Administrar Números de Parte</h2>
-            <div class="botones-encabezado">
-                <button id="btn-nuevo-np" class="btn-primario">Nuevo Numero de Parte</button>
-                <button id="btn-editar-np" class="btn-secundario">Editar Numero de Parte</button>
+
+    <!-- Encabezado Superior Corporativo -->
+    <header class="header-corporativo">
+        <div class="header-contenido">
+            <div class="header-titulo">
+                <span class="nidec-tag">Nidec</span>
+                <h1>Administración de Números de Parte</h1>
+            </div>
+            <div class="header-info">
+                <span class="badge-modulo">Configuración & Reglas de Calidad</span>
             </div>
         </div>
+    </header>
 
-        <!-- Formulario Principal -->
-        <div class="cuerpo-formulario">
-            {% csrf_token %}
-            <div class="grupo-campos">
-                <div class="campo">
-                    <label for="num_parte">Num parte</label>
-                    <!-- Puede ser un select o un input dependiendo del modo (editar/nuevo) -->
-                    <input type="text" id="num_parte" placeholder="Ingresar o seleccionar NP">
-                </div>
-                <div class="campo">
-                    <label for="proveedor">Proveedor</label>
-                    <input type="text" id="proveedor" placeholder="Ingresar o seleccionar Proveedor">
-                </div>
-                <div class="campo">
-                    <label for="descripcion">Descripción</label>
-                    <input type="text" id="descripcion" placeholder="Descripción del componente">
-                </div>
-                <div class="campo">
-                    <label for="eco">ECO</label>
-                    <input type="text" id="eco" placeholder="ECO">
-                </div>
-            </div>
+    <!-- Contenedor Principal con Layout de Pantalla Dividida (25% / 75%) -->
+    <div class="contenedor-layout">
+        <div class="layout-split">
 
-            <!-- Sección de AQL -->
-            <div class="grupo-campos caja-niveles-aql" style="display: flex;">
-                <div style="flex: 1; display: flex; flex-wrap: wrap; gap: 15px;">
-                    <span class="etiqueta-aql">AQL Actual</span>
-                    <div class="campo">
-                        <label for="aql_medible">Medible</label>
-                        <select id="aql_medible" class="input-editable">
-                            <option value="">Seleccione...</option>
-                            <option value="0.010">0.010</option>
-                            <option value="0.015">0.015</option>
-                            <option value="0.025">0.025</option>
-                            <option value="0.040">0.040</option>
-                            <option value="0.065">0.065</option>
-                            <option value="0.100">0.100</option>
-                            <option value="0.150">0.150</option>
-                            <option value="0.250">0.250</option>
-                            <option value="0.400">0.400</option>
-                            <option value="0.650">0.650</option>
-                            <option value="1.000">1.000</option>
-                            <option value="1.500">1.500</option>
-                            <option value="2.500">2.500</option>
-                            <option value="4.000">4.000</option>
-                            <option value="6.500">6.500</option>
-                            <option value="10.000">10.000</option>
-                        </select>
+            <!-- ========================================== -->
+            <!-- PANEL IZQUIERDO (25%): Buscador de N.P.     -->
+            <!-- ========================================== -->
+            <aside class="panel-izquierdo">
+                <div class="card card-busqueda">
+                    <div class="card-header">
+                        <h3>
+                            <svg class="icono" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="11" cy="11" r="8"></circle>
+                                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                            </svg>
+                            Buscar Número de Parte
+                        </h3>
                     </div>
-                    <div class="campo">
-                        <label for="aql_visual">Visual</label>
-                        <select id="aql_visual" class="input-editable">
-                            <option value="">Seleccione...</option>
-                            <option value="0.010">0.010</option>
-                            <option value="0.015">0.015</option>
-                            <option value="0.025">0.025</option>
-                            <option value="0.040">0.040</option>
-                            <option value="0.065">0.065</option>
-                            <option value="0.100">0.100</option>
-                            <option value="0.150">0.150</option>
-                            <option value="0.250">0.250</option>
-                            <option value="0.400">0.400</option>
-                            <option value="0.650">0.650</option>
-                            <option value="1.000">1.000</option>
-                            <option value="1.500">1.500</option>
-                            <option value="2.500">2.500</option>
-                            <option value="4.000">4.000</option>
-                            <option value="6.500">6.500</option>
-                            <option value="10.000">10.000</option>
-                        </select>
+                    <div class="card-body">
+                        <div class="form-group">
+                            <label for="buscar_num_parte">Número de Parte:</label>
+                            <input type="text" id="buscar_num_parte" list="dl_nps" class="form-control" placeholder="Escriba o busque N.P..." autocomplete="off">
+                            <datalist id="dl_nps"></datalist>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="buscar_proveedor">Proveedor:</label>
+                            <select id="buscar_proveedor" class="form-control">
+                                <option value="">-- Todos / Sin asignar --</option>
+                            </select>
+                        </div>
+
+                        <button type="button" id="btn-cargar-np" class="btn-cargar" onclick="cargarDatosNP()">
+                            <svg class="icono" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="7 10 12 15 17 10"></polyline>
+                                <line x1="12" y1="15" x2="12" y2="3"></line>
+                            </svg>
+                            Cargar
+                        </button>
+
+                        <div class="resumen-busqueda" id="resumen-busqueda">
+                            <span class="etiqueta-estado" id="estado-edicion">Modo: Esperando selección</span>
+                            <p class="texto-ayuda">Teclee el N.P. y seleccione un proveedor, o presione "Limpiar" para dar de alta uno nuevo.</p>
+                        </div>
                     </div>
                 </div>
+            </aside>
 
-                <div id="caja-nuevo-aql" style="flex: 1; display: none; flex-wrap: wrap; gap: 15px; border-left: 2px solid #ffb74d; padding-left: 15px; margin-left: 15px;">
-                    <span class="etiqueta-aql" style="color: #d32f2f;">Nuevo AQL</span>
-                    <div class="campo">
-                        <label for="nuevo_aql_medible">Nuevo Medible</label>
-                        <select id="nuevo_aql_medible" class="input-editable">
-                            <option value="">Seleccione...</option>
-                            <option value="0.010">0.010</option>
-                            <option value="0.015">0.015</option>
-                            <option value="0.025">0.025</option>
-                            <option value="0.040">0.040</option>
-                            <option value="0.065">0.065</option>
-                            <option value="0.100">0.100</option>
-                            <option value="0.150">0.150</option>
-                            <option value="0.250">0.250</option>
-                            <option value="0.400">0.400</option>
-                            <option value="0.650">0.650</option>
-                            <option value="1.000">1.000</option>
-                            <option value="1.500">1.500</option>
-                            <option value="2.500">2.500</option>
-                            <option value="4.000">4.000</option>
-                            <option value="6.500">6.500</option>
-                            <option value="10.000">10.000</option>
-                        </select>
-                    </div>
-                    <div class="campo">
-                        <label for="nuevo_aql_visual">Nuevo Visual</label>
-                        <select id="nuevo_aql_visual" class="input-editable">
-                            <option value="">Seleccione...</option>
-                            <option value="0.010">0.010</option>
-                            <option value="0.015">0.015</option>
-                            <option value="0.025">0.025</option>
-                            <option value="0.040">0.040</option>
-                            <option value="0.065">0.065</option>
-                            <option value="0.100">0.100</option>
-                            <option value="0.150">0.150</option>
-                            <option value="0.250">0.250</option>
-                            <option value="0.400">0.400</option>
-                            <option value="0.650">0.650</option>
-                            <option value="1.000">1.000</option>
-                            <option value="1.500">1.500</option>
-                            <option value="2.500">2.500</option>
-                            <option value="4.000">4.000</option>
-                            <option value="6.500">6.500</option>
-                            <option value="10.000">10.000</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
+            <!-- ========================================== -->
+            <!-- PANEL DERECHO (75%): Formulario Unificado    -->
+            <!-- ========================================== -->
+            <main class="panel-derecho">
+                <form id="form-numparte" onsubmit="guardarConfiguracion(event)">
+                    {% csrf_token %}
 
-            <!-- Contenedor de Tablas de Características -->
-            <div class="contenedor-tablas" style="display: flex; gap: 20px;">
-                <!-- Tabla Izquierda: Características de N_P del Proveedor -->
-                <div class="tabla-seccion" style="flex: 1; overflow-x: auto;">
-                    <h3>Características Item</h3>
-                    <table class="tabla-caracteristicas" id="tabla-caract-prov" style="display: table;">
-                        <thead>
-                            <tr>
-                                <th>Caracteristica</th>
-                                <th>Mas</th>
-                                <th>Menos</th>
-                                <th>Met. Inspeccion</th>
-                                <th>Categoria</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                        </tbody>
-                    </table>
-                </div>
+                    <!-- GENERAL Y ECO -->
+                    <fieldset class="card card-seccion">
+                        <legend class="card-legend">
+                            <svg class="icono" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                                <line x1="3" y1="9" x2="21" y2="9"></line>
+                                <line x1="9" y1="21" x2="9" y2="9"></line>
+                            </svg>
+                            General y ECO
+                        </legend>
+                        <div class="card-body-grid grid-general">
+                            <div class="form-group">
+                                <label for="np_general">Número de Parte: <span class="requerido">*</span></label>
+                                <input type="text" id="np_general" name="num_parte" class="form-control" placeholder="Ej. X677246980000" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="proveedor_general">Proveedor: <span class="requerido">*</span></label>
+                                <input type="text" id="proveedor_general" name="proveedor" class="form-control" placeholder="Ej. EAM IO Plant Paragould" required>
+                            </div>
+                            <div class="form-group full-width">
+                                <label for="descripcion">Descripción del Componente:</label>
+                                <input type="text" id="descripcion" name="descripcion" class="form-control" placeholder="Ej. ROTOR ENSAMBLADO MOTOR 1/2 HP">
+                            </div>
+                            <div class="form-group">
+                                <label for="eco">ECO Actual:</label>
+                                <input type="number" id="eco" name="eco" class="form-control" placeholder="Ej. 1234">
+                            </div>
+                        </div>
+                    </fieldset>
 
-                <!-- Tabla Derecha: Características del N_P -->
-                <div class="tabla-seccion" style="flex: 1; overflow-x: auto;">
-                    <h3>Características de componente</h3>
-                    <table class="tabla-caracteristicas" id="tabla-caract-gen" style="display: table;">
-                        <thead>
-                            <tr>
-                                <th>Caracteristica</th>
-                                <th>Mas</th>
-                                <th>Menos</th>
-                                <th>Met. Inspeccion</th>
-                                <th>Categoria</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            
-            <div style="text-align: right; margin-top: 20px;">
-                <button class="btn-primario" style="background-color: #008000;">Guardar Cambios</button>
-            </div>
+                    <!-- AQL (AQL Medible y AQL Visual) -->
+                    <fieldset class="card card-seccion">
+                        <legend class="card-legend">
+                            <svg class="icono" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <path d="m4.93 4.93 4.24 4.24"></path>
+                                <path d="m14.83 9.17 4.24-4.24"></path>
+                                <path d="m14.83 14.83 4.24 4.24"></path>
+                                <path d="m9.17 14.83-4.24 4.24"></path>
+                            </svg>
+                            Criterios AQL
+                        </legend>
+                        <div class="card-body-grid grid-aql">
+                            <div class="form-group">
+                                <label for="aql_medible">AQL Medible:</label>
+                                <select id="aql_medible" name="aql_medible" class="form-control">
+                                    <option value="">Seleccione AQL...</option>
+                                    <option value="0.010">0.010</option>
+                                    <option value="0.015">0.015</option>
+                                    <option value="0.025">0.025</option>
+                                    <option value="0.040">0.040</option>
+                                    <option value="0.065">0.065</option>
+                                    <option value="0.100">0.100</option>
+                                    <option value="0.150">0.150</option>
+                                    <option value="0.250">0.250</option>
+                                    <option value="0.400">0.400</option>
+                                    <option value="0.650">0.650</option>
+                                    <option value="1.000">1.000</option>
+                                    <option value="1.500">1.500</option>
+                                    <option value="2.500">2.500</option>
+                                    <option value="4.000">4.000</option>
+                                    <option value="6.500">6.500</option>
+                                    <option value="10.000">10.000</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="aql_visual">AQL Visual:</label>
+                                <select id="aql_visual" name="aql_visual" class="form-control">
+                                    <option value="">Seleccione AQL...</option>
+                                    <option value="0.010">0.010</option>
+                                    <option value="0.015">0.015</option>
+                                    <option value="0.025">0.025</option>
+                                    <option value="0.040">0.040</option>
+                                    <option value="0.065">0.065</option>
+                                    <option value="0.100">0.100</option>
+                                    <option value="0.150">0.150</option>
+                                    <option value="0.250">0.250</option>
+                                    <option value="0.400">0.400</option>
+                                    <option value="0.650">0.650</option>
+                                    <option value="1.000">1.000</option>
+                                    <option value="1.500">1.500</option>
+                                    <option value="2.500">2.500</option>
+                                    <option value="4.000">4.000</option>
+                                    <option value="6.500">6.500</option>
+                                    <option value="10.000">10.000</option>
+                                </select>
+                            </div>
+                        </div>
+                    </fieldset>
+
+                    <!-- REGLAS DE SKIP LOT (Con fondo sutil diferenciado) -->
+                    <fieldset class="card card-seccion card-skiplot">
+                        <legend class="card-legend legend-skiplot">
+                            <svg class="icono" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                            </svg>
+                            Reglas de Skip Lot
+                        </legend>
+                        <div class="skiplot-wrapper">
+                            <div class="checkbox-container">
+                                <label class="switch-label">
+                                    <input type="checkbox" id="skip_lot_habilitado" name="skip_lot_habilitado" onchange="toggleSkipLotCampos()">
+                                    <span class="switch-slider"></span>
+                                    <span class="switch-texto">Habilitar inspección reducida (Skip Lot)</span>
+                                </label>
+                            </div>
+
+                            <div class="card-body-grid grid-skiplot" id="contenedor-campos-skiplot">
+                                <div class="form-group">
+                                    <label for="meta_lotes">Meta de Lotes Consecutivos Aprobados:</label>
+                                    <input type="number" id="meta_lotes" name="meta_lotes" min="1" class="form-control" placeholder="Ej. 10 lotes consecutivos">
+                                    <small class="texto-pista">Lotes consecutivos conformes requeridos para entrar en Skip Lot.</small>
+                                </div>
+                                <div class="form-group">
+                                    <label for="lotes_saltar">Lotes a Saltar (Frecuencia de Salto):</label>
+                                    <input type="number" id="lotes_saltar" name="lotes_saltar" min="1" class="form-control" placeholder="Ej. 3 lotes omitidos">
+                                    <small class="texto-pista">Cantidad de lotes que se omiten por cada lote inspeccionado.</small>
+                                </div>
+                            </div>
+                        </div>
+                    </fieldset>
+
+                    <!-- TARJETA 4: CARACTERÍSTICAS (Tabla dinámica) -->
+                    <fieldset class="card card-seccion card-caracteristicas">
+                        <div class="card-legend-header">
+                            <legend class="card-legend">
+                                <svg class="icono" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                                    <line x1="8" y1="6" x2="21" y2="6"></line>
+                                    <line x1="8" y1="12" x2="21" y2="12"></line>
+                                    <line x1="8" y1="18" x2="21" y2="18"></line>
+                                    <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                                    <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                                    <line x1="3" y1="18" x2="3.01" y2="18"></line>
+                                </svg>
+                                Tarjeta 4: Características del Componente
+                            </legend>
+                            <button type="button" id="btn-agregar-caracteristica" class="btn-agregar" onclick="agregarFilaCaracteristica()">
+                                <svg class="icono" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                                </svg>
+                                Agregar Característica
+                            </button>
+                        </div>
+
+                        <div class="tabla-contenedor">
+                            <table class="tabla-caracteristicas" id="tabla-caracteristicas">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 5%;">#</th>
+                                        <th style="width: 30%;">Característica / Dimensión</th>
+                                        <th style="width: 12%;">Tolerancia (+)</th>
+                                        <th style="width: 12%;">Tolerancia (-)</th>
+                                        <th style="width: 21%;">Método de Inspección</th>
+                                        <th style="width: 13%;">Categoría</th>
+                                        <th style="width: 7%; text-align: center;">Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbody-caracteristicas">
+                                    <!-- Las filas dinámicas se insertan aquí vía JavaScript -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </fieldset>
+
+                </form>
+            </main>
         </div>
     </div>
+
+    <!-- ========================================== -->
+    <!-- BARRA INFERIOR GLOBAL (Acciones Maestras)   -->
+    <!-- ========================================== -->
+    <footer class="barra-inferior">
+        <div class="barra-inferior-contenido">
+            <div class="acciones-izq">
+                <button type="button" id="btn-limpiar" class="btn-accion btn-limpiar" onclick="limpiarFormulario()">
+                    <svg class="icono" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M3 6h18"></path>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path>
+                        <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                    </svg>
+                    Limpiar
+                </button>
+            </div>
+            <div class="acciones-der">
+                <button type="button" id="btn-eliminar-np" class="btn-accion btn-eliminar" onclick="eliminarNP()">
+                    <svg class="icono" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="3 6 5 6 21 6"></polyline>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                        <line x1="10" y1="11" x2="10" y2="17"></line>
+                        <line x1="14" y1="11" x2="14" y2="17"></line>
+                    </svg>
+                    Eliminar N.P.
+                </button>
+                <button type="submit" form="form-numparte" id="btn-guardar-cambios" class="btn-accion btn-guardar">
+                    <svg class="icono" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                        <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                        <polyline points="7 3 7 8 15 8"></polyline>
+                    </svg>
+                    Guardar Cambios
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Contenedor para Notificaciones Flotantes (Toasts) -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Script de lógica de negocio Vanilla JS -->
     <script src="{% static 'js/adm_numparte.js' %}"></script>
 </body>
 </html>

@@ -145,6 +145,10 @@ MAILERS = {
 #   RUTA_DIBUJOS = 'http://servidor-red/dibujos'
 RUTA_DIBUJOS = r'\\daluseqxvpfs01\Quality_Site\FRONTPAGE\CALIDAD\EspecificacionesGA\Dibujos'
 
+# Configuración Impresora Zebra (ZPL)
+IP_IMPRESORA_ZEBRA = '10.112.137.70'
+PUERTO_IMPRESORA_ZEBRA = 9100
+
 # -- Omitir validación estricta de versión de MySQL (Django 6.1+ vs MySQL 8.0) --
 try:
     from django.db.backends.mysql.features import DatabaseFeatures

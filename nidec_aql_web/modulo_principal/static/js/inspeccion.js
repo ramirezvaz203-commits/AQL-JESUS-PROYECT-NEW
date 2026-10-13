@@ -192,24 +192,106 @@ document.addEventListener('DOMContentLoaded', function () {
                     const cartel = document.getElementById('cartel-veredicto');
                     const texto = document.getElementById('texto-veredicto');
                     const camposRechazo = document.getElementById('campos-rechazo');
+                    const seccionEtiquetas = document.getElementById('seccion-etiquetas');
                     const btnFinal = document.getElementById('btn-accion-final');
+                    const alertaImpresion = document.getElementById('alerta-impresion');
 
                     btnFinal.disabled = false;
                     btnFinal.classList.add('activo');
+                    btnFinal.textContent = 'Guardar y Finalizar';
+
+                    if (alertaImpresion) {
+                        alertaImpresion.className = 'alerta-impresion oculto';
+                        alertaImpresion.textContent = '';
+                    }
 
                     // Aplicar estilos según dictamen
                     if (data.veredicto === 'RECHAZADO') {
                         cartel.className = 'cartel-estado cartel-rechazado';
                         texto.textContent = 'LOTE RECHAZADO';
                         camposRechazo.classList.remove('oculto');
-                        btnFinal.textContent = 'Guardar';
+                        if (seccionEtiquetas) seccionEtiquetas.classList.add('oculto');
                     } else {
                         cartel.className = 'cartel-estado cartel-aceptado';
                         texto.textContent = 'LOTE ACEPTADO';
                         camposRechazo.classList.add('oculto');
-                        btnFinal.textContent = 'Imprimir Etiqueta de Liberación';
+                        if (seccionEtiquetas) seccionEtiquetas.classList.remove('oculto');
                     }
 
+                    // Configurar botones de cantidad de etiquetas
+                    const cantInput = document.getElementById('cant-etiquetas');
+                    const btnRestar = document.getElementById('btn-restar-etiqueta');
+                    const btnSumar = document.getElementById('btn-sumar-etiqueta');
+
+                    if (btnRestar && cantInput) {
+                        btnRestar.onclick = function () {
+                            let val = parseInt(cantInput.value, 10) || 1;
+                            if (val > 1) cantInput.value = val - 1;
+                        };
+                    }
+                    if (btnSumar && cantInput) {
+                        btnSumar.onclick = function () {
+                            let val = parseInt(cantInput.value, 10) || 1;
+                            if (val < 99) cantInput.value = val + 1;
+                        };
+                    }
+
+                    // Configurar botón independiente de Impresión Zebra
+                    const btnImprimir = document.getElementById('btn-imprimir-etiqueta');
+                    const urlImprimirEl = document.getElementById('url_imprimir_etiqueta');
+
+                    if (btnImprimir && urlImprimirEl) {
+                        btnImprimir.onclick = function () {
+                            const cantidad = cantInput ? parseInt(cantInput.value, 10) || 1 : 1;
+                            const urlImprimir = urlImprimirEl.value;
+
+                            btnImprimir.disabled = true;
+                            const textoOriginal = btnImprimir.innerHTML;
+                            btnImprimir.innerHTML = '⏳ Enviando...';
+
+                            if (alertaImpresion) {
+                                alertaImpresion.className = 'alerta-impresion oculto';
+                                alertaImpresion.textContent = '';
+                            }
+
+                            const formDataPrint = new FormData();
+                            formDataPrint.append('lote', inputLote);
+                            formDataPrint.append('cantidad', cantidad);
+
+                            fetch(urlImprimir, {
+                                method: 'POST',
+                                body: formDataPrint,
+                                headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrfToken }
+                            })
+                                .then(res => res.json())
+                                .then(printData => {
+                                    btnImprimir.disabled = false;
+                                    btnImprimir.innerHTML = textoOriginal;
+
+                                    if (alertaImpresion) {
+                                        alertaImpresion.classList.remove('oculto');
+                                        if (printData.status === 'success') {
+                                            alertaImpresion.className = 'alerta-impresion exito';
+                                            alertaImpresion.textContent = `✔ ${printData.message}`;
+                                        } else {
+                                            alertaImpresion.className = 'alerta-impresion error';
+                                            alertaImpresion.textContent = `✖ ${printData.message}`;
+                                        }
+                                    }
+                                })
+                                .catch(err => {
+                                    btnImprimir.disabled = false;
+                                    btnImprimir.innerHTML = textoOriginal;
+                                    if (alertaImpresion) {
+                                        alertaImpresion.classList.remove('oculto');
+                                        alertaImpresion.className = 'alerta-impresion error';
+                                        alertaImpresion.textContent = '✖ Error de comunicación al intentar enviar la impresión.';
+                                    }
+                                });
+                        };
+                    }
+
+                    // Botón para Guardar en Base de Datos y Finalizar
                     btnFinal.onclick = function () {
                         btnFinal.disabled = true; // Prevenir doble clic
 
@@ -237,20 +319,16 @@ document.addEventListener('DOMContentLoaded', function () {
                             .then(res => res.json())
                             .then(resData => {
                                 if (resData.status === 'success') {
-
-                                    // 3. Imprimir etiqueta Excel usando Pandas si el lote es ACEPTADO
-                                    if (data.veredicto === 'ACEPTADO') {
-                                        const urlEtiqueta = document.getElementById('url_etiqueta').value;
-                                        // Se abre en nueva pestaña para que descargue el excel sin interrumpir el flujo
-                                        window.open(`${urlEtiqueta}?lote=${encodeURIComponent(inputLote)}`, '_blank');
-                                    }
-
-                                    // 4. Redirigir a la nueva página de Historial (tblrec_registros)
+                                    // Redirigir a la página de Historial (tblrec_registros)
                                     window.location.href = resData.url_redireccion;
                                 } else {
                                     alert("Error al guardar el registro en la base de datos.");
                                     btnFinal.disabled = false;
                                 }
+                            })
+                            .catch(err => {
+                                alert("Error de red al guardar el registro.");
+                                btnFinal.disabled = false;
                             });
                     };
 

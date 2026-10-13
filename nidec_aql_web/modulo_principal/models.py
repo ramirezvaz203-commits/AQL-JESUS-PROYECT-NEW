@@ -13,6 +13,9 @@ class caracteristicas(models.Model):
     proveedor = models.CharField(max_length=150, db_column='proveedor', null=True, blank=True)
     aql_actual_medible = models.FloatField(db_column='Aql_Actual_Medible', null=True, blank=True)
     aql_actual_visual = models.FloatField(db_column='Aql_Actual_Visual', null=True, blank=True)
+    skip_lot_habilitado = models.BooleanField(db_column='skip_lot_habilitado', default=False, null=True, blank=True)
+    meta_lotes = models.IntegerField(db_column='meta_lotes', null=True, blank=True)
+    lotes_saltar = models.IntegerField(db_column='lotes_saltar', null=True, blank=True)
 
     class Meta:
         managed = False
