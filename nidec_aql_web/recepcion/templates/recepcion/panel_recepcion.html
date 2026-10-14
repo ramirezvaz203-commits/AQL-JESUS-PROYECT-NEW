@@ -1,0 +1,287 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel de Recepción e Importaciones - Nidec AQL</title>
+    <!-- Estilos CSS separados e independientes -->
+    <link rel="stylesheet" href="{% static 'recepcion/css/recepcion.css' %}">
+</head>
+<body>
+
+    <!-- ====================================================================
+         BARRA SUPERIOR CORPORATIVA NIDEC
+         ==================================================================== -->
+    <header class="nidec-topbar">
+        <div class="topbar-left">
+            <div>
+                <h1 class="topbar-title">NIDEC MOTORES REYNOSA &bull; Control Calidad AQL</h1>
+                <p class="topbar-subtitle">Panel de Gestión de Importaciones y Recepción de Almacén</p>
+            </div>
+        </div>
+        <div class="topbar-actions">
+            <a href="{% url 'main:index' %}" class="btn-nav">
+                &#8592; Menú Principal
+            </a>
+            <a href="{% url 'listado:inicio' %}" class="btn-nav">
+                Ver Lista de Auditores &#8594;
+            </a>
+        </div>
+    </header>
+
+    <main class="main-wrapper">
+
+        <!-- ================================================================
+             MENSAJES DE ESTADO DJANGO (FEEDBACK DE CARGA)
+             ================================================================ -->
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alerta-django alerta-{{ message.tags }}">
+                    <span>{{ message }}</span>
+                    <button type="button" class="btn-cerrar-alerta" onclick="this.parentElement.remove();">&times;</button>
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        <!-- ================================================================
+             SECCIÓN 1 (SUPERIOR): SUBIDA DE EXCEL Y MÉTRICAS OPERATIVAS
+             ================================================================ -->
+        <section class="panel-superior-grid">
+            
+            <!-- TARJETA: CARGA DE ARCHIVO EXCEL -->
+            <div class="card-corporativa">
+                <div class="card-header-corporativa">
+                    <h3>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                            <polyline points="14 2 14 8 20 8"></polyline>
+                            <line x1="12" y1="18" x2="12" y2="12"></line>
+                            <line x1="9" y1="15" x2="15" y2="15"></line>
+                        </svg>
+                        1. Importar Archivo de Recepción de Almacén
+                    </h3>
+                    <span style="font-size: 12px; color: var(--text-secondary);">Formatos: .xlsx, .xls</span>
+                </div>
+                <div class="card-body-corporativa">
+                    <form id="form-upload-excel" method="POST" enctype="multipart/form-data" action="{% url 'recepcion:panel' %}">
+                        {% csrf_token %}
+
+                        <!-- Área de arrastre o selección de archivo -->
+                        <div class="upload-dropzone" id="dropzone-excel">
+                            <input type="file" name="archivo_excel" id="input-archivo-excel" class="file-input-hidden" accept=".xlsx, .xls" required>
+                            <div class="upload-icon">&#128196;</div>
+                            <div class="upload-text-main">Haga clic aquí o arrastre su archivo de Excel de Almacén</div>
+                            <div class="upload-text-sub">El archivo se guardará en el histórico y se habilitará en la cola de inspección</div>
+                        </div>
+
+                        <!-- Indicador visual del archivo seleccionado -->
+                        <div class="archivo-seleccionado-info" id="archivo-info">
+                            <div>
+                                <span>Archivo preparado: </span>
+                                <span class="archivo-nombre" id="archivo-nombre-texto"></span>
+                            </div>
+                            <span style="color: var(--nidec-green); font-weight: bold;">✔ Listo</span>
+                        </div>
+
+                        <!-- Botón protegido contra doble submit -->
+                        <button type="submit" id="btn-importar" class="btn-importar-excel">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="17 8 12 3 7 8"></polyline>
+                                <line x1="12" y1="3" x2="12" y2="15"></line>
+                            </svg>
+                            Importar y Procesar Excel
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- COLUMNA: TARJETAS DE MÉTRICAS RÁPIDAS -->
+            <div class="metricas-column">
+                <div class="metrica-card metrica-total">
+                    <div>
+                        <div class="metrica-titulo">Total en Cola</div>
+                        <div class="metrica-valor">{{ total_registros }}</div>
+                    </div>
+                    <span style="font-size: 28px; opacity: 0.3;">📦</span>
+                </div>
+
+                <div class="metrica-card metrica-urgente">
+                    <div>
+                        <div class="metrica-titulo">Prioridad Urgente</div>
+                        <div class="metrica-valor">{{ total_urgentes }}</div>
+                    </div>
+                    <span style="font-size: 28px; opacity: 0.3;">🔥</span>
+                </div>
+
+                <div class="metrica-card metrica-normal">
+                    <div>
+                        <div class="metrica-titulo">Prioridad Normal</div>
+                        <div class="metrica-valor">{{ total_normales }}</div>
+                    </div>
+                    <span style="font-size: 28px; opacity: 0.3;">📋</span>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ================================================================
+             SECCIÓN 2 (INFERIOR): TABLA INTERACTIVA CON EDICIÓN EN TIEMPO REAL
+             ================================================================ -->
+        <section class="card-corporativa">
+            
+            <div class="card-header-corporativa">
+                <div>
+                    <h3>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                        </svg>
+                        2. Verificación y Asignación de Prioridades (Antes de Inspección Física)
+                    </h3>
+                    <p style="margin: 4px 0 0 0; font-size: 13px; color: var(--text-secondary);">
+                        Edite celdas directamente. Al presionar <strong>Enter</strong> o salir de la celda, los cambios se guardan vía <strong>AJAX</strong> y se reflejan en tiempo real para los auditores.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Barra de herramientas: Búsqueda y Filtros -->
+            <div class="tabla-toolbar">
+                <form method="GET" action="{% url 'recepcion:panel' %}" class="toolbar-filtros">
+                    <input type="text" name="q" value="{{ busqueda }}" placeholder="Buscar por Item o Proveedor..." class="input-buscar">
+
+                    <select name="prioridad" class="select-filtro">
+                        <option value="">Todas las Prioridades</option>
+                        <option value="1" {% if filtro_prioridad == '1' %}selected{% endif %}>Solo URGENTES</option>
+                        <option value="2" {% if filtro_prioridad == '2' %}selected{% endif %}>Solo NORMALES</option>
+                    </select>
+
+                    {% if ultimos_ids %}
+                    <label style="font-size: 13px; display: flex; align-items: center; gap: 5px; cursor: pointer;">
+                        <input type="checkbox" name="recientes" value="1" {% if filtro_recientes == '1' %}checked{% endif %}>
+                        Solo recién importados ({{ ultimos_ids|length }})
+                    </label>
+                    {% endif %}
+
+                    <button type="submit" class="btn-filtrar">Filtrar</button>
+
+                    {% if busqueda or filtro_prioridad or filtro_recientes %}
+                        <a href="{% url 'recepcion:panel' %}" style="font-size: 13px; color: var(--urgent-red); text-decoration: none;">Limpiar filtros</a>
+                    {% endif %}
+                </form>
+
+                <div class="toolbar-info">
+                    Mostrando <strong>{{ conteo_mostrados }}</strong> de <strong>{{ total_registros }}</strong> registros
+                </div>
+            </div>
+
+            <!-- Contenedor con Scroll Horizontal para la Tabla -->
+            <div class="tabla-container">
+                <table class="tabla-recepcion" id="tabla-materiales" data-api-url="{% url 'recepcion:api_actualizar_material' %}">
+                    <thead>
+                        <tr>
+                            <th style="width: 80px;">ID</th>
+                            <th style="width: 180px;">ITEM (NÚMERO DE PARTE)</th>
+                            <th style="width: 120px; text-align: right;">CANTIDAD</th>
+                            <th style="width: 100px;">UOM</th>
+                            <th>PROVEEDOR</th>
+                            <th style="width: 160px; text-align: center;">PRIORIDAD</th>
+                            <th style="width: 170px;">FECHA RECIBO</th>
+                            <th style="width: 120px;">ESTADO</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for reg in registros %}
+                        <tr {% if reg.id in ultimos_ids %}class="fila-recien-importada"{% endif %}>
+                            <!-- ID (Solo Lectura) -->
+                            <td>
+                                <span class="badge-id">#{{ reg.id }}</span>
+                            </td>
+
+                            <!-- ITEM (Editable Inline) -->
+                            <td>
+                                <input type="text"
+                                       class="input-inline-editable"
+                                       data-id="{{ reg.id }}"
+                                       data-campo="Item"
+                                       value="{{ reg.Item }}"
+                                       title="Clic para editar Item. Presione Enter para guardar.">
+                            </td>
+
+                            <!-- CANTIDAD (Editable Inline) -->
+                            <td>
+                                <input type="number"
+                                       class="input-inline-editable input-inline-qty"
+                                       data-id="{{ reg.id }}"
+                                       data-campo="qty"
+                                       value="{{ reg.qty|default:0 }}"
+                                       title="Clic para editar Cantidad. Presione Enter para guardar.">
+                            </td>
+
+                            <!-- UNIDAD DE MEDIDA (Solo Lectura) -->
+                            <td>
+                                <span style="font-size: 13px; color: #64748b;">{{ reg.UOm|default:"Each" }}</span>
+                            </td>
+
+                            <!-- PROVEEDOR (Editable Inline) -->
+                            <td>
+                                <input type="text"
+                                       class="input-inline-editable"
+                                       data-id="{{ reg.id }}"
+                                       data-campo="Supplier"
+                                       value="{{ reg.Supplier|default:'' }}"
+                                       title="Clic para editar Proveedor. Presione Enter para guardar.">
+                            </td>
+
+                            <!-- PRIORIDAD (Selector Inline con Cambio Inmediato AJAX) -->
+                            <td style="text-align: center;">
+                                <select class="select-prioridad-inline {% if reg.Prioridad == 1 %}prioridad-urgente{% else %}prioridad-normal{% endif %}"
+                                        data-id="{{ reg.id }}"
+                                        data-campo="Prioridad">
+                                    <option value="2" {% if reg.Prioridad != 1 %}selected{% endif %}>NORMAL</option>
+                                    <option value="1" {% if reg.Prioridad == 1 %}selected{% endif %}>URGENTE</option>
+                                </select>
+                            </td>
+
+                            <!-- FECHA (Formateada) -->
+                            <td>
+                                <span style="font-size: 13px; color: #475569;">
+                                    {{ reg.DateT|date:"d/m/Y h:i A"|default:"Sin fecha" }}
+                                </span>
+                            </td>
+
+                            <!-- ESTADO DE SINCRONIZACIÓN AJAX -->
+                            <td>
+                                <div class="status-sync-cell">
+                                    <span class="status-dot"></span>
+                                    <span class="status-text">Listo</span>
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="8" style="text-align: center; padding: 40px; color: #94a3b8;">
+                                No se encontraron registros de materiales en inspección.
+                                <br>
+                                <span style="font-size: 13px;">Suba un archivo de Excel en la sección superior para comenzar.</span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Contenedor flotante para Notificaciones Toast -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Scripts JavaScript separados -->
+    <script src="{% static 'recepcion/js/recepcion.js' %}"></script>
+
+</body>
+</html>
+

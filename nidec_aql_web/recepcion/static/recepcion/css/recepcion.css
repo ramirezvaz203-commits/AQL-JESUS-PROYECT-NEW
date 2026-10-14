@@ -1,0 +1,691 @@
+/* ==========================================================================
+   NIDEC AQL - ESTILOS DEL MÓDULO DE RECEPCIÓN E IMPORTACIONES DE ALMACÉN
+   Diseño corporativo con paleta Verde Nidec (#008000), edición inline y Toasts
+   ========================================================================== */
+
+:root {
+    --nidec-green: #008000;
+    --nidec-green-dark: #006600;
+    --nidec-green-hover: #009900;
+    --nidec-green-light: #e6ffe6;
+    --nidec-green-border: #86efac;
+    --urgent-red: #dc2626;
+    --urgent-bg: #fee2e2;
+    --urgent-border: #fca5a5;
+    --bg-body: #f1f5f9;
+    --bg-card: #ffffff;
+    --text-primary: #1e293b;
+    --text-secondary: #64748b;
+    --border-subtle: #e2e8f0;
+    --border-focus: #008000;
+    --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+    --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-pill: 9999px;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background-color: var(--bg-body);
+    color: var(--text-primary);
+    margin: 0;
+    padding: 0;
+    line-height: 1.5;
+}
+
+/* ==========================================================================
+   BARRA SUPERIOR CORPORATIVA
+   ========================================================================== */
+.nidec-topbar {
+    background: linear-gradient(135deg, var(--nidec-green-dark) 0%, var(--nidec-green) 100%);
+    color: #ffffff;
+    padding: 16px 28px;
+    box-shadow: var(--shadow-md);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+}
+
+.topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.topbar-title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+}
+
+.topbar-subtitle {
+    margin: 2px 0 0 0;
+    font-size: 13px;
+    opacity: 0.9;
+    font-weight: 400;
+}
+
+.topbar-actions {
+    display: flex;
+    gap: 12px;
+}
+
+.btn-nav {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    background-color: rgba(255, 255, 255, 0.15);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.btn-nav:hover {
+    background-color: #ffffff;
+    color: var(--nidec-green-dark);
+    border-color: #ffffff;
+    box-shadow: var(--shadow-sm);
+}
+
+/* ==========================================================================
+   CONTENEDOR PRINCIPAL
+   ========================================================================== */
+.main-wrapper {
+    max-width: 1440px;
+    margin: 24px auto;
+    padding: 0 24px 60px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+/* Alertas de Django */
+.alerta-django {
+    padding: 14px 18px;
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+    font-weight: 500;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: var(--shadow-sm);
+}
+
+.alerta-success {
+    background-color: #f0fdf4;
+    color: #166534;
+    border: 1px solid #bbf7d0;
+}
+
+.alerta-error {
+    background-color: #fef2f2;
+    color: #991b1b;
+    border: 1px solid #fecaca;
+}
+
+.alerta-warning {
+    background-color: #fffbeb;
+    color: #92400e;
+    border: 1px solid #fde68a;
+}
+
+.btn-cerrar-alerta {
+    background: none;
+    border: none;
+    font-size: 18px;
+    cursor: pointer;
+    color: inherit;
+    opacity: 0.7;
+    line-height: 1;
+}
+
+.btn-cerrar-alerta:hover {
+    opacity: 1;
+}
+
+/* ==========================================================================
+   SECCIÓN SUPERIOR: CARGA DE ARCHIVO EXCEL Y MÉTRICAS
+   ========================================================================== */
+.panel-superior-grid {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 24px;
+}
+
+@media (max-width: 1024px) {
+    .panel-superior-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.card-corporativa {
+    background: var(--bg-card);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+}
+
+.card-header-corporativa {
+    padding: 16px 20px;
+    background-color: #ffffff;
+    border-bottom: 1px solid var(--border-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.card-header-corporativa h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--nidec-green-dark);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.card-body-corporativa {
+    padding: 20px;
+}
+
+/* Dropzone / Input de archivo */
+.upload-dropzone {
+    border: 2px dashed var(--nidec-green);
+    background-color: #f8fafc;
+    border-radius: var(--radius-md);
+    padding: 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    position: relative;
+}
+
+.upload-dropzone:hover, .upload-dropzone.dragover {
+    background-color: var(--nidec-green-light);
+    border-color: var(--nidec-green-dark);
+}
+
+.upload-icon {
+    font-size: 38px;
+    color: var(--nidec-green);
+    margin-bottom: 8px;
+}
+
+.upload-text-main {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 4px;
+}
+
+.upload-text-sub {
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.file-input-hidden {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.archivo-seleccionado-info {
+    margin-top: 14px;
+    padding: 10px 14px;
+    background-color: #f1f5f9;
+    border-radius: var(--radius-sm);
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    border-left: 3px solid var(--nidec-green);
+}
+
+.archivo-nombre {
+    font-weight: 600;
+    color: var(--nidec-green-dark);
+}
+
+/* Botón Importar Excel */
+.btn-importar-excel {
+    margin-top: 16px;
+    width: 100%;
+    background-color: var(--nidec-green);
+    color: #ffffff;
+    border: none;
+    border-radius: var(--radius-sm);
+    padding: 12px 20px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    box-shadow: 0 2px 4px rgba(0, 128, 0, 0.25);
+    transition: all 0.2s ease;
+}
+
+.btn-importar-excel:hover:not(:disabled) {
+    background-color: var(--nidec-green-dark);
+    box-shadow: 0 4px 8px rgba(0, 128, 0, 0.35);
+}
+
+.btn-importar-excel:disabled {
+    background-color: #94a3b8;
+    cursor: not-allowed;
+    box-shadow: none;
+    opacity: 0.8;
+}
+
+/* Spinner para estado de carga */
+.spinner-btn {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    border: 2px solid rgba(255, 255, 255, 0.4);
+    border-radius: 50%;
+    border-top-color: #ffffff;
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+/* Tarjetas de Métricas Rápidas */
+.metricas-column {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.metrica-card {
+    background: #ffffff;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.metrica-titulo {
+    font-size: 12px;
+    text-transform: uppercase;
+    font-weight: 700;
+    color: var(--text-secondary);
+    letter-spacing: 0.5px;
+}
+
+.metrica-valor {
+    font-size: 26px;
+    font-weight: 800;
+    color: var(--text-primary);
+    line-height: 1;
+}
+
+.metrica-urgente {
+    border-left: 4px solid var(--urgent-red);
+}
+
+.metrica-urgente .metrica-valor {
+    color: var(--urgent-red);
+}
+
+.metrica-normal {
+    border-left: 4px solid var(--nidec-green);
+}
+
+.metrica-normal .metrica-valor {
+    color: var(--nidec-green);
+}
+
+.metrica-total {
+    border-left: 4px solid #3b82f6;
+}
+
+.metrica-total .metrica-valor {
+    color: #3b82f6;
+}
+
+/* ==========================================================================
+   SECCIÓN INFERIOR: TABLA DE DATOS INTERACTIVA CON EDICIÓN INLINE
+   ========================================================================== */
+.tabla-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 20px;
+    background-color: #ffffff;
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.toolbar-filtros {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.input-buscar {
+    padding: 8px 12px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    min-width: 220px;
+    outline: none;
+    transition: border-color 0.2s ease;
+}
+
+.input-buscar:focus {
+    border-color: var(--nidec-green);
+}
+
+.select-filtro {
+    padding: 8px 12px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    background-color: #ffffff;
+    outline: none;
+    cursor: pointer;
+}
+
+.btn-filtrar {
+    padding: 8px 14px;
+    background-color: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    color: var(--text-primary);
+}
+
+.btn-filtrar:hover {
+    background-color: #e2e8f0;
+}
+
+.toolbar-info {
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+/* Estructura de la Tabla */
+.tabla-container {
+    overflow-x: auto;
+    background: #ffffff;
+}
+
+.tabla-recepcion {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 14px;
+}
+
+.tabla-recepcion thead th {
+    background-color: #f8fafc;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 12px 14px;
+    border-bottom: 2px solid var(--border-subtle);
+    white-space: nowrap;
+}
+
+.tabla-recepcion tbody td {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border-subtle);
+    vertical-align: middle;
+}
+
+.tabla-recepcion tbody tr:hover {
+    background-color: #f8fafc;
+}
+
+.fila-recien-importada {
+    background-color: #f0fdf4 !important;
+}
+
+.badge-id {
+    font-family: monospace;
+    font-weight: 700;
+    color: #64748b;
+    font-size: 13px;
+}
+
+/* ==========================================================================
+   INLINE EDITING: INPUTS QUE PARECEN TEXTO ESTÁTICO HASTA CLIC
+   ========================================================================== */
+.input-inline-editable {
+    width: 100%;
+    border: 1px solid transparent;
+    background: transparent;
+    padding: 6px 8px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-primary);
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s ease-in-out;
+}
+
+/* Hover sutil para indicar que es interactivo */
+.input-inline-editable:hover {
+    background-color: #f1f5f9;
+    border-color: #cbd5e1;
+}
+
+/* Estado de foco: Modo edición visible con verde Nidec */
+.input-inline-editable:focus {
+    background-color: #ffffff;
+    border: 2px solid var(--nidec-green);
+    box-shadow: 0 0 0 3px rgba(0, 128, 0, 0.18);
+    cursor: text;
+    outline: none;
+}
+
+/* Estados dinámicos de guardado AJAX */
+.input-inline-editable.guardando {
+    border-color: #f59e0b !important;
+    background-color: #fffbeb !important;
+}
+
+.input-inline-editable.guardado-exito {
+    border-color: #10b981 !important;
+    background-color: #ecfdf5 !important;
+    animation: flashVerde 1.2s ease;
+}
+
+.input-inline-editable.guardado-error {
+    border-color: #ef4444 !important;
+    background-color: #fef2f2 !important;
+}
+
+@keyframes flashVerde {
+    0% { background-color: #bbf7d0; }
+    100% { background-color: transparent; }
+}
+
+/* Cantidad alineada */
+.input-inline-qty {
+    text-align: right;
+    font-weight: 700;
+}
+
+/* ==========================================================================
+   DROPDOWN DE PRIORIDAD (PILL INTERACTIVA)
+   ========================================================================== */
+.select-prioridad-inline {
+    border-radius: var(--radius-pill);
+    padding: 4px 12px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    outline: none;
+    transition: all 0.2s ease;
+    border: 1px solid transparent;
+    text-align: center;
+}
+
+.prioridad-urgente {
+    background-color: var(--urgent-bg);
+    color: var(--urgent-red);
+    border-color: var(--urgent-border);
+}
+
+.prioridad-normal {
+    background-color: var(--nidec-green-light);
+    color: var(--nidec-green-dark);
+    border-color: var(--nidec-green-border);
+}
+
+.select-prioridad-inline:focus {
+    box-shadow: 0 0 0 3px rgba(0, 128, 0, 0.2);
+}
+
+/* ==========================================================================
+   COLUMNA DE ESTADO DE SINCRONIZACIÓN AJAX
+   ========================================================================== */
+.status-sync-cell {
+    font-size: 12px;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 90px;
+}
+
+.status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: #10b981;
+    display: inline-block;
+}
+
+.status-dot.guardando {
+    background-color: #f59e0b;
+    animation: pulseDot 1s infinite alternate;
+}
+
+@keyframes pulseDot {
+    from { opacity: 0.4; }
+    to { opacity: 1; }
+}
+
+/* ==========================================================================
+   NOTIFICACIÓN TIPO TOAST (VERDE NIDEC)
+   ========================================================================== */
+.toast-container {
+    position: fixed;
+    top: 24px;
+    right: 24px;
+    z-index: 99999;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    pointer-events: none;
+}
+
+.toast-notificacion {
+    pointer-events: auto;
+    min-width: 280px;
+    max-width: 400px;
+    background: linear-gradient(135deg, var(--nidec-green-dark) 0%, var(--nidec-green) 100%);
+    color: #ffffff;
+    padding: 14px 18px;
+    border-radius: var(--radius-sm);
+    box-shadow: 0 10px 25px rgba(0, 128, 0, 0.35);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    animation: toastSlideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.toast-notificacion.toast-error {
+    background: linear-gradient(135deg, #b91c1c 0%, #ef4444 100%);
+    box-shadow: 0 10px 25px rgba(239, 68, 68, 0.35);
+}
+
+.toast-icono {
+    font-size: 18px;
+    line-height: 1;
+}
+
+.toast-mensaje {
+    flex: 1;
+    line-height: 1.3;
+}
+
+.toast-cerrar {
+    background: none;
+    border: none;
+    color: #ffffff;
+    font-size: 16px;
+    cursor: pointer;
+    opacity: 0.7;
+    line-height: 1;
+}
+
+.toast-cerrar:hover {
+    opacity: 1;
+}
+
+.toast-salida {
+    animation: toastSlideOut 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes toastSlideIn {
+    from {
+        opacity: 0;
+        transform: translateX(60px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes toastSlideOut {
+    from {
+        opacity: 1;
+        transform: translateX(0);
+    }
+    to {
+        opacity: 0;
+        transform: translateX(60px);
+    }
+}
+

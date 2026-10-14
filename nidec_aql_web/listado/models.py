@@ -1,5 +1,3 @@
-from tkinter import NO
-
 from django.db import models
 
 # Create your models here.
@@ -11,6 +9,9 @@ class MaterialInspec(models.Model):
     qty = models.IntegerField(db_column='Quantity', null=True, blank=True)
     Supplier = models.CharField(max_length=100, db_column='Supplier', null=True, blank=True)
     UOm = models.CharField(max_length=50, db_column='UOM', null=True, blank=True)
+    s_transaction = models.CharField(max_length=20, db_column='STransaction', null=True, blank=True)
+    tipo = models.IntegerField(db_column='Tipo', null=True, blank=True)
+    fecha = models.DateTimeField(db_column='Fecha', null=True, blank=True)
 
     class Meta:
         managed = False

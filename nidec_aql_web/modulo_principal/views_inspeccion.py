@@ -68,7 +68,7 @@ def inspeccion_view(request, id_principal):
             componente = "N/A"
 
     # 5. Obtener el listado de características medibles y visuales de la base de datos
-    caracteristicas_lista = caracteristicas.objects.filter(num_parte=num_parte)
+    caracteristicas_lista = caracteristicas.objects.filter(num_parte=num_parte, proveedor=proveedor_actual).order_by('id_parte')
 
     # 6. Preparar todos los datos para inyectarlos en el HTML
     context = {

@@ -40,7 +40,8 @@ INSTALLED_APPS = [
     'main',
     'listado', 
     'modulo_principal',
-    'registro_inspeccion'
+    'registro_inspeccion',
+    'recepcion',
 ]
 
 MIDDLEWARE = [
@@ -149,9 +150,11 @@ RUTA_DIBUJOS = r'\\daluseqxvpfs01\Quality_Site\FRONTPAGE\CALIDAD\Especificacione
 IP_IMPRESORA_ZEBRA = '10.112.137.70'
 PUERTO_IMPRESORA_ZEBRA = 9100
 
-# -- Omitir validación estricta de versión de MySQL (Django 6.1+ vs MySQL 8.0) --
+# -- Omitir validación estricta de versión de MySQL (Django 6.1+ vs MySQL 8.0 / MariaDB 10.4) --
 try:
     from django.db.backends.mysql.features import DatabaseFeatures
     DatabaseFeatures.minimum_database_version = (8, 0, 0)
+    DatabaseFeatures.can_return_columns_from_insert = False
+    DatabaseFeatures.can_return_rows_from_bulk_insert = False
 except ImportError:
     pass

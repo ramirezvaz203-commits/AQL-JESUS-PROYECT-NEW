@@ -23,5 +23,6 @@ urlpatterns = [
     path('listado/', include('listado.urls')),
     path('modulo_principal/', include('modulo_principal.urls')),
     path('registro_inspeccion/', include('registro_inspeccion.urls')),
+    path('recepcion/', include('recepcion.urls')),
 ]
 
