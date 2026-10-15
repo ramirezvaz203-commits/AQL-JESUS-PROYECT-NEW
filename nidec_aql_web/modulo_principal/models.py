@@ -20,3 +20,13 @@ class caracteristicas(models.Model):
     class Meta:
         managed = False
         db_table = 'tblrec_caracteristicas'
+
+class herramientas(models.Model): 
+     
+    id_herramienta = models.AutoField(primary_key=True, db_column='id')
+    descripcion = models.CharField(max_length=100, db_column='descripcion', null=True, blank=True)
+
+
+    class Meta:
+        managed = False
+        db_table = 'tbl_herramientas'  

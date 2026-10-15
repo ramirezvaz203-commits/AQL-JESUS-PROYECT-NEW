@@ -12,7 +12,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_http_methods
 import json
 
-from modulo_principal.models import caracteristicas
+from modulo_principal.models import caracteristicas, herramientas
 
 
 @ensure_csrf_cookie
@@ -20,8 +20,39 @@ def agregar_num_parte_view(request):
     """
     Renderiza la interfaz gráfica principal de administración de Números de Parte.
     Layout de pantalla dividida con panel de búsqueda lateral y formulario en tarjetas.
+    Incluye la lista maestra de herramientas de medición para el método de inspección.
     """
-    return render(request, 'modulo_principal/adm_numparte.html', {})
+    lista_herramientas = list(
+        herramientas.objects
+        .exclude(descripcion__isnull=True)
+        .exclude(descripcion='')
+        .values_list('descripcion', flat=True)
+        .order_by('descripcion')
+    )
+    herramientas_limpias = sorted(list({h.strip().upper() for h in lista_herramientas if h and h.strip()}))
+
+    return render(request, 'modulo_principal/adm_numparte.html', {
+        'herramientas': herramientas_limpias
+    })
+
+
+def api_get_herramientas(request):
+    """
+    Devuelve la lista única y ordenada de herramientas de medición registradas en tbl_herramientas.
+    Utilizada para alimentar la lista desplegable en el método de inspección.
+    """
+    try:
+        lista = list(
+            herramientas.objects
+            .exclude(descripcion__isnull=True)
+            .exclude(descripcion='')
+            .values_list('descripcion', flat=True)
+            .order_by('descripcion')
+        )
+        herramientas_limpias = sorted(list({h.strip().upper() for h in lista if h and h.strip()}))
+        return JsonResponse({'success': True, 'herramientas': herramientas_limpias})
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': str(e)}, status=500)
 
 
 def api_get_nps(request):
@@ -246,8 +277,15 @@ def api_guardar_np(request):
                 nuevos_registros = []
                 for item in caracteristicas_validas:
                     caract_texto = str(item.get('caracteristica', '')).strip()
-                    met_inspeccion = str(item.get('met_inspeccion', '')).strip()
+                    met_inspeccion = str(item.get('met_inspeccion', '')).strip().upper()
                     categoria = str(item.get('categoria', 'MEDIBLE')).strip() or 'MEDIBLE'
+
+                    # Si el supervisor escribió una nueva herramienta, registrarla en el catálogo
+                    if met_inspeccion and not herramientas.objects.filter(descripcion__iexact=met_inspeccion).exists():
+                        try:
+                            herramientas.objects.create(descripcion=met_inspeccion)
+                        except Exception:
+                            pass
 
                     # Conversión segura de tolerancia más/menos
                     mas_raw = item.get('mas')

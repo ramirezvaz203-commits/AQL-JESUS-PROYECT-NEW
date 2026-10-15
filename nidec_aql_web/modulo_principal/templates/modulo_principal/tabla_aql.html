@@ -1,0 +1,443 @@
+<!-- ==========================================================================
+     COMPONENTE MODULAR: CRITERIOS AQL Y PLAN DE MUESTREO (C=0)
+     Matriz de muestreo interactiva con cajas laterales compactas y simétricas
+     ========================================================================== -->
+<fieldset class="card card-seccion card-aql-completa">
+    <div class="card-legend-header">
+        <legend class="card-legend">
+            <svg class="icono" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"></circle>
+                <path d="m4.93 4.93 4.24 4.24"></path>
+                <path d="m14.83 9.17 4.24-4.24"></path>
+                <path d="m14.83 14.83 4.24 4.24"></path>
+                <path d="m9.17 14.83-4.24 4.24"></path>
+            </svg>
+            Criterios AQL y Plan de Muestreo (C=0)
+        </legend>
+        <button type="button" id="btn-toggle-tabla-aql" class="btn-toggle-tabla" onclick="toggleTablaAql()">
+            <svg class="icono" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                <line x1="3" y1="9" x2="21" y2="9"></line>
+                <line x1="3" y1="15" x2="21" y2="15"></line>
+                <line x1="9" y1="3" x2="9" y2="21"></line>
+                <line x1="15" y1="3" x2="15" y2="21"></line>
+            </svg>
+            <span id="texto-btn-toggle-aql">Ocultar Tabla</span>
+        </button>
+    </div>
+
+    <!-- CONTENEDOR FLEX: CAJAS LATERALES COMPACTAS + TABLA DE MUESTREO -->
+    <div class="contenedor-aql-flex" id="contenedor-aql-flex">
+        <!-- Cajas de texto pequeñas y simétricas al costado de la tabla -->
+        <div class="cajas-aql-lateral" id="cajas-aql-lateral">
+            <!-- Caja AQL Medible -->
+            <div class="caja-aql-card caja-medible objetivo-activo" id="caja-aql-medible" onclick="fijarObjetivoAql('medible')" title="Clic para seleccionar como objetivo activo">
+                <div class="caja-aql-top">
+                    <div class="caja-aql-etiqueta">
+                        <span class="punto-color punto-medible"></span>
+                        <span class="nombre-criterio">MEDIBLE</span>
+                    </div>
+                    <span class="pill-objetivo" id="pill-activo-medible">ACTIVO</span>
+                </div>
+                <div class="caja-aql-display">
+                    <span class="caja-aql-numero" id="badge-valor-medible">---</span>
+                    <span class="caja-aql-sub">AQL Asignado</span>
+                </div>
+                <div class="caja-aql-select-wrap" onclick="event.stopPropagation()">
+                    <select id="aql_medible" name="aql_medible" class="select-aql-compacto" onfocus="fijarObjetivoAql('medible')" onchange="fijarObjetivoAql('medible'); actualizarResaltadoAql()">
+                        <option value="">Seleccione AQL...</option>
+                        <option value="0.010">0.010</option>
+                        <option value="0.015">0.015</option>
+                        <option value="0.025">0.025</option>
+                        <option value="0.040">0.040</option>
+                        <option value="0.065">0.065</option>
+                        <option value="0.100">0.100</option>
+                        <option value="0.150">0.150</option>
+                        <option value="0.250">0.250</option>
+                        <option value="0.400">0.400</option>
+                        <option value="0.650">0.650</option>
+                        <option value="1.000">1.000</option>
+                        <option value="1.500">1.500</option>
+                        <option value="2.500">2.500</option>
+                        <option value="4.000">4.000</option>
+                        <option value="6.500">6.500</option>
+                        <option value="10.000">10.000</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Caja AQL Visual -->
+            <div class="caja-aql-card caja-visual" id="caja-aql-visual" onclick="fijarObjetivoAql('visual')" title="Clic para seleccionar como objetivo activo">
+                <div class="caja-aql-top">
+                    <div class="caja-aql-etiqueta">
+                        <span class="punto-color punto-visual"></span>
+                        <span class="nombre-criterio">VISUAL</span>
+                    </div>
+                    <span class="pill-objetivo" id="pill-activo-visual" style="display:none;">ACTIVO</span>
+                </div>
+                <div class="caja-aql-display">
+                    <span class="caja-aql-numero" id="badge-valor-visual">---</span>
+                    <span class="caja-aql-sub">AQL Asignado</span>
+                </div>
+                <div class="caja-aql-select-wrap" onclick="event.stopPropagation()">
+                    <select id="aql_visual" name="aql_visual" class="select-aql-compacto" onfocus="fijarObjetivoAql('visual')" onchange="fijarObjetivoAql('visual'); actualizarResaltadoAql()">
+                        <option value="">Seleccione AQL...</option>
+                        <option value="0.010">0.010</option>
+                        <option value="0.015">0.015</option>
+                        <option value="0.025">0.025</option>
+                        <option value="0.040">0.040</option>
+                        <option value="0.065">0.065</option>
+                        <option value="0.100">0.100</option>
+                        <option value="0.150">0.150</option>
+                        <option value="0.250">0.250</option>
+                        <option value="0.400">0.400</option>
+                        <option value="0.650">0.650</option>
+                        <option value="1.000">1.000</option>
+                        <option value="1.500">1.500</option>
+                        <option value="2.500">2.500</option>
+                        <option value="4.000">4.000</option>
+                        <option value="6.500">6.500</option>
+                        <option value="10.000">10.000</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="caja-aql-tip">
+                <svg class="icono" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="16" x2="12" y2="12"></line>
+                    <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>
+                <span id="texto-tip-aql">Asignando a: <strong style="color: #1d4ed8;">MEDIBLE</strong>. Clic en VISUAL para cambiar.</span>
+            </div>
+        </div>
+
+        <!-- TABLA DE MUESTREO C=0 INTEGRADA -->
+        <div class="contenedor-tabla-aql-muestreo" id="contenedor-tabla-aql">
+            <div class="header-tabla-aql">
+                <div class="titulo-tabla-aql">
+                    <span class="badge-aql-c0">C=0</span>
+                    <strong>INSPECCIÓN DE RECIBO &bull; PLAN DE MUESTREO</strong>
+                </div>
+                <div class="leyenda-tabla-aql">
+                    <span class="item-leyenda"><span class="muestra-sombreada"></span> Sombreado = 100%</span>
+                    <span class="item-leyenda"><span class="indicador-medible"></span> Medible</span>
+                    <span class="item-leyenda"><span class="indicador-visual"></span> Visual</span>
+                </div>
+            </div>
+            <div class="tabla-aql-scroll">
+                <table class="tabla-aql-matriz" id="tabla-aql-matriz">
+                    <thead>
+                        <tr>
+                            <th class="th-lote-fija">LOTE</th>
+                            <th class="th-aql" data-col-aql="0.010" title="Haga clic para asignar AQL 0.010">.010</th>
+                            <th class="th-aql" data-col-aql="0.015" title="Haga clic para asignar AQL 0.015">.015</th>
+                            <th class="th-aql" data-col-aql="0.025" title="Haga clic para asignar AQL 0.025">.025</th>
+                            <th class="th-aql" data-col-aql="0.040" title="Haga clic para asignar AQL 0.040">.040</th>
+                            <th class="th-aql" data-col-aql="0.065" title="Haga clic para asignar AQL 0.065">.065</th>
+                            <th class="th-aql" data-col-aql="0.100" title="Haga clic para asignar AQL 0.100">.100</th>
+                            <th class="th-aql" data-col-aql="0.150" title="Haga clic para asignar AQL 0.150">.150</th>
+                            <th class="th-aql" data-col-aql="0.250" title="Haga clic para asignar AQL 0.250">.250</th>
+                            <th class="th-aql" data-col-aql="0.400" title="Haga clic para asignar AQL 0.400">.400</th>
+                            <th class="th-aql" data-col-aql="0.650" title="Haga clic para asignar AQL 0.650">.650</th>
+                            <th class="th-aql" data-col-aql="1.000" title="Haga clic para asignar AQL 1.000">1.00</th>
+                            <th class="th-aql" data-col-aql="1.500" title="Haga clic para asignar AQL 1.500">1.50</th>
+                            <th class="th-aql" data-col-aql="2.500" title="Haga clic para asignar AQL 2.500">2.50</th>
+                            <th class="th-aql" data-col-aql="4.000" title="Haga clic para asignar AQL 4.000">4.00</th>
+                            <th class="th-aql" data-col-aql="6.500" title="Haga clic para asignar AQL 6.500">6.50</th>
+                            <th class="th-aql th-aql-amarillo" data-col-aql="10.000" title="Haga clic para asignar AQL 10.000">10.0</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="td-lote-fija">2 to 8</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.010" title="Lote 2 to 8 | AQL 0.010: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.015" title="Lote 2 to 8 | AQL 0.015: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.025" title="Lote 2 to 8 | AQL 0.025: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.040" title="Lote 2 to 8 | AQL 0.040: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.065" title="Lote 2 to 8 | AQL 0.065: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.100" title="Lote 2 to 8 | AQL 0.100: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.150" title="Lote 2 to 8 | AQL 0.150: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.250" title="Lote 2 to 8 | AQL 0.250: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.400" title="Lote 2 to 8 | AQL 0.400: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.650" title="Lote 2 to 8 | AQL 0.650: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="1.000" title="Lote 2 to 8 | AQL 1.000: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="1.500" title="Lote 2 to 8 | AQL 1.500: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql" data-aql="2.500" title="Lote 2 to 8 | AQL 2.500: Muestra = 5">5</td>
+                            <td class="celda-aql" data-aql="4.000" title="Lote 2 to 8 | AQL 4.000: Muestra = 3">3</td>
+                            <td class="celda-aql" data-aql="6.500" title="Lote 2 to 8 | AQL 6.500: Muestra = 2">2</td>
+                            <td class="celda-aql" data-aql="10.000" title="Lote 2 to 8 | AQL 10.000: Muestra = 2">2</td>
+                        </tr>
+                        <tr>
+                            <td class="td-lote-fija">9 to 15</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.010" title="Lote 9 to 15 | AQL 0.010: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.015" title="Lote 9 to 15 | AQL 0.015: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.025" title="Lote 9 to 15 | AQL 0.025: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.040" title="Lote 9 to 15 | AQL 0.040: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.065" title="Lote 9 to 15 | AQL 0.065: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.100" title="Lote 9 to 15 | AQL 0.100: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.150" title="Lote 9 to 15 | AQL 0.150: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.250" title="Lote 9 to 15 | AQL 0.250: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.400" title="Lote 9 to 15 | AQL 0.400: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.650" title="Lote 9 to 15 | AQL 0.650: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql" data-aql="1.000" title="Lote 9 to 15 | AQL 1.000: Muestra = 13">13</td>
+                            <td class="celda-aql" data-aql="1.500" title="Lote 9 to 15 | AQL 1.500: Muestra = 8">8</td>
+                            <td class="celda-aql" data-aql="2.500" title="Lote 9 to 15 | AQL 2.500: Muestra = 5">5</td>
+                            <td class="celda-aql" data-aql="4.000" title="Lote 9 to 15 | AQL 4.000: Muestra = 3">3</td>
+                            <td class="celda-aql" data-aql="6.500" title="Lote 9 to 15 | AQL 6.500: Muestra = 2">2</td>
+                            <td class="celda-aql" data-aql="10.000" title="Lote 9 to 15 | AQL 10.000: Muestra = 2">2</td>
+                        </tr>
+                        <tr>
+                            <td class="td-lote-fija">16 to 25</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.010" title="Lote 16 to 25 | AQL 0.010: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.015" title="Lote 16 to 25 | AQL 0.015: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.025" title="Lote 16 to 25 | AQL 0.025: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.040" title="Lote 16 to 25 | AQL 0.040: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.065" title="Lote 16 to 25 | AQL 0.065: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.100" title="Lote 16 to 25 | AQL 0.100: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.150" title="Lote 16 to 25 | AQL 0.150: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.250" title="Lote 16 to 25 | AQL 0.250: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.400" title="Lote 16 to 25 | AQL 0.400: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql" data-aql="0.650" title="Lote 16 to 25 | AQL 0.650: Muestra = 20">20</td>
+                            <td class="celda-aql" data-aql="1.000" title="Lote 16 to 25 | AQL 1.000: Muestra = 13">13</td>
+                            <td class="celda-aql" data-aql="1.500" title="Lote 16 to 25 | AQL 1.500: Muestra = 8">8</td>
+                            <td class="celda-aql" data-aql="2.500" title="Lote 16 to 25 | AQL 2.500: Muestra = 5">5</td>
+                            <td class="celda-aql" data-aql="4.000" title="Lote 16 to 25 | AQL 4.000: Muestra = 3">3</td>
+                            <td class="celda-aql" data-aql="6.500" title="Lote 16 to 25 | AQL 6.500: Muestra = 3">3</td>
+                            <td class="celda-aql" data-aql="10.000" title="Lote 16 to 25 | AQL 10.000: Muestra = 2">2</td>
+                        </tr>
+                        <tr>
+                            <td class="td-lote-fija">26 to 50</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.010" title="Lote 26 to 50 | AQL 0.010: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.015" title="Lote 26 to 50 | AQL 0.015: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.025" title="Lote 26 to 50 | AQL 0.025: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.040" title="Lote 26 to 50 | AQL 0.040: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.065" title="Lote 26 to 50 | AQL 0.065: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.100" title="Lote 26 to 50 | AQL 0.100: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.150" title="Lote 26 to 50 | AQL 0.150: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.250" title="Lote 26 to 50 | AQL 0.250: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql" data-aql="0.400" title="Lote 26 to 50 | AQL 0.400: Muestra = 32">32</td>
+                            <td class="celda-aql" data-aql="0.650" title="Lote 26 to 50 | AQL 0.650: Muestra = 20">20</td>
+                            <td class="celda-aql" data-aql="1.000" title="Lote 26 to 50 | AQL 1.000: Muestra = 13">13</td>
+                            <td class="celda-aql" data-aql="1.500" title="Lote 26 to 50 | AQL 1.500: Muestra = 8">8</td>
+                            <td class="celda-aql" data-aql="2.500" title="Lote 26 to 50 | AQL 2.500: Muestra = 5">5</td>
+                            <td class="celda-aql" data-aql="4.000" title="Lote 26 to 50 | AQL 4.000: Muestra = 5">5</td>
+                            <td class="celda-aql" data-aql="6.500" title="Lote 26 to 50 | AQL 6.500: Muestra = 5">5</td>
+                            <td class="celda-aql" data-aql="10.000" title="Lote 26 to 50 | AQL 10.000: Muestra = 3">3</td>
+                        </tr>
+                        <tr>
+                            <td class="td-lote-fija">51 to 90</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.010" title="Lote 51 to 90 | AQL 0.010: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.015" title="Lote 51 to 90 | AQL 0.015: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.025" title="Lote 51 to 90 | AQL 0.025: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.040" title="Lote 51 to 90 | AQL 0.040: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.065" title="Lote 51 to 90 | AQL 0.065: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.100" title="Lote 51 to 90 | AQL 0.100: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql" data-aql="0.150" title="Lote 51 to 90 | AQL 0.150: Muestra = 80">80</td>
+                            <td class="celda-aql" data-aql="0.250" title="Lote 51 to 90 | AQL 0.250: Muestra = 50">50</td>
+                            <td class="celda-aql" data-aql="0.400" title="Lote 51 to 90 | AQL 0.400: Muestra = 32">32</td>
+                            <td class="celda-aql" data-aql="0.650" title="Lote 51 to 90 | AQL 0.650: Muestra = 20">20</td>
+                            <td class="celda-aql" data-aql="1.000" title="Lote 51 to 90 | AQL 1.000: Muestra = 13">13</td>
+                            <td class="celda-aql" data-aql="1.500" title="Lote 51 to 90 | AQL 1.500: Muestra = 8">8</td>
+                            <td class="celda-aql" data-aql="2.500" title="Lote 51 to 90 | AQL 2.500: Muestra = 7">7</td>
+                            <td class="celda-aql" data-aql="4.000" title="Lote 51 to 90 | AQL 4.000: Muestra = 6">6</td>
+                            <td class="celda-aql" data-aql="6.500" title="Lote 51 to 90 | AQL 6.500: Muestra = 5">5</td>
+                            <td class="celda-aql" data-aql="10.000" title="Lote 51 to 90 | AQL 10.000: Muestra = 4">4</td>
+                        </tr>
+                        <tr>
+                            <td class="td-lote-fija">91 to 150</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.010" title="Lote 91 to 150 | AQL 0.010: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.015" title="Lote 91 to 150 | AQL 0.015: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.025" title="Lote 91 to 150 | AQL 0.025: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.040" title="Lote 91 to 150 | AQL 0.040: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.065" title="Lote 91 to 150 | AQL 0.065: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql" data-aql="0.100" title="Lote 91 to 150 | AQL 0.100: Muestra = 125">125</td>
+                            <td class="celda-aql" data-aql="0.150" title="Lote 91 to 150 | AQL 0.150: Muestra = 80">80</td>
+                            <td class="celda-aql" data-aql="0.250" title="Lote 91 to 150 | AQL 0.250: Muestra = 50">50</td>
+                            <td class="celda-aql" data-aql="0.400" title="Lote 91 to 150 | AQL 0.400: Muestra = 32">32</td>
+                            <td class="celda-aql" data-aql="0.650" title="Lote 91 to 150 | AQL 0.650: Muestra = 20">20</td>
+                            <td class="celda-aql" data-aql="1.000" title="Lote 91 to 150 | AQL 1.000: Muestra = 13">13</td>
+                            <td class="celda-aql" data-aql="1.500" title="Lote 91 to 150 | AQL 1.500: Muestra = 12">12</td>
+                            <td class="celda-aql" data-aql="2.500" title="Lote 91 to 150 | AQL 2.500: Muestra = 11">11</td>
+                            <td class="celda-aql" data-aql="4.000" title="Lote 91 to 150 | AQL 4.000: Muestra = 7">7</td>
+                            <td class="celda-aql" data-aql="6.500" title="Lote 91 to 150 | AQL 6.500: Muestra = 6">6</td>
+                            <td class="celda-aql" data-aql="10.000" title="Lote 91 to 150 | AQL 10.000: Muestra = 5">5</td>
+                        </tr>
+                        <tr>
+                            <td class="td-lote-fija">151 to 280</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.010" title="Lote 151 to 280 | AQL 0.010: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.015" title="Lote 151 to 280 | AQL 0.015: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.025" title="Lote 151 to 280 | AQL 0.025: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.040" title="Lote 151 to 280 | AQL 0.040: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql" data-aql="0.065" title="Lote 151 to 280 | AQL 0.065: Muestra = 200">200</td>
+                            <td class="celda-aql" data-aql="0.100" title="Lote 151 to 280 | AQL 0.100: Muestra = 125">125</td>
+                            <td class="celda-aql" data-aql="0.150" title="Lote 151 to 280 | AQL 0.150: Muestra = 80">80</td>
+                            <td class="celda-aql" data-aql="0.250" title="Lote 151 to 280 | AQL 0.250: Muestra = 50">50</td>
+                            <td class="celda-aql" data-aql="0.400" title="Lote 151 to 280 | AQL 0.400: Muestra = 32">32</td>
+                            <td class="celda-aql" data-aql="0.650" title="Lote 151 to 280 | AQL 0.650: Muestra = 20">20</td>
+                            <td class="celda-aql" data-aql="1.000" title="Lote 151 to 280 | AQL 1.000: Muestra = 20">20</td>
+                            <td class="celda-aql" data-aql="1.500" title="Lote 151 to 280 | AQL 1.500: Muestra = 19">19</td>
+                            <td class="celda-aql" data-aql="2.500" title="Lote 151 to 280 | AQL 2.500: Muestra = 13">13</td>
+                            <td class="celda-aql" data-aql="4.000" title="Lote 151 to 280 | AQL 4.000: Muestra = 10">10</td>
+                            <td class="celda-aql" data-aql="6.500" title="Lote 151 to 280 | AQL 6.500: Muestra = 7">7</td>
+                            <td class="celda-aql" data-aql="10.000" title="Lote 151 to 280 | AQL 10.000: Muestra = 6">6</td>
+                        </tr>
+                        <tr>
+                            <td class="td-lote-fija">281 to 500</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.010" title="Lote 281 to 500 | AQL 0.010: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.015" title="Lote 281 to 500 | AQL 0.015: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.025" title="Lote 281 to 500 | AQL 0.025: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql" data-aql="0.040" title="Lote 281 to 500 | AQL 0.040: Muestra = 315">315</td>
+                            <td class="celda-aql" data-aql="0.065" title="Lote 281 to 500 | AQL 0.065: Muestra = 200">200</td>
+                            <td class="celda-aql" data-aql="0.100" title="Lote 281 to 500 | AQL 0.100: Muestra = 125">125</td>
+                            <td class="celda-aql" data-aql="0.150" title="Lote 281 to 500 | AQL 0.150: Muestra = 80">80</td>
+                            <td class="celda-aql" data-aql="0.250" title="Lote 281 to 500 | AQL 0.250: Muestra = 50">50</td>
+                            <td class="celda-aql" data-aql="0.400" title="Lote 281 to 500 | AQL 0.400: Muestra = 48">48</td>
+                            <td class="celda-aql" data-aql="0.650" title="Lote 281 to 500 | AQL 0.650: Muestra = 47">47</td>
+                            <td class="celda-aql" data-aql="1.000" title="Lote 281 to 500 | AQL 1.000: Muestra = 29">29</td>
+                            <td class="celda-aql" data-aql="1.500" title="Lote 281 to 500 | AQL 1.500: Muestra = 21">21</td>
+                            <td class="celda-aql" data-aql="2.500" title="Lote 281 to 500 | AQL 2.500: Muestra = 16">16</td>
+                            <td class="celda-aql" data-aql="4.000" title="Lote 281 to 500 | AQL 4.000: Muestra = 11">11</td>
+                            <td class="celda-aql" data-aql="6.500" title="Lote 281 to 500 | AQL 6.500: Muestra = 9">9</td>
+                            <td class="celda-aql" data-aql="10.000" title="Lote 281 to 500 | AQL 10.000: Muestra = 7">7</td>
+                        </tr>
+                        <tr>
+                            <td class="td-lote-fija">501 to 1,200</td>
+                            <td class="celda-aql celda-sombreada" data-aql="0.010" title="Lote 501 to 1,200 | AQL 0.010: Inspección 100%">&nbsp;</td>
+                            <td class="celda-aql" data-aql="0.015" title="Lote 501 to 1,200 | AQL 0.015: Muestra = 800">800</td>
+                            <td class="celda-aql" data-aql="0.025" title="Lote 501 to 1,200 | AQL 0.025: Muestra = 500">500</td>
+                            <td class="celda-aql" data-aql="0.040" title="Lote 501 to 1,200 | AQL 0.040: Muestra = 315">315</td>
+                            <td class="celda-aql" data-aql="0.065" title="Lote 501 to 1,200 | AQL 0.065: Muestra = 200">200</td>
+                            <td class="celda-aql" data-aql="0.100" title="Lote 501 to 1,200 | AQL 0.100: Muestra = 125">125</td>
+                            <td class="celda-aql" data-aql="0.150" title="Lote 501 to 1,200 | AQL 0.150: Muestra = 80">80</td>
+                            <td class="celda-aql" data-aql="0.250" title="Lote 501 to 1,200 | AQL 0.250: Muestra = 75">75</td>
+                            <td class="celda-aql" data-aql="0.400" title="Lote 501 to 1,200 | AQL 0.400: Muestra = 73">73</td>
+                            <td class="celda-aql" data-aql="0.650" title="Lote 501 to 1,200 | AQL 0.650: Muestra = 47">47</td>
+                            <td class="celda-aql" data-aql="1.000" title="Lote 501 to 1,200 | AQL 1.000: Muestra = 34">34</td>
+                            <td class="celda-aql" data-aql="1.500" title="Lote 501 to 1,200 | AQL 1.500: Muestra = 27">27</td>
+                            <td class="celda-aql" data-aql="2.500" title="Lote 501 to 1,200 | AQL 2.500: Muestra = 19">19</td>
+                            <td class="celda-aql" data-aql="4.000" title="Lote 501 to 1,200 | AQL 4.000: Muestra = 15">15</td>
+                            <td class="celda-aql" data-aql="6.500" title="Lote 501 to 1,200 | AQL 6.500: Muestra = 11">11</td>
+                            <td class="celda-aql" data-aql="10.000" title="Lote 501 to 1,200 | AQL 10.000: Muestra = 8">8</td>
+                        </tr>
+                        <tr>
+                            <td class="td-lote-fija">1,201 to 3,200</td>
+                            <td class="celda-aql" data-aql="0.010" title="Lote 1,201 to 3,200 | AQL 0.010: Muestra = 1,250">1,250</td>
+                            <td class="celda-aql" data-aql="0.015" title="Lote 1,201 to 3,200 | AQL 0.015: Muestra = 800">800</td>
+                            <td class="celda-aql" data-aql="0.025" title="Lote 1,201 to 3,200 | AQL 0.025: Muestra = 500">500</td>
+                            <td class="celda-aql" data-aql="0.040" title="Lote 1,201 to 3,200 | AQL 0.040: Muestra = 315">315</td>
+                            <td class="celda-aql" data-aql="0.065" title="Lote 1,201 to 3,200 | AQL 0.065: Muestra = 200">200</td>
+                            <td class="celda-aql" data-aql="0.100" title="Lote 1,201 to 3,200 | AQL 0.100: Muestra = 125">125</td>
+                            <td class="celda-aql" data-aql="0.150" title="Lote 1,201 to 3,200 | AQL 0.150: Muestra = 120">120</td>
+                            <td class="celda-aql" data-aql="0.250" title="Lote 1,201 to 3,200 | AQL 0.250: Muestra = 116">116</td>
+                            <td class="celda-aql" data-aql="0.400" title="Lote 1,201 to 3,200 | AQL 0.400: Muestra = 73">73</td>
+                            <td class="celda-aql" data-aql="0.650" title="Lote 1,201 to 3,200 | AQL 0.650: Muestra = 53">53</td>
+                            <td class="celda-aql" data-aql="1.000" title="Lote 1,201 to 3,200 | AQL 1.000: Muestra = 42">42</td>
+                            <td class="celda-aql" data-aql="1.500" title="Lote 1,201 to 3,200 | AQL 1.500: Muestra = 35">35</td>
+                            <td class="celda-aql" data-aql="2.500" title="Lote 1,201 to 3,200 | AQL 2.500: Muestra = 23">23</td>
+                            <td class="celda-aql" data-aql="4.000" title="Lote 1,201 to 3,200 | AQL 4.000: Muestra = 18">18</td>
+                            <td class="celda-aql" data-aql="6.500" title="Lote 1,201 to 3,200 | AQL 6.500: Muestra = 13">13</td>
+                            <td class="celda-aql" data-aql="10.000" title="Lote 1,201 to 3,200 | AQL 10.000: Muestra = 9">9</td>
+                        </tr>
+                        <tr>
+                            <td class="td-lote-fija">3,201 to 10,000</td>
+                            <td class="celda-aql" data-aql="0.010" title="Lote 3,201 to 10,000 | AQL 0.010: Muestra = 1,250">1,250</td>
+                            <td class="celda-aql" data-aql="0.015" title="Lote 3,201 to 10,000 | AQL 0.015: Muestra = 800">800</td>
+                            <td class="celda-aql" data-aql="0.025" title="Lote 3,201 to 10,000 | AQL 0.025: Muestra = 500">500</td>
+                            <td class="celda-aql" data-aql="0.040" title="Lote 3,201 to 10,000 | AQL 0.040: Muestra = 315">315</td>
+                            <td class="celda-aql" data-aql="0.065" title="Lote 3,201 to 10,000 | AQL 0.065: Muestra = 200">200</td>
+                            <td class="celda-aql" data-aql="0.100" title="Lote 3,201 to 10,000 | AQL 0.100: Muestra = 192">192</td>
+                            <td class="celda-aql" data-aql="0.150" title="Lote 3,201 to 10,000 | AQL 0.150: Muestra = 189">189</td>
+                            <td class="celda-aql" data-aql="0.250" title="Lote 3,201 to 10,000 | AQL 0.250: Muestra = 116">116</td>
+                            <td class="celda-aql" data-aql="0.400" title="Lote 3,201 to 10,000 | AQL 0.400: Muestra = 86">86</td>
+                            <td class="celda-aql" data-aql="0.650" title="Lote 3,201 to 10,000 | AQL 0.650: Muestra = 68">68</td>
+                            <td class="celda-aql" data-aql="1.000" title="Lote 3,201 to 10,000 | AQL 1.000: Muestra = 50">50</td>
+                            <td class="celda-aql" data-aql="1.500" title="Lote 3,201 to 10,000 | AQL 1.500: Muestra = 38">38</td>
+                            <td class="celda-aql" data-aql="2.500" title="Lote 3,201 to 10,000 | AQL 2.500: Muestra = 29">29</td>
+                            <td class="celda-aql" data-aql="4.000" title="Lote 3,201 to 10,000 | AQL 4.000: Muestra = 22">22</td>
+                            <td class="celda-aql" data-aql="6.500" title="Lote 3,201 to 10,000 | AQL 6.500: Muestra = 15">15</td>
+                            <td class="celda-aql" data-aql="10.000" title="Lote 3,201 to 10,000 | AQL 10.000: Muestra = 9">9</td>
+                        </tr>
+                        <tr>
+                            <td class="td-lote-fija">10,001 to 35,000</td>
+                            <td class="celda-aql" data-aql="0.010" title="Lote 10,001 to 35,000 | AQL 0.010: Muestra = 1,250">1,250</td>
+                            <td class="celda-aql" data-aql="0.015" title="Lote 10,001 to 35,000 | AQL 0.015: Muestra = 800">800</td>
+                            <td class="celda-aql" data-aql="0.025" title="Lote 10,001 to 35,000 | AQL 0.025: Muestra = 500">500</td>
+                            <td class="celda-aql" data-aql="0.040" title="Lote 10,001 to 35,000 | AQL 0.040: Muestra = 315">315</td>
+                            <td class="celda-aql" data-aql="0.065" title="Lote 10,001 to 35,000 | AQL 0.065: Muestra = 300">300</td>
+                            <td class="celda-aql" data-aql="0.100" title="Lote 10,001 to 35,000 | AQL 0.100: Muestra = 294">294</td>
+                            <td class="celda-aql" data-aql="0.150" title="Lote 10,001 to 35,000 | AQL 0.150: Muestra = 189">189</td>
+                            <td class="celda-aql" data-aql="0.250" title="Lote 10,001 to 35,000 | AQL 0.250: Muestra = 135">135</td>
+                            <td class="celda-aql" data-aql="0.400" title="Lote 10,001 to 35,000 | AQL 0.400: Muestra = 108">108</td>
+                            <td class="celda-aql" data-aql="0.650" title="Lote 10,001 to 35,000 | AQL 0.650: Muestra = 77">77</td>
+                            <td class="celda-aql" data-aql="1.000" title="Lote 10,001 to 35,000 | AQL 1.000: Muestra = 60">60</td>
+                            <td class="celda-aql" data-aql="1.500" title="Lote 10,001 to 35,000 | AQL 1.500: Muestra = 46">46</td>
+                            <td class="celda-aql" data-aql="2.500" title="Lote 10,001 to 35,000 | AQL 2.500: Muestra = 35">35</td>
+                            <td class="celda-aql" data-aql="4.000" title="Lote 10,001 to 35,000 | AQL 4.000: Muestra = 29">29</td>
+                            <td class="celda-aql" data-aql="6.500" title="Lote 10,001 to 35,000 | AQL 6.500: Muestra = 15">15</td>
+                            <td class="celda-aql" data-aql="10.000" title="Lote 10,001 to 35,000 | AQL 10.000: Muestra = 9">9</td>
+                        </tr>
+                        <tr>
+                            <td class="td-lote-fija">35,001 to 150,000</td>
+                            <td class="celda-aql" data-aql="0.010" title="Lote 35,001 to 150,000 | AQL 0.010: Muestra = 1,250">1,250</td>
+                            <td class="celda-aql" data-aql="0.015" title="Lote 35,001 to 150,000 | AQL 0.015: Muestra = 800">800</td>
+                            <td class="celda-aql" data-aql="0.025" title="Lote 35,001 to 150,000 | AQL 0.025: Muestra = 500">500</td>
+                            <td class="celda-aql" data-aql="0.040" title="Lote 35,001 to 150,000 | AQL 0.040: Muestra = 490">490</td>
+                            <td class="celda-aql" data-aql="0.065" title="Lote 35,001 to 150,000 | AQL 0.065: Muestra = 476">476</td>
+                            <td class="celda-aql" data-aql="0.100" title="Lote 35,001 to 150,000 | AQL 0.100: Muestra = 294">294</td>
+                            <td class="celda-aql" data-aql="0.150" title="Lote 35,001 to 150,000 | AQL 0.150: Muestra = 218">218</td>
+                            <td class="celda-aql" data-aql="0.250" title="Lote 35,001 to 150,000 | AQL 0.250: Muestra = 170">170</td>
+                            <td class="celda-aql" data-aql="0.400" title="Lote 35,001 to 150,000 | AQL 0.400: Muestra = 123">123</td>
+                            <td class="celda-aql" data-aql="0.650" title="Lote 35,001 to 150,000 | AQL 0.650: Muestra = 96">96</td>
+                            <td class="celda-aql" data-aql="1.000" title="Lote 35,001 to 150,000 | AQL 1.000: Muestra = 74">74</td>
+                            <td class="celda-aql" data-aql="1.500" title="Lote 35,001 to 150,000 | AQL 1.500: Muestra = 56">56</td>
+                            <td class="celda-aql" data-aql="2.500" title="Lote 35,001 to 150,000 | AQL 2.500: Muestra = 40">40</td>
+                            <td class="celda-aql" data-aql="4.000" title="Lote 35,001 to 150,000 | AQL 4.000: Muestra = 29">29</td>
+                            <td class="celda-aql" data-aql="6.500" title="Lote 35,001 to 150,000 | AQL 6.500: Muestra = 15">15</td>
+                            <td class="celda-aql" data-aql="10.000" title="Lote 35,001 to 150,000 | AQL 10.000: Muestra = 9">9</td>
+                        </tr>
+                        <tr>
+                            <td class="td-lote-fija">150,001 to 500,000</td>
+                            <td class="celda-aql" data-aql="0.010" title="Lote 150,001 to 500,000 | AQL 0.010: Muestra = 1,250">1,250</td>
+                            <td class="celda-aql" data-aql="0.015" title="Lote 150,001 to 500,000 | AQL 0.015: Muestra = 800">800</td>
+                            <td class="celda-aql" data-aql="0.025" title="Lote 150,001 to 500,000 | AQL 0.025: Muestra = 750">750</td>
+                            <td class="celda-aql" data-aql="0.040" title="Lote 150,001 to 500,000 | AQL 0.040: Muestra = 715">715</td>
+                            <td class="celda-aql" data-aql="0.065" title="Lote 150,001 to 500,000 | AQL 0.065: Muestra = 476">476</td>
+                            <td class="celda-aql" data-aql="0.100" title="Lote 150,001 to 500,000 | AQL 0.100: Muestra = 345">345</td>
+                            <td class="celda-aql" data-aql="0.150" title="Lote 150,001 to 500,000 | AQL 0.150: Muestra = 270">270</td>
+                            <td class="celda-aql" data-aql="0.250" title="Lote 150,001 to 500,000 | AQL 0.250: Muestra = 200">200</td>
+                            <td class="celda-aql" data-aql="0.400" title="Lote 150,001 to 500,000 | AQL 0.400: Muestra = 156">156</td>
+                            <td class="celda-aql" data-aql="0.650" title="Lote 150,001 to 500,000 | AQL 0.650: Muestra = 119">119</td>
+                            <td class="celda-aql" data-aql="1.000" title="Lote 150,001 to 500,000 | AQL 1.000: Muestra = 90">90</td>
+                            <td class="celda-aql" data-aql="1.500" title="Lote 150,001 to 500,000 | AQL 1.500: Muestra = 64">64</td>
+                            <td class="celda-aql" data-aql="2.500" title="Lote 150,001 to 500,000 | AQL 2.500: Muestra = 40">40</td>
+                            <td class="celda-aql" data-aql="4.000" title="Lote 150,001 to 500,000 | AQL 4.000: Muestra = 29">29</td>
+                            <td class="celda-aql" data-aql="6.500" title="Lote 150,001 to 500,000 | AQL 6.500: Muestra = 15">15</td>
+                            <td class="celda-aql" data-aql="10.000" title="Lote 150,001 to 500,000 | AQL 10.000: Muestra = 9">9</td>
+                        </tr>
+                        <tr>
+                            <td class="td-lote-fija">500,001 Y MAS</td>
+                            <td class="celda-aql" data-aql="0.010" title="Lote 500,001 Y MAS | AQL 0.010: Muestra = 1,750">1,750</td>
+                            <td class="celda-aql" data-aql="0.015" title="Lote 500,001 Y MAS | AQL 0.015: Muestra = 1,200">1,200</td>
+                            <td class="celda-aql" data-aql="0.025" title="Lote 500,001 Y MAS | AQL 0.025: Muestra = 1,112">1,112</td>
+                            <td class="celda-aql" data-aql="0.040" title="Lote 500,001 Y MAS | AQL 0.040: Muestra = 715">715</td>
+                            <td class="celda-aql" data-aql="0.065" title="Lote 500,001 Y MAS | AQL 0.065: Muestra = 556">556</td>
+                            <td class="celda-aql" data-aql="0.100" title="Lote 500,001 Y MAS | AQL 0.100: Muestra = 435">435</td>
+                            <td class="celda-aql" data-aql="0.150" title="Lote 500,001 Y MAS | AQL 0.150: Muestra = 303">303</td>
+                            <td class="celda-aql" data-aql="0.250" title="Lote 500,001 Y MAS | AQL 0.250: Muestra = 244">244</td>
+                            <td class="celda-aql" data-aql="0.400" title="Lote 500,001 Y MAS | AQL 0.400: Muestra = 189">189</td>
+                            <td class="celda-aql" data-aql="0.650" title="Lote 500,001 Y MAS | AQL 0.650: Muestra = 143">143</td>
+                            <td class="celda-aql" data-aql="1.000" title="Lote 500,001 Y MAS | AQL 1.000: Muestra = 102">102</td>
+                            <td class="celda-aql" data-aql="1.500" title="Lote 500,001 Y MAS | AQL 1.500: Muestra = 64">64</td>
+                            <td class="celda-aql" data-aql="2.500" title="Lote 500,001 Y MAS | AQL 2.500: Muestra = 40">40</td>
+                            <td class="celda-aql" data-aql="4.000" title="Lote 500,001 Y MAS | AQL 4.000: Muestra = 29">29</td>
+                            <td class="celda-aql" data-aql="6.500" title="Lote 500,001 Y MAS | AQL 6.500: Muestra = 15">15</td>
+                            <td class="celda-aql" data-aql="10.000" title="Lote 500,001 Y MAS | AQL 10.000: Muestra = 9">9</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</fieldset>
+

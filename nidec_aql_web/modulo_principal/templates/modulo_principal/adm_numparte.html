@@ -7,6 +7,8 @@
     <title>Administración de Números de Parte - Nidec AQL</title>
     <!-- Hoja de estilos principal corporativa -->
     <link rel="stylesheet" href="{% static 'css/adm_numparte.css' %}">
+    <!-- Hoja de estilos modular para la tabla interactiva de muestreo AQL (C=0) -->
+    <link rel="stylesheet" href="{% static 'css/tabla_aql.css' %}">
 </head>
 <body>
 
@@ -78,17 +80,30 @@
             <main class="panel-derecho">
                 <form id="form-numparte" onsubmit="guardarConfiguracion(event)">
                     {% csrf_token %}
+                    <input type="hidden" id="url_buscar_dibujo" value="{% url 'modulo_principal:buscar_dibujo' %}">
 
                     <!-- GENERAL Y ECO -->
                     <fieldset class="card card-seccion">
-                        <legend class="card-legend">
-                            <svg class="icono" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-                                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-                                <line x1="3" y1="9" x2="21" y2="9"></line>
-                                <line x1="9" y1="21" x2="9" y2="9"></line>
-                            </svg>
-                            General y ECO
-                        </legend>
+                        <div class="card-legend-header">
+                            <legend class="card-legend">
+                                <svg class="icono" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                                    <line x1="3" y1="9" x2="21" y2="9"></line>
+                                    <line x1="9" y1="21" x2="9" y2="9"></line>
+                                </svg>
+                                General y ECO
+                            </legend>
+                            <button type="button" id="btn-dibujo" class="btn-dibujo" title="Visualizar dibujo técnico de la pieza">
+                                <svg class="icono" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                    <polyline points="14 2 14 8 20 8"></polyline>
+                                    <line x1="16" y1="13" x2="8" y2="13"></line>
+                                    <line x1="16" y1="17" x2="8" y2="17"></line>
+                                    <polyline points="10 9 9 9 8 9"></polyline>
+                                </svg>
+                                Dibujo
+                            </button>
+                        </div>
                         <div class="card-body-grid grid-general">
                             <div class="form-group">
                                 <label for="np_general">Número de Parte: <span class="requerido">*</span></label>
@@ -109,65 +124,8 @@
                         </div>
                     </fieldset>
 
-                    <!-- AQL (AQL Medible y AQL Visual) -->
-                    <fieldset class="card card-seccion">
-                        <legend class="card-legend">
-                            <svg class="icono" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-                                <circle cx="12" cy="12" r="10"></circle>
-                                <path d="m4.93 4.93 4.24 4.24"></path>
-                                <path d="m14.83 9.17 4.24-4.24"></path>
-                                <path d="m14.83 14.83 4.24 4.24"></path>
-                                <path d="m9.17 14.83-4.24 4.24"></path>
-                            </svg>
-                            Criterios AQL
-                        </legend>
-                        <div class="card-body-grid grid-aql">
-                            <div class="form-group">
-                                <label for="aql_medible">AQL Medible:</label>
-                                <select id="aql_medible" name="aql_medible" class="form-control">
-                                    <option value="">Seleccione AQL...</option>
-                                    <option value="0.010">0.010</option>
-                                    <option value="0.015">0.015</option>
-                                    <option value="0.025">0.025</option>
-                                    <option value="0.040">0.040</option>
-                                    <option value="0.065">0.065</option>
-                                    <option value="0.100">0.100</option>
-                                    <option value="0.150">0.150</option>
-                                    <option value="0.250">0.250</option>
-                                    <option value="0.400">0.400</option>
-                                    <option value="0.650">0.650</option>
-                                    <option value="1.000">1.000</option>
-                                    <option value="1.500">1.500</option>
-                                    <option value="2.500">2.500</option>
-                                    <option value="4.000">4.000</option>
-                                    <option value="6.500">6.500</option>
-                                    <option value="10.000">10.000</option>
-                                </select>
-                            </div>
-                            <div class="form-group">
-                                <label for="aql_visual">AQL Visual:</label>
-                                <select id="aql_visual" name="aql_visual" class="form-control">
-                                    <option value="">Seleccione AQL...</option>
-                                    <option value="0.010">0.010</option>
-                                    <option value="0.015">0.015</option>
-                                    <option value="0.025">0.025</option>
-                                    <option value="0.040">0.040</option>
-                                    <option value="0.065">0.065</option>
-                                    <option value="0.100">0.100</option>
-                                    <option value="0.150">0.150</option>
-                                    <option value="0.250">0.250</option>
-                                    <option value="0.400">0.400</option>
-                                    <option value="0.650">0.650</option>
-                                    <option value="1.000">1.000</option>
-                                    <option value="1.500">1.500</option>
-                                    <option value="2.500">2.500</option>
-                                    <option value="4.000">4.000</option>
-                                    <option value="6.500">6.500</option>
-                                    <option value="10.000">10.000</option>
-                                </select>
-                            </div>
-                        </div>
-                    </fieldset>
+                    <!-- AQL (AQL Medible y AQL Visual) CON TABLA DE MUESTREO C=0 MODULARIZADA -->
+                    {% include 'modulo_principal/tabla_aql.html' %}
 
                     <!-- REGLAS DE SKIP LOT (Con fondo sutil diferenciado) -->
                     <fieldset class="card card-seccion card-skiplot">
@@ -242,6 +200,13 @@
                                 </tbody>
                             </table>
                         </div>
+
+                        <!-- Lista desplegable (Datalist) de Herramientas de Medición del modelo herramientas -->
+                        <datalist id="dl_herramientas">
+                            {% for h in herramientas %}
+                                <option value="{{ h }}">{{ h }}</option>
+                            {% endfor %}
+                        </datalist>
                     </fieldset>
 
                 </form>
@@ -289,7 +254,8 @@
     <!-- Contenedor para Notificaciones Flotantes (Toasts) -->
     <div id="toast-container" class="toast-container"></div>
 
-    <!-- Script de lógica de negocio Vanilla JS -->
+    <!-- Scripts de lógica de negocio Vanilla JS (Modularizados) -->
+    <script src="{% static 'js/tabla_aql.js' %}"></script>
     <script src="{% static 'js/adm_numparte.js' %}"></script>
 </body>
 </html>

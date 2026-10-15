@@ -206,9 +206,8 @@ fieldset.card-seccion {
     grid-column: span 2;
 }
 
-.grid-aql {
-    grid-template-columns: 1fr 1fr;
-}
+/* NOTA: Los estilos de la Tarjeta 2 (Criterios AQL y Plan de Muestreo C=0)
+   fueron modularizados en su propio archivo: tabla_aql.css */
 
 /* Tarjeta 3: Reglas de Skip Lot (Fondo sutil diferenciador) */
 .card-skiplot {
@@ -402,6 +401,50 @@ fieldset.card-seccion {
     transform: translateY(-1px);
 }
 
+/* Botón Dibujo Técnico (PDF de Plano) */
+.btn-dibujo {
+    background-color: #0284c7; /* Azul técnico distintivo para planos y dibujos */
+    color: var(--color-blanco);
+    border: none;
+    border-radius: 6px;
+    padding: 7px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: var(--transicion);
+    box-shadow: 0 1px 3px rgba(2, 132, 199, 0.25);
+}
+
+.btn-dibujo:hover {
+    background-color: #0369a1;
+    transform: translateY(-1px);
+    box-shadow: 0 3px 6px rgba(2, 132, 199, 0.35);
+}
+
+.btn-dibujo:active {
+    transform: translateY(0);
+}
+
+.btn-dibujo:disabled {
+    background-color: #94a3b8;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+    opacity: 0.75;
+}
+
+.girando {
+    animation: rotarIcono 1s linear infinite;
+}
+
+@keyframes rotarIcono {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
 .tabla-contenedor {
     width: 100%;
     overflow-x: auto;
@@ -462,6 +505,25 @@ fieldset.card-seccion {
     border-color: var(--nidec-verde);
     background-color: var(--color-blanco);
     box-shadow: 0 0 0 2px rgba(0, 128, 0, 0.2);
+}
+
+/* Forzar mayúsculas en el Método de Inspección y Herramientas */
+.input-uppercase,
+.inp-met {
+    text-transform: uppercase;
+}
+
+/* Indicador visual de lista desplegable (datalist) en navegadores basados en Chromium */
+.inp-met::-webkit-calendar-picker-indicator {
+    opacity: 0.6;
+    cursor: pointer;
+    filter: invert(32%) sepia(85%) saturate(1450%) hue-rotate(95deg) brightness(92%) contrast(101%);
+    transition: var(--transicion);
+}
+
+.inp-met::-webkit-calendar-picker-indicator:hover {
+    opacity: 1;
+    transform: scale(1.1);
 }
 
 .tabla-select {
@@ -652,7 +714,7 @@ fieldset.card-seccion {
         position: static;
     }
 
-    .grid-general, .grid-aql, .grid-skiplot {
+    .grid-general, .grid-skiplot {
         grid-template-columns: 1fr;
     }
 

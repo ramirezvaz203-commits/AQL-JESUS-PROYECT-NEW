@@ -9,6 +9,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Inicializar componentes al cargar el DOM
     inicializarEventos();
     cargarListaNPs();
+    cargarListaHerramientas();
     toggleSkipLotCampos();
     
     // Si la tabla está vacía al inicio, agregar una fila vacía para facilidad de captura
@@ -24,6 +25,9 @@ document.addEventListener('DOMContentLoaded', function () {
 function inicializarEventos() {
     const inputBuscarNP = document.getElementById('buscar_num_parte');
     const selectBuscarProv = document.getElementById('buscar_proveedor');
+
+    // Inicializar botón para abrir dibujo técnico (PDF)
+    inicializarBotonDibujo();
 
     // Al teclear o seleccionar un N.P. en el buscador, actualizar lista de proveedores disponibles
     if (inputBuscarNP) {
@@ -103,6 +107,12 @@ function cargarDatosNP() {
             document.getElementById('descripcion').value = data.descripcion || '';
             document.getElementById('eco').value = (data.eco !== null && data.eco !== undefined) ? data.eco : '';
 
+            // Sincronizar número de parte en el botón de dibujo
+            const btnDibujo = document.getElementById('btn-dibujo');
+            if (btnDibujo) {
+                btnDibujo.dataset.numParte = data.num_parte || np;
+            }
+
             // Sincronizar Tarjeta 2: AQL
             const selectAqlMedible = document.getElementById('aql_medible');
             const selectAqlVisual = document.getElementById('aql_visual');
@@ -116,6 +126,9 @@ function cargarDatosNP() {
                 selectAqlVisual.value = (data.aql_visual !== null && data.aql_visual !== undefined && data.aql_visual !== '') 
                     ? parseFloat(data.aql_visual).toFixed(3) 
                     : '';
+            }
+            if (typeof actualizarResaltadoAql === 'function') {
+                actualizarResaltadoAql();
             }
 
             // Sincronizar Tarjeta 3: Reglas de Skip Lot
@@ -274,6 +287,7 @@ function guardarConfiguracion(event) {
             mostrarNotificacion('¡Configuración guardada exitosamente en la base de datos!', 'success');
             // Actualizar lista de autocompletado y estado
             cargarListaNPs();
+            cargarListaHerramientas();
             cargarProveedoresPorNP(numParte);
             const lblEstado = document.getElementById('estado-edicion');
             if (lblEstado) {
@@ -331,7 +345,13 @@ function agregarFilaCaracteristica(item = null) {
             <input type="text" class="tabla-input inp-menos" value="${escapeHtml(menosVal)}" placeholder="-0.005">
         </td>
         <td>
-            <input type="text" class="tabla-input inp-met" value="${escapeHtml(metVal)}" placeholder="Ej. VERNIER, MICROMETRO...">
+            <input type="text" 
+                   list="dl_herramientas" 
+                   class="tabla-input inp-met input-uppercase" 
+                   value="${escapeHtml(metVal ? metVal.toUpperCase() : '')}" 
+                   placeholder="Escriba o seleccione..." 
+                   autocomplete="off"
+                   oninput="this.value = this.value.toUpperCase()">
         </td>
         <td>
             <select class="tabla-select inp-cat">
@@ -434,7 +454,7 @@ function recolectarDatosTablaCaracteristicas() {
                 caracteristica: inpCaract.value.trim(),
                 mas: inpMas ? inpMas.value.trim() : '',
                 menos: inpMenos ? inpMenos.value.trim() : '',
-                met_inspeccion: inpMet ? inpMet.value.trim() : '',
+                met_inspeccion: inpMet ? inpMet.value.trim().toUpperCase() : '',
                 categoria: inpCat ? inpCat.value : 'MEDIBLE'
             });
         }
@@ -495,6 +515,27 @@ function cargarListaNPs() {
 }
 
 /**
+ * Carga la lista de herramientas de medición en el datalist para el método de inspección
+ */
+function cargarListaHerramientas() {
+    fetch('/modulo_principal/administrar-numeros-parte/api/herramientas/')
+        .then(response => response.json())
+        .then(data => {
+            const dl = document.getElementById('dl_herramientas');
+            if (!dl || !data.herramientas || !Array.isArray(data.herramientas)) return;
+            dl.innerHTML = '';
+            data.herramientas.forEach(h => {
+                if (h) {
+                    const opt = document.createElement('option');
+                    opt.value = h.toUpperCase();
+                    dl.appendChild(opt);
+                }
+            });
+        })
+        .catch(err => console.error('Error al cargar lista de herramientas de medición:', err));
+}
+
+/**
  * Carga los proveedores asociados a un Número de Parte específico
  * @param {string} np - Número de parte
  */
@@ -544,11 +585,25 @@ function limpiarFormulario() {
         lblEstado.classList.remove('activo');
     }
 
+    // Restablecer botón de dibujo
+    const btnDibujo = document.getElementById('btn-dibujo');
+    if (btnDibujo) {
+        delete btnDibujo.dataset.numParte;
+    }
+
     // Vaciar y reiniciar tabla de características con una fila
     poblarTablaCaracteristicas([]);
 
     // Restablecer Skip Lot
     toggleSkipLotCampos();
+
+    // Restablecer AQL y tabla interactiva si el módulo está cargado
+    if (typeof fijarObjetivoAql === 'function') {
+        fijarObjetivoAql('medible');
+    }
+    if (typeof actualizarResaltadoAql === 'function') {
+        actualizarResaltadoAql();
+    }
 
     mostrarNotificacion('Formulario reiniciado para nueva captura.', 'info');
     if (buscarNP) buscarNP.focus();
@@ -665,3 +720,77 @@ function escapeHtml(text) {
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#039;');
 }
+
+/**
+ * 5. VISUALIZACIÓN DE DIBUJO TÉCNICO (PLANO PDF)
+ * Replica exactamente el funcionamiento del módulo de inspección del auditor.
+ */
+function inicializarBotonDibujo() {
+    const btnDibujo = document.getElementById('btn-dibujo');
+    if (!btnDibujo) return;
+
+    btnDibujo.addEventListener('click', function () {
+        const urlBuscarInput = document.getElementById('url_buscar_dibujo');
+        const urlBuscar = urlBuscarInput ? urlBuscarInput.value : '/modulo_principal/inspeccion/buscar-dibujo/';
+
+        // Identificar el número de parte activo (desde dataset, campo general o buscador)
+        const npGeneral = document.getElementById('np_general');
+        const npBuscar = document.getElementById('buscar_num_parte');
+        const numParte = (btnDibujo.dataset.numParte || '') ||
+                         (npGeneral ? npGeneral.value.trim() : '') ||
+                         (npBuscar ? npBuscar.value.trim() : '');
+
+        if (!numParte) {
+            mostrarNotificacion('Por favor ingrese o seleccione un Número de Parte primero.', 'error');
+            if (npGeneral && !npGeneral.value.trim()) {
+                npGeneral.focus();
+            } else if (npBuscar && !npBuscar.value.trim()) {
+                npBuscar.focus();
+            }
+            return;
+        }
+
+        const contenidoOriginal = btnDibujo.innerHTML;
+        btnDibujo.disabled = true;
+        btnDibujo.innerHTML = `
+            <svg class="icono girando" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="12" y1="2" x2="12" y2="6"></line>
+                <line x1="12" y1="18" x2="12" y2="22"></line>
+                <line x1="4.93" y1="4.93" x2="7.76" y2="7.76"></line>
+                <line x1="16.24" y1="16.24" x2="19.07" y2="19.07"></line>
+                <line x1="2" y1="12" x2="6" y2="12"></line>
+                <line x1="18" y1="12" x2="22" y2="12"></line>
+                <line x1="4.93" y1="19.07" x2="7.76" y2="16.24"></line>
+                <line x1="16.24" y1="7.76" x2="19.07" y2="4.93"></line>
+            </svg>
+            Buscando...
+        `;
+
+        fetch(`${urlBuscar}?num_parte=${encodeURIComponent(numParte)}`)
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`Error en el servidor: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (data.status === 'success' && data.url) {
+                    mostrarNotificacion(`Abriendo plano de ${numParte}...`, 'success');
+                    window.open(data.url, '_blank');
+                } else {
+                    mostrarNotificacion(data.message || 'No se pudo identificar el archivo de dibujo para esta pieza.', 'error');
+                }
+            })
+            .catch(err => {
+                console.error('Error al buscar el dibujo:', err);
+                mostrarNotificacion('No se pudo identificar el archivo de dibujo para esta pieza.', 'error');
+            })
+            .finally(() => {
+                btnDibujo.disabled = false;
+                btnDibujo.innerHTML = contenidoOriginal;
+            });
+    });
+}
+
+// NOTA: La lógica de la Tarjeta 2 (Criterios AQL y Plan de Muestreo C=0)
+// fue modularizada en su propio archivo: tabla_aql.js

@@ -11,6 +11,7 @@ urlpatterns = [
     path('administrar-numeros-parte/api/nps/', views_adm_numparte.api_get_nps, name='api_get_nps'),
     path('administrar-numeros-parte/api/proveedores/', views_adm_numparte.api_get_proveedores, name='api_get_proveedores'),
     path('administrar-numeros-parte/api/detalles-np/', views_adm_numparte.api_get_detalles_np, name='api_get_detalles_np'),
+    path('administrar-numeros-parte/api/herramientas/', views_adm_numparte.api_get_herramientas, name='api_get_herramientas'),
     path('administrar-numeros-parte/api/guardar-np/', views_adm_numparte.api_guardar_np, name='api_guardar_np'),
     path('administrar-numeros-parte/api/eliminar-np/', views_adm_numparte.api_eliminar_np, name='api_eliminar_np'),
     path('inspeccion/<int:id_principal>/',views_inspeccion.inspeccion_view, name='inspeccion'),
