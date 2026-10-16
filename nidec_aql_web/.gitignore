@@ -1,0 +1,51 @@
+# =============================================================================
+# NIDEC MOTORES REYNOSA - CONTROL CALIDAD AQL
+# .gitignore para proyectos Django / Python en Windows
+# =============================================================================
+
+# --- Python y Compilación de Bytecode ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# --- Entornos Virtuales ---
+entorno_aql/
+venv/
+env/
+ENV/
+.venv/
+
+# --- Variables de Entorno y Secretos ---
+.env
+.env.*
+!.env.example
+
+# --- Archivos Estáticos Recolectados en Producción ---
+staticfiles/
+media/
+
+# --- Archivos de Base de Datos y Respaldos Locales ---
+*.sqlite3
+*.db
+*.sql
+*.dump
+
+# --- Archivos de Log y Temporales ---
+*.log
+*.tmp
+*.bak
+
+# --- Archivos del Sistema Operativo ---
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+
+# --- Configuración de Editores e IDEs ---
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+

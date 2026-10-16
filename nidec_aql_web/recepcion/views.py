@@ -240,7 +240,8 @@ def panel_recepcion_view(request):
     if busqueda:
         registros_qs = registros_qs.filter(
             models.Q(Item__icontains=busqueda) | 
-            models.Q(Supplier__icontains=busqueda)
+            models.Q(Supplier__icontains=busqueda) |
+            models.Q(s_transaction__icontains=busqueda)
         )
 
     if filtro_prioridad in ['1', '2']:
@@ -307,6 +308,10 @@ def api_actualizar_material(request):
             'supplier': 'Supplier',
             'Prioridad': 'Prioridad',
             'prioridad': 'Prioridad',
+            's_transaction': 's_transaction',
+            'transaction': 's_transaction',
+            'Transaction': 's_transaction',
+            'STransaction': 's_transaction',
         }
 
         if campo not in campos_permitidos:
@@ -357,6 +362,9 @@ def api_actualizar_material(request):
 
         elif nombre_campo_modelo == 'Supplier':
             valor_limpio = str(nuevo_valor or '').strip()[:60]
+
+        elif nombre_campo_modelo == 's_transaction':
+            valor_limpio = str(nuevo_valor or '').strip()[:20]
 
         # Actualización atómica en base de datos
         filas_afectadas = MaterialInspec.objects.filter(pk=material_id).update(

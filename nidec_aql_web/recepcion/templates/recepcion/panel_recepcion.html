@@ -149,7 +149,7 @@
             <!-- Barra de herramientas: Búsqueda y Filtros -->
             <div class="tabla-toolbar">
                 <form method="GET" action="{% url 'recepcion:panel' %}" class="toolbar-filtros">
-                    <input type="text" name="q" value="{{ busqueda }}" placeholder="Buscar por Item o Proveedor..." class="input-buscar">
+                    <input type="text" name="q" value="{{ busqueda }}" placeholder="Buscar por Item, Proveedor o Transacción..." class="input-buscar">
 
                     <select name="prioridad" class="select-filtro">
                         <option value="">Todas las Prioridades</option>
@@ -183,6 +183,7 @@
                         <tr>
                             <th style="width: 80px;">ID</th>
                             <th style="width: 180px;">ITEM (NÚMERO DE PARTE)</th>
+                            <th style="width: 140px;">TRANSACTION</th>
                             <th style="width: 120px; text-align: right;">CANTIDAD</th>
                             <th style="width: 100px;">UOM</th>
                             <th>PROVEEDOR</th>
@@ -207,6 +208,16 @@
                                        data-campo="Item"
                                        value="{{ reg.Item }}"
                                        title="Clic para editar Item. Presione Enter para guardar.">
+                            </td>
+
+                            <!-- TRANSACTION (Editable Inline) -->
+                            <td>
+                                <input type="text"
+                                       class="input-inline-editable"
+                                       data-id="{{ reg.id }}"
+                                       data-campo="s_transaction"
+                                       value="{{ reg.s_transaction|default:'Receive' }}"
+                                       title="Clic para editar Transacción. Presione Enter para guardar.">
                             </td>
 
                             <!-- CANTIDAD (Editable Inline) -->
@@ -261,7 +272,7 @@
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="8" style="text-align: center; padding: 40px; color: #94a3b8;">
+                            <td colspan="9" style="text-align: center; padding: 40px; color: #94a3b8;">
                                 No se encontraron registros de materiales en inspección.
                                 <br>
                                 <span style="font-size: 13px;">Suba un archivo de Excel en la sección superior para comenzar.</span>

@@ -1,0 +1,32 @@
+# =============================================================================
+# NIDEC MOTORES REYNOSA - AQL PROYECT 2026
+# .gitignore para la raíz del repositorio
+# =============================================================================
+
+# Entorno Virtual
+entorno_aql/
+venv/
+.venv/
+
+# Python Bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Secretos y Entorno
+.env
+!.env.example
+
+# Estáticos recolectados
+staticfiles/
+
+# Logs y Temporales
+*.log
+*.tmp
+*.bak
+
+# SO
+Thumbs.db
+Desktop.ini
+.DS_Store
+

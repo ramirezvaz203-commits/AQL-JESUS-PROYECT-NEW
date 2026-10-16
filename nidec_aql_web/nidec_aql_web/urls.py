@@ -1,28 +1,30 @@
 """
-URL configuration for nidec_aql_web project.
-
-The `urlpatterns` list routes URLs to views. For more information please see:
-    https://docs.djangoproject.com/en/6.1/topics/http/urls/
-Examples:
-Function views
-    1. Add an import:  from my_app import views
-    2. Add a URL to urlpatterns:  path('', views.home, name='home')
-Class-based views
-    1. Add an import:  from other_app.views import Home
-    2. Add a URL to urlpatterns:  path('', Home.as_view(), name='home')
-Including another URLconf
-    1. Import the include() function: from django.urls import include, path
-    2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
+=============================================================================
+NIDEC MOTORES REYNOSA - SISTEMA DE CONTROL DE CALIDAD AQL
+Rutas Principales del Proyecto (Root URLconf)
+=============================================================================
 """
-from django import views
+
 from django.contrib import admin
-from django.urls import include, path 
+from django.urls import include, path
+
 urlpatterns = [
+    # Panel de administración de Django
     path('admin/', admin.site.urls),
+
+    # Menú Principal y Navegación Central
     path('', include('main.urls')),
-    path('listado/', include('listado.urls')),
-    path('modulo_principal/', include('modulo_principal.urls')),
-    path('registro_inspeccion/', include('registro_inspeccion.urls')),
+
+    # Módulo de Recepción e Importación de Almacén (Excel y Priorización)
     path('recepcion/', include('recepcion.urls')),
+
+    # Cola de Materiales para Inspección de Auditores
+    path('listado/', include('listado.urls')),
+
+    # Módulo Principal: Muestreo AQL C=0, Medición, Planos PDF y Etiquetas
+    path('modulo_principal/', include('modulo_principal.urls')),
+
+    # Historial y Trazabilidad de Inspecciones Concluidas
+    path('registro_inspeccion/', include('registro_inspeccion.urls')),
 ]
 
