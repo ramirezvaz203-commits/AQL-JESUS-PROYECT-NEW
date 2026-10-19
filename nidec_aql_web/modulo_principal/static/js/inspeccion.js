@@ -1,3 +1,10 @@
+/**
+ * ==============================================================================
+ * NIDEC MOTORES REYNOSA - ESTACIÓN DE INSPECCIÓN AQL
+ * Lógica Frontend: Candado de Validación, Iframes y Dictamen de Cierre
+ * ==============================================================================
+ */
+
 document.addEventListener('DOMContentLoaded', function () {
     // 1. Capturamos los elementos de entrada y botones
     const inputLote = document.getElementById('no_lote');
@@ -17,23 +24,32 @@ document.addEventListener('DOMContentLoaded', function () {
 
     let caractSeleccionada = null;
 
-    // --- PASO 1: EL CANDADO DE SEGURIDAD ---
+    // --- PASO 1: EL CANDADO DE SEGURIDAD OPERATIVO ---
     function validarCandado() {
-        if (inputLote && inputLote.value.trim() !== '' &&
-            selectUom && selectUom.value !== '' &&
-            caractSeleccionada !== null) {
+        const loteValido = inputLote && inputLote.value.trim() !== '';
+        const uomValido = selectUom && selectUom.value !== '';
+        const caractValida = caractSeleccionada !== null;
+
+        if (loteValido && uomValido && caractValida) {
             btnIniciar.disabled = false;
             btnIniciar.classList.add('activo');
+            btnIniciar.innerHTML = `<span>▶</span> Iniciar Verificación: <strong>${caractSeleccionada.nombre}</strong>`;
         } else {
             btnIniciar.disabled = true;
             btnIniciar.classList.remove('activo');
+            let mensajePendiente = "Complete Lote, UOM y seleccione característica";
+            if (!loteValido) mensajePendiente = "Ingrese el No. de Lote físico";
+            else if (!uomValido) mensajePendiente = "Seleccione la Unidad de Medida (UOM)";
+            else if (!caractValida) mensajePendiente = "Seleccione una característica de la lista";
+
+            btnIniciar.innerHTML = `<span>🔒</span> ${mensajePendiente}`;
         }
     }
 
     if (inputLote) inputLote.addEventListener('input', validarCandado);
     if (selectUom) selectUom.addEventListener('change', validarCandado);
 
-    // --- BOTÓN DE DIBUJO (ABRIR PDF) ---
+    // --- BOTÓN DE DIBUJO TÉCNICO (ABRIR PDF DESDE RED UNC) ---
     const btnDibujo = document.getElementById('btn-dibujo');
     if (btnDibujo) {
         btnDibujo.addEventListener('click', function () {
@@ -41,13 +57,13 @@ document.addEventListener('DOMContentLoaded', function () {
             const numParte = btnDibujo.dataset.numParte || '';
 
             if (!urlBuscar || !numParte) {
-                alert("No se pudo identificar el numero de parte");
+                alert("No se pudo identificar el número de parte para buscar el plano.");
                 return;
             }
 
-            const textoOriginal = btnDibujo.textContent;
+            const textoOriginal = btnDibujo.innerHTML;
             btnDibujo.disabled = true;
-            btnDibujo.textContent = "Buscando...";
+            btnDibujo.innerHTML = `<span>⏳</span> Buscando plano...`;
 
             fetch(`${urlBuscar}?num_parte=${encodeURIComponent(numParte)}`)
                 .then(response => response.json())
@@ -55,16 +71,16 @@ document.addEventListener('DOMContentLoaded', function () {
                     if (data.status === 'success' && data.url) {
                         window.open(data.url, '_blank');
                     } else {
-                        alert(data.message || "No se pudo identificar el numero de parte");
+                        alert(data.message || "No se encontró plano técnico disponible para este número de parte.");
                     }
                 })
                 .catch(err => {
                     console.error("Error al buscar el dibujo:", err);
-                    alert("No se pudo identificar el numero de parte");
+                    alert("Error de conexión al consultar el servidor de planos.");
                 })
                 .finally(() => {
                     btnDibujo.disabled = false;
-                    btnDibujo.textContent = textoOriginal;
+                    btnDibujo.innerHTML = textoOriginal;
                 });
         });
     }
@@ -73,12 +89,12 @@ document.addEventListener('DOMContentLoaded', function () {
     if (listaCaracteristicas) {
         listaCaracteristicas.addEventListener('click', function (e) {
             const item = e.target.closest('.item-caracteristica');
-            if (item) {
-                // Quitar fondo verde al anterior y ponérselo al actual
+            if (item && !item.classList.contains('evaluada')) {
+                // Quitar selección a las demás
                 document.querySelectorAll('.item-caracteristica').forEach(el => el.classList.remove('seleccionado'));
                 item.classList.add('seleccionado');
 
-                // Extraer los datos guardados en el HTML
+                // Extraer datos configurados en el dataset HTML
                 caractSeleccionada = {
                     id: item.dataset.id,
                     nombre: item.dataset.nombre,
@@ -92,49 +108,51 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // --- PASO 3: INICIAR VERIFICACIÓN (CARGAR EL IFRAME CORRECTO) ---
+    // --- PASO 3: INICIAR VERIFICACIÓN (CARGAR EL IFRAME CORRESPONDIENTE) ---
     if (btnIniciar) {
         btnIniciar.addEventListener('click', function () {
-            // Ocultamos la lista para dar espacio al Iframe
+            if (!caractSeleccionada) return;
+
+            // Ocultamos la lista para desplegar el frame de captura
             if (contenedorLista) contenedorLista.classList.add('oculto');
 
             const idPrincipal = hiddenIdPrincipal ? hiddenIdPrincipal.value : '';
-
-            // NUEVO: Leemos las rutas exactas calculadas por Django desde el HTML
             const urlBaseMedicion = document.getElementById('url_medicion').value;
             const urlBaseVisual = document.getElementById('url_visual').value;
 
             // EVALUACIÓN: ¿ES MEDIBLE O VISUAL?
             if (caractSeleccionada.categoria === 'MEDIBLE') {
                 const muestra = document.getElementById('muestra_medible_val').value || 1;
-
                 const params = `?id_caract=${caractSeleccionada.id}&id_principal=${idPrincipal}&nombre=${encodeURIComponent(caractSeleccionada.nombre)}&min=${caractSeleccionada.min}&max=${caractSeleccionada.max}&muestra=${muestra}&metodo=${encodeURIComponent(caractSeleccionada.metodo || 'N/A')}`;
 
-                // Concatenamos la ruta dinámica con los parámetros
                 iframeMedicion.src = urlBaseMedicion + params;
                 iframeMedicion.classList.remove('oculto');
-
             } else {
                 const muestra = document.getElementById('muestra_visual_val') ? document.getElementById('muestra_visual_val').value : 1;
-
                 const params = `?id_caract=${caractSeleccionada.id}&id_principal=${idPrincipal}&nombre=${encodeURIComponent(caractSeleccionada.nombre)}&muestra=${muestra}&metodo=${encodeURIComponent(caractSeleccionada.metodo || 'N/A')}`;
 
-                // Concatenamos la ruta dinámica con los parámetros
                 iframeVisual.src = urlBaseVisual + params;
                 iframeVisual.classList.remove('oculto');
             }
         });
     }
 
-    // --- PASO 4: FUNCIONES GLOBALES PARA COMUNICARSE CON LOS IFRAMES ---
-
-    // Esta función la ejecutará el Iframe cuando una pieza salga defectuosa
+    // --- PASO 4: COMUNICACIÓN BIDIRECCIONAL CON LOS IFRAMES ---
     window.actualizarContadores = function (malosMedibles, malosVisuales) {
-        if (spanMedibles) spanMedibles.textContent = malosMedibles;
-        if (spanVisuales) spanVisuales.textContent = malosVisuales;
+        if (spanMedibles) {
+            spanMedibles.textContent = malosMedibles;
+            if (parseInt(malosMedibles, 10) > 0) {
+                spanMedibles.style.color = '#dc2626';
+            }
+        }
+        if (spanVisuales) {
+            spanVisuales.textContent = malosVisuales;
+            if (parseInt(malosVisuales, 10) > 0) {
+                spanVisuales.style.color = '#dc2626';
+            }
+        }
     };
 
-    // Esta función la ejecutará el Iframe cuando termine de medir toda la muestra
     window.cerrarPanel = function () {
         iframeMedicion.classList.add('oculto');
         iframeVisual.classList.add('oculto');
@@ -143,19 +161,28 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (contenedorLista) contenedorLista.classList.remove('oculto');
 
-        // 1. Marcamos la característica como "evaluada" usando una clase de control
+        // Marcar la característica actual como completada
         const itemActivo = document.querySelector('.item-caracteristica.seleccionado');
         if (itemActivo) {
-            itemActivo.style.opacity = '0.5';
-            itemActivo.style.pointerEvents = 'none';
             itemActivo.classList.remove('seleccionado');
-            itemActivo.classList.add('evaluada'); // <--- Clase clave para contar
+            itemActivo.classList.add('evaluada');
+            // Añadir marca visual de completado
+            const badgeExistente = itemActivo.querySelector('.cat-completada');
+            if (!badgeExistente) {
+                const badge = document.createElement('span');
+                badge.className = 'categoria-badge cat-completada';
+                badge.style.backgroundColor = '#dcfce7';
+                badge.style.color = '#15803d';
+                badge.textContent = '✔ EVALUADA';
+                const itemTop = itemActivo.querySelector('.item-top');
+                if (itemTop) itemTop.appendChild(badge);
+            }
         }
 
         caractSeleccionada = null;
         validarCandado();
 
-        // 2. ESCANEO DE CIERRE: ¿Ya evaluó el 100% de la lista?
+        // Escaneo: ¿Se evaluaron todas las características configuradas?
         const totalCaracteristicas = document.querySelectorAll('.item-caracteristica').length;
         const evaluadasTotales = document.querySelectorAll('.item-caracteristica.evaluada').length;
 
@@ -164,13 +191,12 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     };
 
-    // 3. FUNCIÓN DE CIERRE FINAL
+    // --- PASO 5: CIERRE DEFINITIVO Y MODALES DE LOTE ACEPTADO O RECHAZADO ---
     function ejecutarCierreInspeccion() {
-        const urlGuardarFinal = "{% url 'modulo_principal:guardar_final' %}"; // Asegúrate de tener este input hidden o pasarlo como variable global
         const idPrincipal = document.getElementById('id_principal').value;
         const urlDictamen = document.getElementById('url_dictamen').value;
         const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
-        const inputLote = document.getElementById('no_lote').value;
+        const inputLoteVal = document.getElementById('no_lote').value;
 
         const formData = new FormData();
         formData.append('id_principal', idPrincipal);
@@ -183,14 +209,16 @@ document.addEventListener('DOMContentLoaded', function () {
             .then(response => response.json())
             .then(data => {
                 if (data.status === 'success') {
-                    // Llenar datos de la ventana modal
-                    document.getElementById('rep-lote').textContent = inputLote;
+                    // 1. Llenar datos de la cabecera del reporte
+                    document.getElementById('rep-lote').textContent = inputLoteVal || 'SIN-LOTE';
                     document.getElementById('rep-ppm-med').value = data.malos_medibles;
                     document.getElementById('rep-ppm-vis').value = data.malos_visuales;
                     document.getElementById('rep-totales').value = data.total_defectos;
 
                     const cartel = document.getElementById('cartel-veredicto');
                     const texto = document.getElementById('texto-veredicto');
+                    const textoSub = document.getElementById('texto-veredicto-sub');
+                    const icono = document.getElementById('cartel-icono');
                     const camposRechazo = document.getElementById('campos-rechazo');
                     const seccionEtiquetas = document.getElementById('seccion-etiquetas');
                     const btnFinal = document.getElementById('btn-accion-final');
@@ -198,27 +226,56 @@ document.addEventListener('DOMContentLoaded', function () {
 
                     btnFinal.disabled = false;
                     btnFinal.classList.add('activo');
-                    btnFinal.textContent = 'Guardar y Finalizar';
 
                     if (alertaImpresion) {
                         alertaImpresion.className = 'alerta-impresion oculto';
                         alertaImpresion.textContent = '';
                     }
 
-                    // Aplicar estilos según dictamen
+                    // 2. Personalización según veredicto (Aceptado o Rechazado)
                     if (data.veredicto === 'RECHAZADO') {
                         cartel.className = 'cartel-estado cartel-rechazado';
                         texto.textContent = 'LOTE RECHAZADO';
+                        if (textoSub) {
+                            textoSub.textContent = 'Se detectaron defectos críticos que superan el umbral militar C=0.';
+                        }
+                        if (icono) icono.textContent = '✖';
+                        
                         camposRechazo.classList.remove('oculto');
                         if (seccionEtiquetas) seccionEtiquetas.classList.add('oculto');
+
+                        btnFinal.style.background = 'linear-gradient(135deg, #b91c1c 0%, #dc2626 100%)';
+                        btnFinal.innerHTML = `
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <line x1="15" y1="9" x2="9" y2="15"></line>
+                                <line x1="9" y1="9" x2="15" y2="15"></line>
+                            </svg>
+                            Registrar Rechazo y Concluir
+                        `;
                     } else {
                         cartel.className = 'cartel-estado cartel-aceptado';
                         texto.textContent = 'LOTE ACEPTADO';
+                        if (textoSub) {
+                            textoSub.textContent = 'El lote cumple al 100% con los criterios de calidad y muestreo militar C=0.';
+                        }
+                        if (icono) icono.textContent = '✔';
+
                         camposRechazo.classList.add('oculto');
                         if (seccionEtiquetas) seccionEtiquetas.classList.remove('oculto');
+
+                        btnFinal.style.background = 'linear-gradient(135deg, #15803d 0%, #16a34a 100%)';
+                        btnFinal.innerHTML = `
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                                <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                                <polyline points="7 3 7 8 15 8"></polyline>
+                            </svg>
+                            Guardar Dictamen y Concluir Lote
+                        `;
                     }
 
-                    // Configurar botones de cantidad de etiquetas
+                    // 3. Configuración del Stepper de Cantidad de Etiquetas
                     const cantInput = document.getElementById('cant-etiquetas');
                     const btnRestar = document.getElementById('btn-restar-etiqueta');
                     const btnSumar = document.getElementById('btn-sumar-etiqueta');
@@ -236,7 +293,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         };
                     }
 
-                    // Configurar botón independiente de Impresión Zebra
+                    // 4. Impresión de Etiquetas Físicas Zebra
                     const btnImprimir = document.getElementById('btn-imprimir-etiqueta');
                     const urlImprimirEl = document.getElementById('url_imprimir_etiqueta');
 
@@ -247,7 +304,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
                             btnImprimir.disabled = true;
                             const textoOriginal = btnImprimir.innerHTML;
-                            btnImprimir.innerHTML = '⏳ Enviando...';
+                            btnImprimir.innerHTML = `<span>⏳</span> Enviando a Zebra...`;
 
                             if (alertaImpresion) {
                                 alertaImpresion.className = 'alerta-impresion oculto';
@@ -255,7 +312,7 @@ document.addEventListener('DOMContentLoaded', function () {
                             }
 
                             const formDataPrint = new FormData();
-                            formDataPrint.append('lote', inputLote);
+                            formDataPrint.append('lote', inputLoteVal);
                             formDataPrint.append('cantidad', cantidad);
 
                             fetch(urlImprimir, {
@@ -285,30 +342,28 @@ document.addEventListener('DOMContentLoaded', function () {
                                     if (alertaImpresion) {
                                         alertaImpresion.classList.remove('oculto');
                                         alertaImpresion.className = 'alerta-impresion error';
-                                        alertaImpresion.textContent = '✖ Error de comunicación al intentar enviar la impresión.';
+                                        alertaImpresion.textContent = '✖ Error de comunicación con la impresora Zebra.';
                                     }
                                 });
                         };
                     }
 
-                    // Botón para Guardar en Base de Datos y Finalizar
+                    // 5. Botón de Guardado Definitivo en Base de Datos
                     btnFinal.onclick = function () {
-                        btnFinal.disabled = true; // Prevenir doble clic
+                        btnFinal.disabled = true;
+                        btnFinal.innerHTML = `<span>⏳</span> Guardando en base de datos...`;
 
-                        // 1. Preparar datos a guardar
                         const formDataCierre = new FormData();
                         formDataCierre.append('id_principal', idPrincipal);
-                        formDataCierre.append('lote', inputLote);
+                        formDataCierre.append('lote', inputLoteVal);
                         formDataCierre.append('estado', data.veredicto);
 
-                        // Si es rechazado, extraemos los textos de las cajas
                         if (data.veredicto === 'RECHAZADO') {
-                            formDataCierre.append('num_or', document.getElementById('input-or') ? document.getElementById('input-or').value : '');
-                            formDataCierre.append('num_scar', document.getElementById('input-scar') ? document.getElementById('input-scar').value : '');
-                            formDataCierre.append('num_desviacion', document.getElementById('input-desviacion') ? document.getElementById('input-desviacion').value : '');
+                            formDataCierre.append('num_or', document.getElementById('input-or') ? document.getElementById('input-or').value.trim() : '');
+                            formDataCierre.append('num_scar', document.getElementById('input-scar') ? document.getElementById('input-scar').value.trim() : '');
+                            formDataCierre.append('num_desviacion', document.getElementById('input-desviacion') ? document.getElementById('input-desviacion').value.trim() : '');
                         }
 
-                        // 2. Enviar a la base de datos para cierre definitivo
                         const urlGuardar = document.getElementById('url_guardar_cierre').value;
 
                         fetch(urlGuardar, {
@@ -319,22 +374,26 @@ document.addEventListener('DOMContentLoaded', function () {
                             .then(res => res.json())
                             .then(resData => {
                                 if (resData.status === 'success') {
-                                    // Redirigir a la página de Historial (tblrec_registros)
+                                    // Redirigir a la vista de historial de inspecciones
                                     window.location.href = resData.url_redireccion;
                                 } else {
-                                    alert("Error al guardar el registro en la base de datos.");
+                                    alert("Error al guardar el cierre del lote: " + (resData.message || 'Error desconocido'));
                                     btnFinal.disabled = false;
                                 }
                             })
                             .catch(err => {
-                                alert("Error de red al guardar el registro.");
+                                alert("Error de conexión al persistir el registro.");
                                 btnFinal.disabled = false;
                             });
                     };
 
-                    // Desplegar la ventana flotante
+                    // Mostrar modal
                     document.getElementById('modal-veredicto').classList.remove('oculto');
                 }
+            })
+            .catch(err => {
+                console.error("Error al obtener dictamen:", err);
+                alert("Error de comunicación al calcular el dictamen final.");
             });
     }
 });

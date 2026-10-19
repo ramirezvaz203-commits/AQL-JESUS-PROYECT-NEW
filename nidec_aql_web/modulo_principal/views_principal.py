@@ -25,4 +25,16 @@ def prioridades_asignadas_view(request):
                 'Prioridad': original.Prioridad           # De la BD
             })
     inspecciones_pendientes.reverse()  # Para mostrar primero las más recientes
-    return render(request, 'modulo_principal/prioridades_asignadas.html',{'inspecciones_pendientes': inspecciones_pendientes})
+    
+    # Métricas para las tarjetas informativas superiores
+    total_pendientes = len(inspecciones_pendientes)
+    total_urgentes = sum(1 for x in inspecciones_pendientes if x.get('Prioridad') == 1)
+    total_normales = sum(1 for x in inspecciones_pendientes if x.get('Prioridad') != 1)
+
+    context = {
+        'inspecciones_pendientes': inspecciones_pendientes,
+        'total_pendientes': total_pendientes,
+        'total_urgentes': total_urgentes,
+        'total_normales': total_normales,
+    }
+    return render(request, 'modulo_principal/prioridades_asignadas.html', context)

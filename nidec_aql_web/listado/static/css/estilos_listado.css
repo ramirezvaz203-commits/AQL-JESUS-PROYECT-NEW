@@ -1,65 +1,330 @@
-/* --- TUS ESTILOS ORIGINALES --- */
-body { font-family: Arial, sans-serif; margin: 0; display: flex; height: 100vh; background-color: #ffffff; }
-.columna-izquierda { width: 35%; border-right: 2px solid #ccc; overflow-y: auto; padding: 10px 20px; }
-.columna-izquierda h3, .columna-izquierda h4 { color: #333; text-align: center; }
-.tabla-listado { width: 100%; border-collapse: collapse; font-size: 14px; text-align: center; }
-.tabla-listado th { background-color: #008000; color: white; padding: 8px; }
-.tabla-listado td { padding: 10px; border-bottom: 1px solid #eee; }
-.fila-item { cursor: pointer; transition: background-color 0.2s; }
-.fila-item:nth-child(even) { background-color: #e6ffe6; }
-.fila-item:hover { background-color: #ccffcc; }
-.columna-derecha { width: 65%; padding: 40px; display: flex; flex-direction: column; align-items: center; }
-.formulario-contenedor { width: 100%; max-width: 550px; }
-.fila-campos { display: flex; align-items: center; margin-bottom: 5px; gap: 10px; }
-.fila-campos label { font-size: 16px; color: #333; width: 60px; text-align: right; margin-right: 5px;}
-.fila-campos input { font-size: 15px; padding: 4px; border: 1px solid #008000; color: #333; flex: 1; }
-.input-readonly { background-color: #f9f9f9; pointer-events: none; }
-.tabla-confirmacion { width: 100%; margin-top: 20px; border-collapse: collapse; text-align: center; }
-.tabla-confirmacion th { background-color: #008000; color: white; padding: 5px; border: 1px solid #006600;}
-.tabla-confirmacion td { padding: 8px; background-color: #e6ffe6; border: 1px solid #008000; }
-.tabla-confirmacion input { width: 90%; border: 2px solid #333; padding: 4px; font-size: 15px; text-align: center; }
-.tooltip-ayuda { cursor: help; font-size: 14px; background: white; color: #008000; border-radius: 50%; padding: 0 4px; margin-left: 5px; font-weight: bold; }
-.btn-nuevo { background-color: #2e602e; color: white; padding: 6px 15px; border: none; font-size: 14px; font-weight: bold; cursor: pointer; float: right; margin-top: 5px; }
-.btn-nuevo:hover { background-color: #1a4f1a; }
-.btn-guardar { background-color: #1a4f1a; color: white; padding: 10px 40px; border: none; font-size: 18px; cursor: pointer; font-weight: bold; margin-top: 50px; display: block; margin-left: auto; margin-right: auto; clear: both; }
-.btn-guardar:hover { background-color: #0d2b0d; }
-.btn-volver { background-color: #666; color: white; padding: 8px 15px; border: none; font-size: 14px; font-weight: bold; cursor: pointer; margin-bottom: 4px; width: 100%; text-align: left; transition: background-color 0.2s; }
-.btn-volver:hover { background-color: #333; }
+/* =============================================================================
+   NIDEC MOTORES REYNOSA - LISTADO DE ASIGNACIÓN PARA AUDITORES
+   Estilos Corporativos Nidec AQL
+   ============================================================================= */
 
-/* --- NUEVOS ESTILOS PARA EL MODAL --- */
+:root {
+    --nidec-green: #008000;
+    --nidec-green-dark: #005500;
+    --nidec-green-light: #f0fdf4;
+    --urgent-red: #dc2626;
+    --urgent-bg: #fef2f2;
+    --border-subtle: #e2e8f0;
+    --text-primary: #0f172a;
+    --text-secondary: #64748b;
+    --bg-canvas: #f8fafc;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    margin: 0;
+    display: flex;
+    height: 100vh;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+}
+
+/* Columna Izquierda: Listado de Materiales */
+.columna-izquierda {
+    width: 38%;
+    border-right: 1px solid var(--border-subtle);
+    background-color: #ffffff;
+    overflow-y: auto;
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.btn-volver {
+    background: #f1f5f9;
+    color: #334155;
+    padding: 10px 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    width: 100%;
+    text-align: left;
+    transition: all 0.2s ease;
+}
+
+.btn-volver:hover {
+    background-color: #e2e8f0;
+    color: #0f172a;
+}
+
+.columna-izquierda h4 {
+    margin: 4px 0 0;
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.tabla-listado {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+    text-align: left;
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.tabla-listado th {
+    background-color: #f8fafc;
+    color: #475569;
+    font-size: 11.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 10px 12px;
+    border-bottom: 2px solid var(--border-subtle);
+}
+
+.tabla-listado td {
+    padding: 10px 12px;
+    border-bottom: 1px solid #f1f5f9;
+    vertical-align: middle;
+}
+
+.fila-item {
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.fila-item:hover {
+    background-color: #f0fdf4 !important;
+}
+
+/* Columna Derecha: Detalle y Captura de Auditor */
+.columna-derecha {
+    width: 62%;
+    padding: 30px 40px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    overflow-y: auto;
+}
+
+.formulario-contenedor {
+    width: 100%;
+    max-width: 580px;
+    background: #ffffff;
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    padding: 28px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.fila-campos {
+    display: flex;
+    align-items: center;
+    margin-bottom: 12px;
+    gap: 12px;
+}
+
+.fila-campos label {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-secondary);
+    width: 70px;
+    text-align: right;
+    text-transform: uppercase;
+}
+
+.fila-campos input {
+    font-size: 14px;
+    font-family: inherit;
+    padding: 8px 12px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 6px;
+    color: var(--text-primary);
+    flex: 1;
+    outline: none;
+    transition: border-color 0.2s ease;
+}
+
+.fila-campos input:focus {
+    border-color: var(--nidec-green);
+}
+
+.input-readonly {
+    background-color: #f8fafc !important;
+    color: #475569 !important;
+    pointer-events: none;
+}
+
+/* Tabla de confirmación de auditor */
+.tabla-confirmacion {
+    width: 100%;
+    margin-top: 24px;
+    border-collapse: collapse;
+    text-align: center;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--border-subtle);
+}
+
+.tabla-confirmacion th {
+    background-color: #f8fafc;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+    padding: 10px;
+    border-bottom: 2px solid var(--border-subtle);
+}
+
+.tabla-confirmacion td {
+    padding: 12px;
+    background-color: #ffffff;
+}
+
+.tabla-confirmacion input {
+    width: 90%;
+    border: 2px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 8px;
+    font-size: 15px;
+    font-weight: 700;
+    text-align: center;
+    outline: none;
+    transition: border-color 0.2s ease;
+}
+
+.tabla-confirmacion input:focus {
+    border-color: var(--nidec-green);
+    box-shadow: 0 0 0 3px rgba(0, 128, 0, 0.15);
+}
+
+.tooltip-ayuda {
+    cursor: help;
+    font-size: 12px;
+    background: #e2e8f0;
+    color: #475569;
+    border-radius: 50%;
+    padding: 2px 6px;
+    margin-left: 4px;
+    font-weight: bold;
+}
+
+.btn-nuevo {
+    background-color: #f1f5f9;
+    color: #334155;
+    padding: 8px 16px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    float: right;
+    margin-top: 10px;
+    transition: all 0.2s ease;
+}
+
+.btn-nuevo:hover {
+    background-color: #e2e8f0;
+}
+
+.btn-guardar {
+    background: linear-gradient(135deg, #008000 0%, #006000 100%);
+    color: white;
+    padding: 12px 36px;
+    border: none;
+    border-radius: 8px;
+    font-size: 16px;
+    cursor: pointer;
+    font-weight: 800;
+    margin-top: 36px;
+    display: block;
+    margin-left: auto;
+    margin-right: auto;
+    clear: both;
+    box-shadow: 0 4px 10px rgba(0, 128, 0, 0.3);
+    transition: all 0.2s ease;
+}
+
+.btn-guardar:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 14px rgba(0, 128, 0, 0.4);
+}
+
+/* Modales */
 .modal-fondo {
-    display: none; /* Oculto por defecto */
+    display: none;
     position: fixed;
-    top: 0; left: 0;
-    width: 100%; height: 100%;
-    background: rgba(0,0,0,0.6);
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(15, 23, 42, 0.7);
+    backdrop-filter: blur(4px);
     justify-content: center;
     align-items: center;
     z-index: 1000;
 }
+
 .modal-contenido {
-    background: white;
-    padding: 30px;
-    border-radius: 8px;
+    background: #ffffff;
+    padding: 32px;
+    border-radius: 14px;
     text-align: center;
-    box-shadow: 0 4px 15px rgba(0,0,0,0.2);
-    max-width: 450px;
-    width: 100%;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);
+    max-width: 480px;
+    width: 90%;
+    border: 1px solid var(--border-subtle);
+    animation: modalPop 0.25s ease;
 }
+
+@keyframes modalPop {
+    from { opacity: 0; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+}
+
 .modal-botones {
     display: flex;
-    justify-content: space-around;
-    margin-top: 25px;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 24px;
+    flex-wrap: wrap;
 }
+
 .btn-modal {
-    padding: 10px 15px;
+    padding: 10px 18px;
     border: none;
-    font-size: 15px;
-    font-weight: bold;
+    font-size: 14px;
+    font-weight: 700;
     cursor: pointer;
-    border-radius: 4px;
+    border-radius: 6px;
+    transition: all 0.2s ease;
 }
-.btn-gris { background-color: #666; color: white; }
-.btn-gris:hover { background-color: #444; }
-.btn-verde { background-color: #008000; color: white; }
-.btn-verde:hover { background-color: #005500; }
+
+.btn-gris {
+    background-color: #f1f5f9;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+}
+
+.btn-gris:hover {
+    background-color: #e2e8f0;
+}
+
+.btn-verde {
+    background: linear-gradient(135deg, #008000 0%, #006000 100%);
+    color: white;
+    box-shadow: 0 2px 6px rgba(0, 128, 0, 0.3);
+}
+
+.btn-verde:hover {
+    box-shadow: 0 4px 10px rgba(0, 128, 0, 0.4);
+    transform: translateY(-1px);
+}

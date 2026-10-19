@@ -69,6 +69,10 @@ def inspeccion_view(request, id_principal):
 
     # 5. Obtener el listado de características medibles y visuales de la base de datos
     caracteristicas_lista = caracteristicas.objects.filter(num_parte=num_parte, proveedor=proveedor_actual).order_by('id_parte')
+    if not caracteristicas_lista.exists():
+        caracteristicas_lista = caracteristicas.objects.filter(num_parte=num_parte, proveedor__iexact=proveedor_actual).order_by('id_parte')
+    if not caracteristicas_lista.exists():
+        caracteristicas_lista = caracteristicas.objects.filter(num_parte=num_parte).order_by('id_parte')
 
     # 6. Preparar todos los datos para inyectarlos en el HTML
     context = {
@@ -109,6 +113,9 @@ def evaluar_medicion_ajax(request):
     caracteristica_id = request.POST.get('caracteristica_id')
     valor_capturado = request.POST.get('valor_capturado') # Lectura del auditor o 'bueno'/'malo'
     id_principal = request.POST.get('id_principal')
+
+    if not caracteristica_id or not str(caracteristica_id).isdigit():
+        return JsonResponse({'status': 'error', 'message': 'ID de característica inválido o no proporcionado.'}, status=400)
 
     # 1. Obtener la característica de la base de datos
     carac = get_object_or_404(caracteristicas, pk=caracteristica_id)
@@ -376,24 +383,42 @@ def imprimir_etiqueta_ajax(request):
 
     ip_impresora = getattr(settings, 'IP_IMPRESORA_ZEBRA', '10.112.137.70')
     puerto_impresora = getattr(settings, 'PUERTO_IMPRESORA_ZEBRA', 9100)
+    tamano_etiqueta = getattr(settings, 'TAMANO_ETIQUETA_ZEBRA', '2.5x1.5')
 
-    # Formato de fecha según etiqueta física: D/MM/YY (ej: 9/01/26 o 13/10/26)
+    # Formato de fecha según Excel y etiqueta física: M/D/YY (ej: 6/22/26 o 7/09/26)
     ahora = datetime.now()
-    fecha_formateada = f"{ahora.day}/{ahora.strftime('%m/%y')}"
+    fecha_formateada = f"{ahora.month}/{ahora.strftime('%d/%y')}"
 
-    # Código ZPL calibrado a 300 DPI según formato FIR-004
-    zpl_codigo = f"""^XA
+    # Código ZPL calibrado a 300 DPI según formato FIR-004 y Excel
+    if tamano_etiqueta == '2x1.25':
+        # Tamaño 2.0" x 1.25" (600 x 375 dots @ 300 DPI)
+        zpl_codigo = f"""^XA
 ^PW600
-^LL400
-^FO25,20^GB550,360,3^FS
-^FO0,45^A0N,40,36^FB600,1,0,C^FDMOTORES REYNOSA^FS
-^FO0,95^A0N,30,26^FB600,1,0,C^FDCONTROL DE CALIDAD^FS
-^FO0,145^A0N,44,40^FB600,1,0,C^FDAPROBACION PARA^FS
-^FO0,195^A0N,46,42^FB600,1,0,C^FDPRODUCCION^FS
-^FO130,248^GB340,4,4^FS
-^FO45,275^A0N,32,30^FDLOTE: {lote}^FS
-^FO320,275^A0N,32,30^FDFECHA {fecha_formateada}^FS
-^FO420,325^A0N,28,26^FDFIR-004^FS
+^LL375
+^FO20,15^GB560,345,3^FS
+^FO0,40^A0N,40,36^FB600,1,0,C^FDMOTORES REYNOSA^FS
+^FO0,90^A0N,28,24^FB600,1,0,C^FDCONTROL DE CALIDAD^FS
+^FO0,135^A0N,42,38^FB600,1,0,C^FDAPROBACION PARA^FS
+^FO0,180^A0N,44,40^FB600,1,0,C^FDPRODUCCION^FS
+^FO35,305^A0N,30,28^FDLOTE: {lote}^FS
+^FO330,265^A0N,30,28^FB230,1,0,R^FDFECHA {fecha_formateada}^FS
+^FO330,305^A0N,26,24^FB230,1,0,R^FDFIR-004^FS
+^PQ{cantidad}
+^XZ
+"""
+    else:
+        # Tamaño 2.5" x 1.5" (750 x 450 dots @ 300 DPI) - Según muestra 'tamaño de etiqueta' del Excel
+        zpl_codigo = f"""^XA
+^PW750
+^LL450
+^FO25,20^GB700,410,3^FS
+^FO0,45^A0N,46,42^FB750,1,0,C^FDMOTORES REYNOSA^FS
+^FO0,105^A0N,32,28^FB750,1,0,C^FDCONTROL DE CALIDAD^FS
+^FO0,160^A0N,48,44^FB750,1,0,C^FDAPROBACION PARA^FS
+^FO0,215^A0N,50,46^FB750,1,0,C^FDPRODUCCION^FS
+^FO50,360^A0N,34,32^FDLOTE: {lote}^FS
+^FO420,310^A0N,34,32^FB280,1,0,R^FDFECHA {fecha_formateada}^FS
+^FO420,360^A0N,30,28^FB280,1,0,R^FDFIR-004^FS
 ^PQ{cantidad}
 ^XZ
 """

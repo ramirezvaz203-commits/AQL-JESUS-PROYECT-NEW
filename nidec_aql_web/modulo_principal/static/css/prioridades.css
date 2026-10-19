@@ -1,87 +1,676 @@
-body { 
-            font-family: Arial, sans-serif; 
-            background-color: #f4f4f4; 
-            margin: 0; 
-            padding: 15px; 
-        }
+/* =============================================================================
+   NIDEC MOTORES REYNOSA - COLA DE INSPECCIÓN Y PRIORIDADES AQL
+   Estilos Corporativos Premium
+   ============================================================================= */
 
-        /* --- ENCABEZADO --- */
-        .header { 
-            display: flex; 
-            justify-content: space-between; 
-            align-items: center; 
-            border-bottom: 4px solid #008000; 
-            padding-bottom: 10px; 
-            margin-bottom: 20px; 
-        }
-        .header-logo { color: #008000; font-size: 24px; font-style: italic; font-weight: bold; }
-        .header-logo span { font-size: 14px; color: #333; font-style: normal; display: block; }
-        
-        .btn-actualizar { 
-            padding: 8px 30px; 
-            font-weight: bold; 
-            border: 2px solid #333; 
-            background-color: white; 
-            cursor: pointer; 
-            font-size: 14px;
-        }
-        .btn-actualizar:hover { background-color: #e0e0e0; }
-        .titulo-derecha { font-weight: bold; font-size: 16px; }
+:root {
+    --nidec-green: #008000;
+    --nidec-green-dark: #006000;
+    --nidec-green-light: #e8f5e9;
+    --nidec-green-hover: #007000;
+    --urgent-red: #dc2626;
+    --urgent-bg: #fef2f2;
+    --urgent-border: #fca5a5;
+    --normal-bg: #ecfdf5;
+    --normal-text: #065f46;
+    --normal-border: #a7f3d0;
+    --text-primary: #0f172a;
+    --text-secondary: #64748b;
+    --border-subtle: #e2e8f0;
+    --bg-canvas: #f8fafc;
+    --bg-card: #ffffff;
+    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08);
+    --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.06);
+    --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.05);
+    --radius-sm: 6px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --radius-pill: 9999px;
+}
 
-        /* --- CONTENEDOR CENTRAL --- */
-        .contenedor-medio { display: flex; gap: 20px; }
-        .columna-izquierda { flex: 1; }
-        
-        /* Fieldset "Registro Seleccionado" */
-        fieldset { border: 1px solid #999; padding: 15px; margin-bottom: 10px; }
-        legend { color: #555; font-size: 14px; }
-        
-        .fila-inputs { display: flex; align-items: flex-end; gap: 15px; }
-        .caja-input { display: flex; flex-direction: column; }
-        .caja-input label { font-size: 12px; margin-bottom: 2px; }
-        .caja-input input { padding: 4px; border: 1px solid #999; height: 18px; }
-        
-        .btn-inspeccionar { 
-            padding: 6px 15px; 
-            font-weight: bold; 
-            border: 1px solid #999; 
-            cursor: pointer; 
-            height: 30px;
-            margin-left: 20px;
-        }
+* {
+    box-sizing: border-box;
+}
 
-        .btn-actualizarbajo { 
-            padding: 6px 15px; 
-            font-weight: bold; 
-            border: 1px solid #999; 
-            cursor: pointer; 
-            height: 30px;
-            margin-left: 20px;
-        }
+body {
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+}
 
-        /* Lienzo blanco central con los cuadros verdes */
-        .lienzo-blanco { 
-            background: white; 
-            border: 1px solid #999; 
-            height: 250px; 
-            padding: 10px; 
-            margin-bottom: 20px; 
-        }
-        .cuadricula-indicadores { border-collapse: collapse; }
-        .cuadricula-indicadores td { width: 60px; height: 20px; border: 1px solid #333; }
-        .bg-verde { background-color: #008000; }
-        .bg-blanco { background-color: white; }
+/* =============================================================================
+   1. BARRA SUPERIOR (TOPBAR CORPORATIVA)
+   ============================================================================= */
+.nidec-topbar {
+    background: linear-gradient(135deg, #006000 0%, #008000 100%);
+    color: white;
+    padding: 12px 28px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+    position: sticky;
+    top: 0;
+    z-index: 50;
+}
 
-        /* Columna derecha (Indicadores de Prioridad) */
-        .columna-derecha { width: 150px; display: flex; flex-direction: column; }
-        .caja-urgente { background-color: #cc0000; color: white; text-align: center; font-weight: bold; padding: 12px; border: 1px solid #999; border-bottom: none; font-size: 18px;}
-        .caja-normal { background-color: white; color: #333; text-align: center; font-weight: bold; padding: 12px; border: 1px solid #999; font-size: 18px;}
+.topbar-brand {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
 
-        /* --- TABLA INFERIOR --- */
-        .titulo-tabla { margin-bottom: 5px; font-size: 14px; font-weight: bold;}
-        .contenedor-tabla { overflow-x: auto; background: white; border: 1px solid #999; }
-        
-        .tabla-proceso { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
-        .tabla-proceso th { background-color: #008000; color: white; padding: 6px; border-right: 1px solid #ccc; font-weight: normal; }
-        .tabla-proceso td { padding: 6px; border-right: 1px solid #eee; border-bottom: 1px solid #eee; cursor: pointer; }
-        .tabla-proceso tr:hover { background-color: #e6ffe6; }
+.brand-logo {
+    font-size: 24px;
+    font-weight: 900;
+    letter-spacing: -0.5px;
+    color: #ffffff;
+    line-height: 1.1;
+}
+
+.brand-logo span {
+    font-size: 11px;
+    display: block;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+    opacity: 0.9;
+    text-transform: uppercase;
+}
+
+.brand-divider {
+    width: 1px;
+    height: 34px;
+    background-color: rgba(255, 255, 255, 0.3);
+}
+
+.brand-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+}
+
+.brand-subtitle {
+    margin: 0;
+    font-size: 12px;
+    opacity: 0.85;
+}
+
+.topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.btn-topbar {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    color: white;
+    background-color: rgba(255, 255, 255, 0.15);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: var(--radius-sm);
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.btn-topbar:hover {
+    background-color: rgba(255, 255, 255, 0.28);
+    transform: translateY(-1px);
+}
+
+.btn-topbar-primary {
+    background-color: #ffffff;
+    color: var(--nidec-green-dark);
+    border-color: #ffffff;
+    font-weight: 700;
+}
+
+.btn-topbar-primary:hover {
+    background-color: #f1f5f9;
+    color: #004d00;
+}
+
+/* =============================================================================
+   CONTENEDOR PRINCIPAL
+   ============================================================================= */
+.main-container {
+    max-width: 1400px;
+    margin: 24px auto;
+    padding: 0 24px 40px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+/* =============================================================================
+   2. TARJETAS DE MÉTRICAS RÁPIDAS
+   ============================================================================= */
+.metricas-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+}
+
+@media (max-width: 768px) {
+    .metricas-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.metrica-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 16px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: var(--shadow-sm);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.metrica-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+}
+
+.metrica-card.metrica-total {
+    border-left: 5px solid #3b82f6;
+}
+
+.metrica-card.metrica-urgente {
+    border-left: 5px solid var(--urgent-red);
+}
+
+.metrica-card.metrica-normal {
+    border-left: 5px solid var(--nidec-green);
+}
+
+.metrica-info {
+    display: flex;
+    flex-direction: column;
+}
+
+.metrica-etiqueta {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-secondary);
+}
+
+.metrica-valor {
+    font-size: 32px;
+    font-weight: 800;
+    line-height: 1.1;
+    margin: 4px 0 2px;
+}
+
+.metrica-total .metrica-valor { color: #2563eb; }
+.metrica-urgente .metrica-valor { color: var(--urgent-red); }
+.metrica-normal .metrica-valor { color: var(--nidec-green); }
+
+.metrica-sub {
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.metrica-icono {
+    font-size: 32px;
+    opacity: 0.4;
+}
+
+/* =============================================================================
+   3. PANEL DE CONTROL: LOTE SELECCIONADO
+   ============================================================================= */
+.card-seleccion {
+    background: var(--bg-card);
+    border: 2px solid #bbf7d0;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+    overflow: hidden;
+}
+
+.seleccion-header {
+    background: linear-gradient(to right, #f0fdf4, #ffffff);
+    padding: 12px 20px;
+    border-bottom: 1px solid #dcfce7;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.seleccion-titulo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--nidec-green-dark);
+    letter-spacing: 0.5px;
+}
+
+.seleccion-ayuda {
+    font-size: 12px;
+    color: var(--text-secondary);
+    font-style: italic;
+}
+
+.seleccion-body {
+    padding: 18px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+.seleccion-campos {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    flex: 1;
+}
+
+.chip-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.chip-item-principal {
+    flex: 1;
+    min-width: 220px;
+}
+
+.chip-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    letter-spacing: 0.5px;
+}
+
+.input-display {
+    padding: 10px 14px;
+    background-color: #f8fafc;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-primary);
+    outline: none;
+}
+
+.input-id {
+    width: 90px;
+    text-align: center;
+    font-family: monospace;
+    font-weight: 800;
+    color: #475569;
+}
+
+.input-item {
+    width: 100%;
+    font-family: monospace;
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--nidec-green-dark);
+    background-color: #f0fdf4;
+    border-color: #86efac;
+}
+
+.badge-prioridad {
+    padding: 8px 16px;
+    border-radius: var(--radius-pill);
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+    display: inline-block;
+    align-self: flex-start;
+}
+
+.badge-prioridad.prioridad-urgente {
+    background-color: var(--urgent-bg);
+    color: var(--urgent-red);
+    border: 1px solid var(--urgent-border);
+}
+
+.badge-prioridad.prioridad-normal {
+    background-color: var(--normal-bg);
+    color: var(--normal-text);
+    border: 1px solid var(--normal-border);
+}
+
+.seleccion-acciones {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.btn-inspeccionar {
+    background: linear-gradient(135deg, #008000 0%, #006000 100%);
+    color: white;
+    border: none;
+    border-radius: var(--radius-md);
+    padding: 12px 24px;
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 4px 10px rgba(0, 128, 0, 0.3);
+    transition: all 0.2s ease;
+}
+
+.btn-inspeccionar:not(:disabled):hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 14px rgba(0, 128, 0, 0.4);
+    background: linear-gradient(135deg, #009900 0%, #007000 100%);
+}
+
+.btn-inspeccionar:disabled {
+    background: #cbd5e1;
+    color: #64748b;
+    box-shadow: none;
+    cursor: not-allowed;
+    opacity: 0.8;
+}
+
+.btn-limpiar {
+    background: transparent;
+    border: 1px solid #cbd5e1;
+    color: #64748b;
+    border-radius: var(--radius-md);
+    padding: 10px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.btn-limpiar:hover {
+    background: #f1f5f9;
+    color: var(--text-primary);
+    border-color: #94a3b8;
+}
+
+/* =============================================================================
+   4. TABLA DE LOTES EN PROCESO
+   ============================================================================= */
+.card-tabla {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+}
+
+.tabla-toolbar {
+    padding: 14px 20px;
+    background-color: #ffffff;
+    border-bottom: 1px solid var(--border-subtle);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.toolbar-izq {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    flex: 1;
+}
+
+.buscador-box {
+    position: relative;
+    min-width: 280px;
+    flex: 1;
+    max-width: 420px;
+}
+
+.icono-buscar {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94a3b8;
+    pointer-events: none;
+}
+
+.input-buscar {
+    width: 100%;
+    padding: 9px 12px 9px 36px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    outline: none;
+    transition: all 0.2s ease;
+}
+
+.input-buscar:focus {
+    border-color: var(--nidec-green);
+    box-shadow: 0 0 0 3px rgba(0, 128, 0, 0.12);
+}
+
+.select-filtro {
+    padding: 9px 12px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    background-color: white;
+    cursor: pointer;
+    outline: none;
+}
+
+.select-filtro:focus {
+    border-color: var(--nidec-green);
+}
+
+.contador-mostrados {
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+/* Estructura de Tabla */
+.tabla-responsive {
+    overflow-x: auto;
+    max-height: 520px;
+}
+
+.tabla-proceso {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+    text-align: left;
+}
+
+.tabla-proceso thead th {
+    background-color: #f8fafc;
+    color: #475569;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 12px 14px;
+    border-bottom: 2px solid var(--border-subtle);
+    white-space: nowrap;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+}
+
+.tabla-proceso tbody td {
+    padding: 10px 14px;
+    border-bottom: 1px solid #f1f5f9;
+    vertical-align: middle;
+}
+
+.fila-proceso {
+    cursor: pointer;
+    transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.fila-proceso:hover {
+    background-color: #f8fafc;
+}
+
+.fila-proceso.fila-activa {
+    background-color: #f0fdf4 !important;
+    border-left: 4px solid var(--nidec-green);
+}
+
+.badge-id {
+    font-family: monospace;
+    font-weight: 800;
+    font-size: 12px;
+    color: #475569;
+    background-color: #f1f5f9;
+    padding: 3px 8px;
+    border-radius: 4px;
+}
+
+.badge-subitem {
+    font-family: monospace;
+    font-size: 12px;
+    color: #64748b;
+}
+
+.col-item .item-codigo {
+    font-family: monospace;
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--text-primary);
+}
+
+.pill-prioridad {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: var(--radius-pill);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+}
+
+.pill-urgente {
+    background-color: var(--urgent-bg);
+    color: var(--urgent-red);
+    border: 1px solid var(--urgent-border);
+}
+
+.pill-normal {
+    background-color: var(--normal-bg);
+    color: var(--normal-text);
+    border: 1px solid var(--normal-border);
+}
+
+.badge-uom {
+    font-size: 12px;
+    color: #64748b;
+    background-color: #f8fafc;
+    padding: 2px 6px;
+    border-radius: 4px;
+    border: 1px solid var(--border-subtle);
+}
+
+.col-proveedor {
+    max-width: 220px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #334155;
+    font-weight: 500;
+}
+
+.texto-secundario {
+    font-size: 12.5px;
+    color: #64748b;
+}
+
+.texto-fecha {
+    font-size: 12.5px;
+    color: #475569;
+    font-family: monospace;
+}
+
+.btn-fila-inspeccionar {
+    background-color: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    color: #0f172a;
+    padding: 5px 10px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.btn-fila-inspeccionar:hover {
+    background-color: var(--nidec-green);
+    border-color: var(--nidec-green);
+    color: white;
+}
+
+/* Estado Vacío */
+.empty-state-cell {
+    padding: 60px 20px !important;
+    text-align: center;
+    background-color: #fafafa;
+}
+
+.empty-state-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.empty-icon {
+    font-size: 42px;
+    opacity: 0.5;
+}
+
+.empty-state-content h3 {
+    margin: 4px 0 0;
+    font-size: 17px;
+    color: var(--text-primary);
+}
+
+.empty-state-content p {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--text-secondary);
+}
+
+.btn-empty-action {
+    margin-top: 10px;
+    display: inline-block;
+    padding: 8px 16px;
+    background-color: var(--nidec-green);
+    color: white;
+    text-decoration: none;
+    font-weight: 700;
+    font-size: 13px;
+    border-radius: var(--radius-sm);
+    transition: background-color 0.2s ease;
+}
+
+.btn-empty-action:hover {
+    background-color: var(--nidec-green-dark);
+}

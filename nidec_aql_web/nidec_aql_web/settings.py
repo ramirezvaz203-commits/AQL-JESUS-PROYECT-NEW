@@ -162,6 +162,8 @@ RUTA_DIBUJOS = os.getenv(
 # Impresora Industrial Zebra (ZPL por Socket TCP/IP)
 IP_IMPRESORA_ZEBRA = os.getenv('IP_IMPRESORA_ZEBRA', '10.112.137.70')
 PUERTO_IMPRESORA_ZEBRA = int(os.getenv('PUERTO_IMPRESORA_ZEBRA', '9100'))
+# Tamaño estándar según formato Excel: '2.5x1.5' (750x450 dots) o '2x1.25' (600x375 dots) a 300 DPI
+TAMANO_ETIQUETA_ZEBRA = os.getenv('TAMANO_ETIQUETA_ZEBRA', '2.5x1.5')
 
 
 # ---------------------------------------------------------------------------
