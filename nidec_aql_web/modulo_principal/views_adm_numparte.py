@@ -2,17 +2,26 @@
 =============================================================================
 VISTAS: ADMINISTRACIÓN DE NÚMEROS DE PARTE - NIDEC AQL
 Módulo de captura unificada de componentes, AQL, reglas de Skip Lot y características.
+Adaptado a la arquitectura normalizada:
+- tblrec_catalogonp: Catálogo maestro de Números de Parte y ECO
+- tblrec_partprov: Asociación Parte-Proveedor, AQL y reglas de Skip Lot
+- tblrec_caracteristicas1: Dimensiones, tolerancias y métodos de inspección
+- tbl_herramientas: Catálogo de instrumentos de medición
 =============================================================================
 """
 
-from django.shortcuts import render
-from django.http import JsonResponse, HttpResponseBadRequest, HttpResponseNotAllowed
-from django.db import transaction
-from django.views.decorators.csrf import ensure_csrf_cookie
-from django.views.decorators.http import require_http_methods
 import json
+from django.db import transaction
+from django.http import JsonResponse, HttpResponseNotAllowed
+from django.shortcuts import render
+from django.views.decorators.csrf import ensure_csrf_cookie
 
-from modulo_principal.models import caracteristicas, herramientas
+from modulo_principal.models import (
+    tblrec_catalogonp,
+    tblrec_partprov,
+    tblrec_caracteristicas1,
+    herramientas,
+)
 
 
 @ensure_csrf_cookie
@@ -57,34 +66,34 @@ def api_get_herramientas(request):
 
 def api_get_nps(request):
     """
-    Devuelve la lista única y ordenada de Números de Parte registrados en el maestro.
+    Devuelve la lista única y ordenada de Números de Parte registrados en el catálogo normalizado.
     Utilizado para el autocompletado del buscador en el panel izquierdo.
     """
     try:
-        nps = (
-            caracteristicas.objects
+        nps = list(
+            tblrec_catalogonp.objects
             .exclude(num_parte__isnull=True)
             .exclude(num_parte='')
             .values_list('num_parte', flat=True)
-            .distinct()
             .order_by('num_parte')
         )
-        return JsonResponse({'success': True, 'nps': list(nps)})
+        return JsonResponse({'success': True, 'nps': nps})
     except Exception as e:
         return JsonResponse({'success': False, 'error': str(e)}, status=500)
 
 
 def api_get_proveedores(request):
     """
-    Devuelve la lista de proveedores asociados a un Número de Parte específico.
+    Devuelve la lista de proveedores asociados a un Número de Parte específico
+    consultando la tabla normalizada tblrec_partprov.
     """
     np = request.GET.get('np', '').strip()
     if not np:
         return JsonResponse({'success': True, 'proveedores': []})
 
     try:
-        proveedores = (
-            caracteristicas.objects
+        proveedores = list(
+            tblrec_partprov.objects
             .filter(num_parte=np)
             .exclude(proveedor__isnull=True)
             .exclude(proveedor='')
@@ -92,15 +101,18 @@ def api_get_proveedores(request):
             .distinct()
             .order_by('proveedor')
         )
-        return JsonResponse({'success': True, 'proveedores': list(proveedores)})
+        return JsonResponse({'success': True, 'proveedores': proveedores})
     except Exception as e:
         return JsonResponse({'success': False, 'error': str(e)}, status=500)
 
 
 def api_get_detalles_np(request):
     """
-    Vista GET que devuelve un JsonResponse con los datos actuales del N.P.
-    (General/ECO, AQL Medible y Visual, Reglas de Skip Lot y la lista de Características).
+    Vista GET que devuelve un JsonResponse unificado con los datos actuales del N.P.
+    Integrando:
+    1. Catálogo (tblrec_catalogonp): Descripción y ECO.
+    2. Proveedor (tblrec_partprov): AQL Medible/Visual y Reglas de Skip Lot.
+    3. Características (tblrec_caracteristicas1): Matriz de tolerancias y métodos.
     """
     np = request.GET.get('np', '').strip()
     prov = request.GET.get('prov', '').strip()
@@ -112,18 +124,11 @@ def api_get_detalles_np(request):
         }, status=400)
 
     try:
-        query = caracteristicas.objects.filter(num_parte=np)
-        if prov:
-            query = query.filter(proveedor=prov)
+        # 1. Buscar en Catálogo maestro
+        catalogo = tblrec_catalogonp.objects.filter(num_parte=np).first()
 
-        registros = list(query)
-
-        # Si no se encontró registro con el proveedor específico, intentar consultar por NP solo
-        if not registros and prov:
-            registros = list(caracteristicas.objects.filter(num_parte=np))
-
-        if not registros:
-            # Número de Parte no registrado aún: devolver estructura base para nuevo registro
+        # Si no existe en catálogo, responder estructura vacía para nuevo registro
+        if not catalogo:
             return JsonResponse({
                 'success': True,
                 'encontrado': False,
@@ -139,48 +144,58 @@ def api_get_detalles_np(request):
                 'caracteristicas': []
             })
 
-        primer = registros[0]
-        descripcion = primer.descripcion or ''
-        eco = primer.num_eco if primer.num_eco is not None else ''
-        aql_medible = primer.aql_actual_medible if primer.aql_actual_medible is not None else ''
-        aql_visual = primer.aql_actual_visual if primer.aql_actual_visual is not None else ''
-        proveedor_actual = primer.proveedor or prov
+        descripcion = catalogo.descripcion or ''
+        eco = catalogo.num_eco if catalogo.num_eco is not None else ''
 
-        # Leer reglas de Skip Lot del modelo maestro
-        skip_lot_habilitado = bool(getattr(primer, 'skip_lot_habilitado', False))
-        meta_lotes = getattr(primer, 'meta_lotes', None)
-        lotes_saltar = getattr(primer, 'lotes_saltar', None)
+        # 2. Buscar datos de Proveedor, AQL y Skip Lot
+        partprov = None
+        if prov:
+            partprov = tblrec_partprov.objects.filter(num_parte=catalogo, proveedor=prov).first()
+            if not partprov:
+                partprov = tblrec_partprov.objects.filter(num_parte=catalogo, proveedor__iexact=prov).first()
 
-        # Extraer características registradas (evitando duplicados en la lista devuelta)
+        # Si no se encontró con el proveedor específico o no se especificó proveedor,
+        # tomar el primer proveedor asignado a este N.P. si existe
+        if not partprov:
+            partprov = tblrec_partprov.objects.filter(num_parte=catalogo).first()
+
+        proveedor_actual = partprov.proveedor if partprov else prov
+        aql_medible = partprov.aql_actual_medible if (partprov and partprov.aql_actual_medible is not None) else ''
+        aql_visual = partprov.aql_actual_visual if (partprov and partprov.aql_actual_visual is not None) else ''
+        skip_lot_habilitado = bool(partprov.skiplot_habilitado) if partprov else False
+        meta_lotes = partprov.meta_lotes if (partprov and partprov.meta_lotes is not None) else ''
+        lotes_saltar = partprov.lotes_saltar if (partprov and partprov.lotes_saltar is not None) else ''
+
+        # 3. Consultar características normalizadas asociadas al Número de Parte
+        caracteristicas_qs = tblrec_caracteristicas1.objects.filter(num_parte=catalogo).order_by('id_caracteristica')
         caracteristicas_lista = []
-        vistas = set()
 
-        for r in registros:
+        for r in caracteristicas_qs:
             caract_nombre = (r.caracteristica or '').strip()
-            if caract_nombre and caract_nombre not in vistas:
-                vistas.add(caract_nombre)
+            if caract_nombre:
                 caracteristicas_lista.append({
+                    'id': r.id_caracteristica,
                     'caracteristica': caract_nombre,
                     'mas': r.mas if r.mas is not None else '',
                     'menos': r.menos if r.menos is not None else '',
                     'met_inspeccion': r.met_inspeccion or '',
-                    'categoria': r.categoria or 'MEDIBLE'
+                    'categoria': (r.categoria or 'MEDIBLE').strip().upper()
                 })
 
         return JsonResponse({
             'success': True,
             'encontrado': True,
-            'num_parte': primer.num_parte or np,
+            'num_parte': catalogo.num_parte,
             'proveedor': proveedor_actual,
             'descripcion': descripcion,
             'eco': eco,
             'aql_medible': aql_medible,
             'aql_visual': aql_visual,
             'skip_lot_habilitado': skip_lot_habilitado,
-            'meta_lotes': meta_lotes if meta_lotes is not None else '',
-            'lotes_saltar': lotes_saltar if lotes_saltar is not None else '',
+            'meta_lotes': meta_lotes,
+            'lotes_saltar': lotes_saltar,
             'caracteristicas': caracteristicas_lista,
-            # Compatibilidad con variables previas
+            # Compatibilidad con frontend
             'caracteristicas_prov': caracteristicas_lista,
             'caracteristicas_gen': caracteristicas_lista
         })
@@ -191,9 +206,11 @@ def api_get_detalles_np(request):
 
 def api_guardar_np(request):
     """
-    Vista POST/PUT que recibe el JSON unificado del frontend y actualiza o registra
-    el modelo maestro del Número de Parte en la base de datos en una sola transacción atómica,
-    previniendo errores de captura, inconsistencias y datos huérfanos.
+    Vista POST/PUT que recibe el JSON unificado del frontend y guarda los datos
+    distribuyéndolos atómicamente en las tres tablas normalizadas:
+    1. tblrec_catalogonp (Num_Parte, Descripcion, Num_ECO)
+    2. tblrec_partprov (Num_parte, Proveedor, AQLs, Skip Lot)
+    3. tblrec_caracteristicas1 (Numero_Parte, Caracteristica, Tolerancias, Método, Categoría)
     """
     if request.method not in ('POST', 'PUT'):
         return HttpResponseNotAllowed(['POST', 'PUT'])
@@ -261,33 +278,74 @@ def api_guardar_np(request):
             }, status=400)
 
     try:
-        # Transacción unificada: todo se ejecuta o se hace rollback completo en caso de falla
         with transaction.atomic():
-            # 1. Eliminar registros previos para esta combinación exacta de (num_parte, proveedor)
-            # Esto previene datos huérfanos y desincronización de características obsoletas
-            caracteristicas.objects.filter(num_parte=num_parte, proveedor=proveedor).delete()
+            # -------------------------------------------------------------
+            # PASO 1: Catálogo Maestro (tblrec_catalogonp)
+            # -------------------------------------------------------------
+            catalogo, _ = tblrec_catalogonp.objects.get_or_create(num_parte=num_parte)
+            catalogo.descripcion = descripcion
+            catalogo.num_eco = num_eco_val
+            catalogo.save()
 
-            # 2. Filtrar características con contenido válido
+            # -------------------------------------------------------------
+            # PASO 2: Relación Parte-Proveedor y AQL (tblrec_partprov)
+            # -------------------------------------------------------------
+            partprov = tblrec_partprov.objects.filter(num_parte=catalogo, proveedor=proveedor).first()
+            if not partprov:
+                partprov = tblrec_partprov.objects.filter(num_parte=catalogo, proveedor__iexact=proveedor).first()
+
+            if partprov:
+                partprov.proveedor = proveedor  # Normalizar casing
+                partprov.aql_actual_medible = aql_medible_val
+                partprov.aql_actual_visual = aql_visual_val
+                if partprov.aql_orig_medible is None:
+                    partprov.aql_orig_medible = aql_medible_val
+                if partprov.aql_orig_visual is None:
+                    partprov.aql_orig_visual = aql_visual_val
+                partprov.skiplot_habilitado = skip_lot_habilitado
+                partprov.meta_lotes = meta_lotes_val if skip_lot_habilitado else (partprov.meta_lotes or 5)
+                partprov.lotes_saltar = lotes_saltar_val if skip_lot_habilitado else (partprov.lotes_saltar or 3)
+                partprov.save()
+            else:
+                tblrec_partprov.objects.create(
+                    num_parte=catalogo,
+                    proveedor=proveedor,
+                    aql_orig_medible=aql_medible_val,
+                    aql_orig_visual=aql_visual_val,
+                    aql_actual_medible=aql_medible_val,
+                    aql_actual_visual=aql_visual_val,
+                    skiplot_habilitado=skip_lot_habilitado,
+                    meta_lotes=meta_lotes_val if skip_lot_habilitado else 5,
+                    lotes_saltar=lotes_saltar_val if skip_lot_habilitado else 3,
+                )
+
+            # -------------------------------------------------------------
+            # PASO 3: Características de Inspección (tblrec_caracteristicas1)
+            # -------------------------------------------------------------
+            # En la estructura normalizada, las características pertenecen al diseño del Número de Parte.
+            # Reemplazamos las características vigentes para este Número de Parte.
             caracteristicas_validas = [
                 c for c in caracteristicas_lista 
                 if isinstance(c, dict) and str(c.get('caracteristica', '')).strip()
             ]
+
+            tblrec_caracteristicas1.objects.filter(num_parte=catalogo).delete()
 
             if caracteristicas_validas:
                 nuevos_registros = []
                 for item in caracteristicas_validas:
                     caract_texto = str(item.get('caracteristica', '')).strip()
                     met_inspeccion = str(item.get('met_inspeccion', '')).strip().upper()
-                    categoria = str(item.get('categoria', 'MEDIBLE')).strip() or 'MEDIBLE'
+                    categoria = str(item.get('categoria', 'MEDIBLE')).strip().upper() or 'MEDIBLE'
 
-                    # Si el supervisor escribió una nueva herramienta, registrarla en el catálogo
+                    # Registrar herramienta en el catálogo de instrumentos si es nueva
                     if met_inspeccion and not herramientas.objects.filter(descripcion__iexact=met_inspeccion).exists():
                         try:
                             herramientas.objects.create(descripcion=met_inspeccion)
                         except Exception:
                             pass
 
-                    # Conversión segura de tolerancia más/menos
+                    # Conversión segura de tolerancia
                     mas_raw = item.get('mas')
                     menos_raw = item.get('menos')
 
@@ -302,16 +360,8 @@ def api_guardar_np(request):
                         menos_val = None
 
                     nuevos_registros.append(
-                        caracteristicas(
-                            num_parte=num_parte,
-                            proveedor=proveedor,
-                            descripcion=descripcion,
-                            num_eco=num_eco_val,
-                            aql_actual_medible=aql_medible_val,
-                            aql_actual_visual=aql_visual_val,
-                            skip_lot_habilitado=skip_lot_habilitado,
-                            meta_lotes=meta_lotes_val,
-                            lotes_saltar=lotes_saltar_val,
+                        tblrec_caracteristicas1(
+                            num_parte=catalogo,
                             caracteristica=caract_texto,
                             mas=mas_val,
                             menos=menos_val,
@@ -320,30 +370,11 @@ def api_guardar_np(request):
                         )
                     )
 
-                caracteristicas.objects.bulk_create(nuevos_registros)
-            else:
-                # 3. Si no hay características de inspección definidas, guardar al menos un registro maestro
-                # para que persistan el Número de Parte, Descripción, ECO, AQL y reglas de Skip Lot
-                caracteristicas.objects.create(
-                    num_parte=num_parte,
-                    proveedor=proveedor,
-                    descripcion=descripcion,
-                    num_eco=num_eco_val,
-                    aql_actual_medible=aql_medible_val,
-                    aql_actual_visual=aql_visual_val,
-                    skip_lot_habilitado=skip_lot_habilitado,
-                    meta_lotes=meta_lotes_val,
-                    lotes_saltar=lotes_saltar_val,
-                    caracteristica=None,
-                    mas=None,
-                    menos=None,
-                    met_inspeccion=None,
-                    categoria=None
-                )
+                tblrec_caracteristicas1.objects.bulk_create(nuevos_registros)
 
         return JsonResponse({
             'success': True,
-            'message': f'Configuración de {num_parte} ({proveedor}) guardada exitosamente.'
+            'message': f'Configuración de {num_parte} ({proveedor}) guardada exitosamente en las tablas normalizadas.'
         })
 
     except Exception as e:
@@ -352,8 +383,12 @@ def api_guardar_np(request):
 
 def api_eliminar_np(request):
     """
-    Vista POST/DELETE para eliminar un Número de Parte (y su proveedor específico si se proporciona)
-    en una sola transacción atómica segura.
+    Vista POST/DELETE para eliminar un Número de Parte o la relación con un proveedor.
+    Lógica de negocio normalizada:
+    - Si se especifica proveedor: elimina el registro de tblrec_partprov para ese proveedor.
+      Si ya no quedan más proveedores para ese N.P., elimina también las características y el catálogo.
+    - Si no se especifica proveedor: elimina completamente el N.P. de tblrec_caracteristicas1,
+      tblrec_partprov y tblrec_catalogonp.
     """
     if request.method not in ('POST', 'DELETE'):
         return HttpResponseNotAllowed(['POST', 'DELETE'])
@@ -371,15 +406,30 @@ def api_eliminar_np(request):
 
     try:
         with transaction.atomic():
-            filtro = caracteristicas.objects.filter(num_parte=num_parte)
             if proveedor:
-                filtro = filtro.filter(proveedor=proveedor)
-
-            total_eliminados, _ = filtro.delete()
+                # 1. Eliminar la relación específica con el proveedor
+                eliminados_prov, _ = tblrec_partprov.objects.filter(num_parte=num_parte, proveedor=proveedor).delete()
+                
+                # 2. Verificar si quedan otros proveedores para este Número de Parte
+                quedan_otros = tblrec_partprov.objects.filter(num_parte=num_parte).exists()
+                
+                if not quedan_otros:
+                    # Si no quedan más proveedores, limpiar las características y el catálogo
+                    tblrec_caracteristicas1.objects.filter(num_parte=num_parte).delete()
+                    tblrec_catalogonp.objects.filter(num_parte=num_parte).delete()
+                    mensaje = f'Se eliminó el Número de Parte "{num_parte}" y su proveedor "{proveedor}" por completo del catálogo.'
+                else:
+                    mensaje = f'Se desasoció exitosamente el proveedor "{proveedor}" del Número de Parte "{num_parte}".'
+            else:
+                # Eliminación total del Número de Parte
+                tblrec_caracteristicas1.objects.filter(num_parte=num_parte).delete()
+                tblrec_partprov.objects.filter(num_parte=num_parte).delete()
+                tblrec_catalogonp.objects.filter(num_parte=num_parte).delete()
+                mensaje = f'Se eliminó completamente el Número de Parte "{num_parte}" y todas sus reglas asociadas.'
 
         return JsonResponse({
             'success': True,
-            'message': f'Se eliminaron {total_eliminados} registros asociados al Número de Parte {num_parte}.'
+            'message': mensaje
         })
     except Exception as e:
         return JsonResponse({'success': False, 'error': f'Error al eliminar: {str(e)}'}, status=500)

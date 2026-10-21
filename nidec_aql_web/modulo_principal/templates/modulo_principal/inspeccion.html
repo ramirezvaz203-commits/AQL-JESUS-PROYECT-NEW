@@ -234,7 +234,7 @@
                         <div class="lista-caracteristicas" id="lista-caracteristicas">
                             {% for car in caracteristicas %}
                                 <div class="item-caracteristica"
-                                     data-id="{{ car.id_parte }}"
+                                     data-id="{{ car.id_caracteristica|default:car.id_parte }}"
                                      data-nombre="{{ car.caracteristica }}"
                                      data-min="{{ car.menos|default:0 }}"
                                      data-max="{{ car.mas|default:0 }}"

@@ -8,7 +8,7 @@ Dashboard central con métricas operativas y catálogo modular de accesos.
 from django.shortcuts import render
 from listado.models import MaterialInspec
 from registro_inspeccion.models import RegistroInspeccion
-from modulo_principal.models import caracteristicas
+from modulo_principal.models import tblrec_caracteristicas1
 
 
 def index_view(request):
@@ -21,7 +21,7 @@ def index_view(request):
         total_pendientes = MaterialInspec.objects.count()
         total_urgentes = MaterialInspec.objects.filter(Prioridad=1).count()
         total_historico = RegistroInspeccion.objects.count()
-        total_caracteristicas = caracteristicas.objects.count()
+        total_caracteristicas = tblrec_caracteristicas1.objects.count()
     except Exception:
         total_pendientes = 0
         total_urgentes = 0

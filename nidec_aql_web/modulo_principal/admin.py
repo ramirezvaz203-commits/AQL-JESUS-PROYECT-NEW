@@ -1,22 +1,46 @@
 from django.contrib import admin
-from modulo_principal.models import caracteristicas, herramientas
+from modulo_principal.models import (
+    tblrec_catalogonp,
+    tblrec_partprov,
+    tblrec_caracteristicas1,
+    herramientas,
+)
 
 
-@admin.register(caracteristicas)
-class CaracteristicasAdmin(admin.ModelAdmin):
+@admin.register(tblrec_catalogonp)
+class CatalogoNpAdmin(admin.ModelAdmin):
+    list_display = ('num_parte', 'descripcion', 'num_eco')
+    search_fields = ('num_parte', 'descripcion')
+    ordering = ('num_parte',)
+
+
+@admin.register(tblrec_partprov)
+class PartProvAdmin(admin.ModelAdmin):
     list_display = (
-        'id_parte',
+        'id_partprov',
+        'num_parte',
+        'proveedor',
+        'aql_actual_medible',
+        'aql_actual_visual',
+        'skiplot_habilitado',
+    )
+    search_fields = ('num_parte__num_parte', 'proveedor')
+    list_filter = ('skiplot_habilitado',)
+    ordering = ('num_parte', 'proveedor')
+
+
+@admin.register(tblrec_caracteristicas1)
+class Caracteristicas1Admin(admin.ModelAdmin):
+    list_display = (
+        'id_caracteristica',
         'num_parte',
         'caracteristica',
         'categoria',
         'met_inspeccion',
-        'proveedor',
-        'aql_actual_medible',
-        'aql_actual_visual',
     )
-    search_fields = ('num_parte', 'caracteristica', 'proveedor', 'descripcion')
-    list_filter = ('categoria', 'met_inspeccion', 'skip_lot_habilitado')
-    ordering = ('num_parte', 'id_parte')
+    search_fields = ('num_parte__num_parte', 'caracteristica')
+    list_filter = ('categoria', 'met_inspeccion')
+    ordering = ('num_parte', 'id_caracteristica')
 
 
 @admin.register(herramientas)
@@ -24,4 +48,3 @@ class HerramientasAdmin(admin.ModelAdmin):
     list_display = ('id_herramienta', 'descripcion')
     search_fields = ('descripcion',)
     ordering = ('id_herramienta',)
-
