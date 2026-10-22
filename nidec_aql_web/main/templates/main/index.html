@@ -7,6 +7,9 @@
     <title>Menú Principal &bull; Nidec Motores Reynosa AQL</title>
     <!-- Estilos Corporativos del Menú Principal -->
     <link rel="stylesheet" href="{% static 'main/css/main.css' %}">
+    <!-- Modo Oscuro Global -->
+    <link rel="stylesheet" href="{% static 'css/dark_mode.css' %}">
+    <script src="{% static 'js/dark_mode.js' %}"></script>
 </head>
 <body>
 
@@ -35,6 +38,17 @@
             <div class="status-pill status-pill-user" title="Auditor de Calidad en sesión">
                 <span class="user-pill-icon">👤</span>
                 <span>Auditor: <strong>{{ auditor_nombre }}</strong></span>
+            </div>
+            <!-- Switch Modo Oscuro / Claro -->
+            <div class="theme-switch-wrapper" title="Alternar Modo Oscuro / Modo Claro">
+                <label class="theme-switch" for="themeSwitchCheckbox">
+                    <input type="checkbox" id="themeSwitchCheckbox" class="theme-switch-input" onchange="toggleDarkTheme(this.checked)">
+                    <span class="theme-switch-slider">
+                        <span class="theme-switch-icon">☀️</span>
+                        <span class="theme-switch-icon">🌙</span>
+                    </span>
+                </label>
+                <span class="theme-switch-label">Oscuro</span>
             </div>
         </div>
     </header>

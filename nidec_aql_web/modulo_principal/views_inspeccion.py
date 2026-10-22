@@ -224,6 +224,25 @@ def dictamen_final_ajax(request):
     })
 
 
+def parse_int_or_none(val):
+    """
+    Convierte una cadena a entero seguro extrayendo dígitos o retorna None.
+    Evita errores de tipo en columnas MySQL int(11) cuando se recibe cadena vacía.
+    """
+    if val is None:
+        return None
+    val_str = str(val).strip()
+    if not val_str:
+        return None
+    digits = ''.join(c for c in val_str if c.isdigit())
+    if digits:
+        try:
+            return int(digits)
+        except (ValueError, TypeError):
+            return None
+    return None
+
+
 def guardar_cierre_lote_ajax(request):
     """
     Guarda el veredicto final en tblrec_registros y limpia la memoria temporal
@@ -256,30 +275,48 @@ def guardar_cierre_lote_ajax(request):
 
     descripcion_lote = "SKIPLOT" if (partprov and partprov.skiplot_habilitado) else ""
 
-    # Insertar en tblrec_registros
-    RegistroInspeccion.objects.create(
-        fecha=datetime.now().strftime('%Y-%m-%d'),
-        hora_inspeccion=datetime.now().strftime('%H:%M:%S'),
-        num_or=num_or,
-        num_desviacion=num_desviacion,
-        num_scar=num_scar,
-        descripcion=descripcion_lote,
-        inspector=request.user.username if request.user.is_authenticated else 'Auditor',
-        lote=lote,
-        proveedor=proveedor_item,
-        componente=componente_item,
-        estado=estado,
-        num_parte=numero_parte_inspeccionado
-    )
+    # Identificar inspector en turno
+    user = getattr(request, 'user', None)
+    session = getattr(request, 'session', None)
+    if user and getattr(user, 'is_authenticated', False):
+        inspector_nombre = user.username
+    elif session and hasattr(session, 'get') and session.get('usuario_autenticado'):
+        inspector_nombre = session.get('usuario_autenticado')
+    else:
+        inspector_nombre = 'Auditor'
+
+    # Insertar en tblrec_registros con campos numéricos sanitizados
+    try:
+        RegistroInspeccion.objects.create(
+            fecha=datetime.now().strftime('%Y-%m-%d'),
+            hora_inspeccion=datetime.now().strftime('%H:%M:%S'),
+            num_or=parse_int_or_none(num_or),
+            num_desviacion=parse_int_or_none(num_desviacion),
+            num_scar=parse_int_or_none(num_scar),
+            descripcion=descripcion_lote[:50],
+            inspector=inspector_nombre[:50],
+            lote=str(parse_int_or_none(lote) or lote or '0')[:50],
+            proveedor=proveedor_item[:50],
+            componente=componente_item[:255],
+            estado=(estado or 'ACEPTADO')[:50],
+            num_parte=numero_parte_inspeccionado[:255]
+        )
+    except Exception as e:
+        return JsonResponse({
+            'status': 'error',
+            'message': f'Error al guardar en base de datos: {str(e)}'
+        }, status=500)
 
     # Eliminar de las estructuras de sesión temporal
-    if 'items_auditados' in request.session and str(id_principal) in request.session['items_auditados']:
-        del request.session['items_auditados'][str(id_principal)]
-        
-    if 'inspecciones_proceso' in request.session and str(id_principal) in request.session['inspecciones_proceso']:
-        del request.session['inspecciones_proceso'][str(id_principal)]
-        
-    request.session.modified = True
+    if session and hasattr(session, '__contains__'):
+        if 'items_auditados' in session and str(id_principal) in session['items_auditados']:
+            del session['items_auditados'][str(id_principal)]
+            
+        if 'inspecciones_proceso' in session and str(id_principal) in session['inspecciones_proceso']:
+            del session['inspecciones_proceso'][str(id_principal)]
+            
+        session.modified = True
+
     url_nueva_pagina = reverse('registro_inspeccion:listado')
 
     return JsonResponse({'status': 'success', 'url_redireccion': url_nueva_pagina})

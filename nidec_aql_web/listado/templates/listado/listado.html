@@ -6,12 +6,28 @@
     <title>Listado de Inspección - AQL</title>
     <!-- 1. Estilos separados -->
     <link rel="stylesheet" href="{% static 'css/estilos_listado.css' %}">
+    <!-- Modo Oscuro Global -->
+    <link rel="stylesheet" href="{% static 'css/dark_mode.css' %}">
+    <script src="{% static 'js/dark_mode.js' %}"></script>
 </head>
 <body>
 
     <!-- LADO IZQUIERDO: EL LISTADO -->
     <div class="columna-izquierda">
-        <button class="btn-volver" onclick="window.location='{% url 'main:index' %}'">&#8592; Volver al Menú Principal</button>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <button class="btn-volver" onclick="window.location='{% url 'main:index' %}'" style="margin-bottom: 0;">&#8592; Volver al Menú Principal</button>
+            <!-- Switch Modo Oscuro / Claro -->
+            <div class="theme-switch-wrapper" title="Alternar Modo Oscuro / Modo Claro">
+                <label class="theme-switch" for="themeSwitchCheckbox">
+                    <input type="checkbox" id="themeSwitchCheckbox" class="theme-switch-input" onchange="toggleDarkTheme(this.checked)">
+                    <span class="theme-switch-slider">
+                        <span class="theme-switch-icon">☀️</span>
+                        <span class="theme-switch-icon">🌙</span>
+                    </span>
+                </label>
+                <span class="theme-switch-label">Oscuro</span>
+            </div>
+        </div>
         <h4>Seleccione un item a verificar</h4>
         <table class="tabla-listado">
             <thead>

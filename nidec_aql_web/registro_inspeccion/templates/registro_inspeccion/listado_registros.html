@@ -7,6 +7,9 @@
     <title>Historial y Modificación de Dictámenes &bull; Nidec AQL</title>
     <!-- Estilos Corporativos Nidec -->
     <link rel="stylesheet" href="{% static 'registro_inspeccion/css/registro_inspeccion.css' %}">
+    <!-- Modo Oscuro Global -->
+    <link rel="stylesheet" href="{% static 'css/dark_mode.css' %}">
+    <script src="{% static 'js/dark_mode.js' %}"></script>
 </head>
 <body>
 
@@ -49,6 +52,18 @@
                 </svg>
                 Inspección Activa
             </a>
+
+            <!-- Switch Modo Oscuro / Claro -->
+            <div class="theme-switch-wrapper" title="Alternar Modo Oscuro / Modo Claro">
+                <label class="theme-switch" for="themeSwitchCheckbox">
+                    <input type="checkbox" id="themeSwitchCheckbox" class="theme-switch-input" onchange="toggleDarkTheme(this.checked)">
+                    <span class="theme-switch-slider">
+                        <span class="theme-switch-icon">☀️</span>
+                        <span class="theme-switch-icon">🌙</span>
+                    </span>
+                </label>
+                <span class="theme-switch-label">Oscuro</span>
+            </div>
         </div>
     </header>
 

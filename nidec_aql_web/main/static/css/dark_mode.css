@@ -1,0 +1,571 @@
+/* =============================================================================
+   NIDEC MOTORES REYNOSA - MODO OSCURO GLOBAL (DARK THEME)
+   Estilos Corporativos Premium con Soporte de Switch Interactivo
+   ============================================================================= */
+
+/* -----------------------------------------------------------------------------
+   1. VARIABLES DE TEMA OSCURO
+   ----------------------------------------------------------------------------- */
+[data-theme="dark"] {
+    --bg-canvas: #0b1320;
+    --bg-card: #1e293b;
+    --bg-card-alt: #152238;
+    --bg-card-hover: #24344d;
+    --text-primary: #f8fafc;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+    --border-subtle: #334155;
+    --border-strong: #475569;
+    --border-focus: #10b981;
+
+    /* Acentos Nidec en modo oscuro (esmeralda luminoso) */
+    --nidec-green: #10b981;
+    --nidec-green-dark: #059669;
+    --nidec-green-light: #064e3b;
+    --nidec-green-hover: #34d399;
+    --nidec-green-border: #047857;
+
+    /* Alertas y estados */
+    --urgent-red: #ef4444;
+    --urgent-bg: #450a0a;
+    --urgent-border: #7f1d1d;
+    --danger-red: #f87171;
+    --danger-light: #450a0a;
+    --accent-blue: #38bdf8;
+    --accent-blue-light: #0c4a6e;
+    --warning-amber: #fbbf24;
+    --warning-light: #451a03;
+
+    /* Sombras en modo oscuro */
+    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
+    --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.5), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
+    --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.6), 0 4px 6px -4px rgba(0, 0, 0, 0.5);
+    --shadow-modal: 0 20px 25px -5px rgba(0, 0, 0, 0.8), 0 10px 10px -5px rgba(0, 0, 0, 0.6);
+}
+
+/* -----------------------------------------------------------------------------
+   2. REGLAS BASE Y CONTENEDORES
+   ----------------------------------------------------------------------------- */
+[data-theme="dark"] html,
+[data-theme="dark"] body {
+    background-color: var(--bg-canvas) !important;
+    color: var(--text-primary) !important;
+    transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+/* Scrollbar estilizado en modo oscuro */
+[data-theme="dark"] ::-webkit-scrollbar {
+    width: 9px;
+    height: 9px;
+}
+[data-theme="dark"] ::-webkit-scrollbar-track {
+    background: #0f172a;
+}
+[data-theme="dark"] ::-webkit-scrollbar-thumb {
+    background: #334155;
+    border-radius: 6px;
+}
+[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
+    background: #475569;
+}
+
+/* -----------------------------------------------------------------------------
+   3. BARRAS SUPERIORES (TOPBARS)
+   ----------------------------------------------------------------------------- */
+[data-theme="dark"] .main-topbar,
+[data-theme="dark"] .nidec-topbar,
+[data-theme="dark"] .header-corporativo,
+[data-theme="dark"] .nidec-inspeccion-topbar {
+    background: linear-gradient(135deg, #052614 0%, #064e3b 65%, #0b1320 100%) !important;
+    border-bottom: 1px solid rgba(16, 185, 129, 0.3) !important;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5) !important;
+}
+
+[data-theme="dark"] .status-pill {
+    background: rgba(15, 23, 42, 0.6) !important;
+    border-color: rgba(51, 65, 85, 0.8) !important;
+    color: #f1f5f9 !important;
+}
+
+[data-theme="dark"] .status-pill-user {
+    background: rgba(6, 78, 59, 0.7) !important;
+    border-color: rgba(16, 185, 129, 0.4) !important;
+}
+
+[data-theme="dark"] .btn-topbar,
+[data-theme="dark"] .btn-nav {
+    background: rgba(15, 23, 42, 0.6) !important;
+    border-color: rgba(51, 65, 85, 0.8) !important;
+    color: #f1f5f9 !important;
+}
+
+[data-theme="dark"] .btn-topbar:hover,
+[data-theme="dark"] .btn-nav:hover {
+    background: rgba(30, 41, 59, 0.9) !important;
+    border-color: var(--nidec-green) !important;
+    color: #ffffff !important;
+}
+
+[data-theme="dark"] .btn-topbar-primary {
+    background-color: var(--nidec-green) !important;
+    color: #ffffff !important;
+}
+
+/* -----------------------------------------------------------------------------
+   4. TARJETA HERO / BANNER DE BIENVENIDA
+   ----------------------------------------------------------------------------- */
+[data-theme="dark"] .hero-card {
+    background: linear-gradient(135deg, #1e293b 0%, #0c2617 100%) !important;
+    border: 1px solid rgba(16, 185, 129, 0.35) !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35) !important;
+}
+
+[data-theme="dark"] .hero-title {
+    color: #f8fafc !important;
+}
+
+[data-theme="dark"] .hero-subtitle {
+    color: #94a3b8 !important;
+}
+
+[data-theme="dark"] .hero-badge-pill {
+    background-color: rgba(6, 78, 59, 0.8) !important;
+    color: #6ee7b7 !important;
+    border-color: #047857 !important;
+}
+
+[data-theme="dark"] .hero-user-tag {
+    background: #0f172a !important;
+    border-color: #334155 !important;
+    color: #f8fafc !important;
+}
+
+[data-theme="dark"] .user-name {
+    color: #f8fafc !important;
+}
+
+[data-theme="dark"] .user-role {
+    color: #94a3b8 !important;
+}
+
+/* -----------------------------------------------------------------------------
+   5. TARJETAS DE MÓDULOS (CUADRADOS INFERIORES)
+   ----------------------------------------------------------------------------- */
+[data-theme="dark"] .section-title {
+    color: #f8fafc !important;
+}
+
+[data-theme="dark"] .module-card {
+    background: #1e293b !important;
+    border: 1px solid #334155 !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3) !important;
+}
+
+[data-theme="dark"] .module-card:hover {
+    border-color: var(--nidec-green) !important;
+    box-shadow: 0 10px 25px rgba(16, 185, 129, 0.15), 0 4px 10px rgba(0, 0, 0, 0.4) !important;
+    transform: translateY(-4px) !important;
+}
+
+[data-theme="dark"] .module-title {
+    color: #f8fafc !important;
+}
+
+[data-theme="dark"] .module-desc {
+    color: #94a3b8 !important;
+}
+
+[data-theme="dark"] .submodule-btn {
+    background: #0f172a !important;
+    border-color: #334155 !important;
+    color: #e2e8f0 !important;
+}
+
+[data-theme="dark"] .submodule-btn:hover {
+    background: #16263d !important;
+    border-color: var(--nidec-green) !important;
+    color: #ffffff !important;
+}
+
+[data-theme="dark"] .submodule-btn-primary {
+    background: rgba(6, 78, 59, 0.5) !important;
+    border-color: var(--nidec-green-border) !important;
+    color: #6ee7b7 !important;
+}
+
+[data-theme="dark"] .submodule-btn-primary:hover {
+    background: var(--nidec-green) !important;
+    color: #ffffff !important;
+}
+
+[data-theme="dark"] .btn-module-action {
+    background: var(--nidec-green) !important;
+    color: #ffffff !important;
+}
+
+[data-theme="dark"] .btn-module-action:hover {
+    background: var(--nidec-green-dark) !important;
+}
+
+[data-theme="dark"] .btn-module-neutral {
+    background: #334155 !important;
+    color: #f8fafc !important;
+    border: 1px solid #475569 !important;
+}
+
+[data-theme="dark"] .btn-module-neutral:hover {
+    background: #475569 !important;
+}
+
+/* -----------------------------------------------------------------------------
+   6. KPIS Y TARJETAS INFORMATIVAS
+   ----------------------------------------------------------------------------- */
+[data-theme="dark"] .kpi-card,
+[data-theme="dark"] .metrica-card {
+    background: #1e293b !important;
+    border: 1px solid #334155 !important;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3) !important;
+}
+
+[data-theme="dark"] .kpi-card:hover,
+[data-theme="dark"] .metrica-card:hover {
+    border-color: var(--border-strong) !important;
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.4) !important;
+}
+
+[data-theme="dark"] .kpi-total .kpi-value,
+[data-theme="dark"] .metrica-val {
+    color: #f8fafc !important;
+}
+
+[data-theme="dark"] .kpi-desc,
+[data-theme="dark"] .metrica-desc {
+    color: #64748b !important;
+}
+
+/* -----------------------------------------------------------------------------
+   7. FORMULARIOS, INPUTS Y SELECTS
+   ----------------------------------------------------------------------------- */
+[data-theme="dark"] .card-filter,
+[data-theme="dark"] .card-formulario,
+[data-theme="dark"] .card-busqueda,
+[data-theme="dark"] .formulario-contenedor,
+[data-theme="dark"] .card {
+    background: #1e293b !important;
+    border: 1px solid #334155 !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3) !important;
+    color: #f8fafc !important;
+}
+
+[data-theme="dark"] .filter-group label,
+[data-theme="dark"] .form-group label,
+[data-theme="dark"] .modal-form-group label {
+    color: #cbd5e1 !important;
+}
+
+[data-theme="dark"] input[type="text"],
+[data-theme="dark"] input[type="number"],
+[data-theme="dark"] input[type="date"],
+[data-theme="dark"] input[type="search"],
+[data-theme="dark"] select,
+[data-theme="dark"] textarea,
+[data-theme="dark"] .filter-control,
+[data-theme="dark"] .form-control,
+[data-theme="dark"] .modal-form-control,
+[data-theme="dark"] .caja-lectura input {
+    background-color: #0f172a !important;
+    border: 1px solid #475569 !important;
+    color: #f8fafc !important;
+}
+
+[data-theme="dark"] input:focus,
+[data-theme="dark"] select:focus,
+[data-theme="dark"] textarea:focus,
+[data-theme="dark"] .filter-control:focus,
+[data-theme="dark"] .form-control:focus,
+[data-theme="dark"] .modal-form-control:focus {
+    border-color: var(--nidec-green) !important;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25) !important;
+}
+
+[data-theme="dark"] select option {
+    background-color: #0f172a !important;
+    color: #f8fafc !important;
+}
+
+[data-theme="dark"] .btn-clear {
+    background-color: #334155 !important;
+    border-color: #475569 !important;
+    color: #cbd5e1 !important;
+}
+
+[data-theme="dark"] .btn-clear:hover {
+    background-color: #475569 !important;
+    color: #ffffff !important;
+}
+
+/* -----------------------------------------------------------------------------
+   8. TABLAS DE DATOS
+   ----------------------------------------------------------------------------- */
+[data-theme="dark"] .table-card,
+[data-theme="dark"] .tabla-contenedor,
+[data-theme="dark"] .columna-izquierda,
+[data-theme="dark"] .columna-derecha {
+    background: #1e293b !important;
+    border: 1px solid #334155 !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3) !important;
+}
+
+[data-theme="dark"] .nidec-table thead th,
+[data-theme="dark"] .tabla-registros thead th,
+[data-theme="dark"] .tabla-listado thead th {
+    background-color: #0f172a !important;
+    color: #94a3b8 !important;
+    border-bottom: 2px solid #334155 !important;
+}
+
+[data-theme="dark"] .nidec-table tbody td,
+[data-theme="dark"] .tabla-registros tbody td,
+[data-theme="dark"] .tabla-listado tbody td {
+    background-color: transparent !important;
+    color: #e2e8f0 !important;
+    border-bottom: 1px solid #334155 !important;
+}
+
+[data-theme="dark"] .nidec-table tbody tr:hover,
+[data-theme="dark"] .tabla-registros tbody tr:hover,
+[data-theme="dark"] .tabla-listado tbody tr:hover,
+[data-theme="dark"] .fila-item:hover {
+    background-color: #24344d !important;
+}
+
+[data-theme="dark"] .td-lote {
+    color: #f8fafc !important;
+}
+
+[data-theme="dark"] .td-parte {
+    color: #38bdf8 !important;
+}
+
+[data-theme="dark"] .pagination-wrap {
+    background-color: #0f172a !important;
+    border-top: 1px solid #334155 !important;
+    color: #94a3b8 !important;
+}
+
+[data-theme="dark"] .page-btn {
+    background: #1e293b !important;
+    border-color: #475569 !important;
+    color: #e2e8f0 !important;
+}
+
+[data-theme="dark"] .page-btn:hover:not(.disabled) {
+    background: #334155 !important;
+    color: #ffffff !important;
+}
+
+[data-theme="dark"] .btn-modificar-dictamen {
+    background-color: #0f172a !important;
+    color: #f8fafc !important;
+    border-color: #475569 !important;
+}
+
+[data-theme="dark"] .btn-modificar-dictamen:hover {
+    background-color: rgba(16, 185, 129, 0.2) !important;
+    border-color: var(--nidec-green) !important;
+    color: #6ee7b7 !important;
+}
+
+/* -----------------------------------------------------------------------------
+   9. MODALES Y DIÁLOGOS
+   ----------------------------------------------------------------------------- */
+[data-theme="dark"] .modal-dialog,
+[data-theme="dark"] .modal-contenido {
+    background-color: #1e293b !important;
+    border: 1px solid #334155 !important;
+    box-shadow: var(--shadow-modal) !important;
+    color: #f8fafc !important;
+}
+
+[data-theme="dark"] .modal-info-summary {
+    background-color: #0f172a !important;
+    border: 1px solid #334155 !important;
+}
+
+[data-theme="dark"] .summary-header {
+    color: #94a3b8 !important;
+}
+
+[data-theme="dark"] .summary-item .value {
+    color: #f8fafc !important;
+}
+
+[data-theme="dark"] .modal-footer {
+    background-color: #162032 !important;
+    border-top: 1px solid #334155 !important;
+}
+
+[data-theme="dark"] .btn-modal-cancel {
+    background: #334155 !important;
+    border-color: #475569 !important;
+    color: #f8fafc !important;
+}
+
+[data-theme="dark"] .btn-modal-cancel:hover {
+    background: #475569 !important;
+}
+
+/* -----------------------------------------------------------------------------
+   10. FOOTER
+   ----------------------------------------------------------------------------- */
+[data-theme="dark"] .main-footer {
+    border-top: 1px solid #334155 !important;
+    color: #64748b !important;
+}
+
+/* -----------------------------------------------------------------------------
+   10.1 IFRAMES DE MEDICIÓN Y VISUALES
+   ----------------------------------------------------------------------------- */
+[data-theme="dark"] .tarjeta-visual,
+[data-theme="dark"] .tarjeta-medicion {
+    background: #1e293b !important;
+    border: 1px solid #334155 !important;
+    color: #f8fafc !important;
+}
+
+[data-theme="dark"] .fila-superior,
+[data-theme="dark"] .fila-metodo {
+    border-color: #334155 !important;
+    color: #cbd5e1 !important;
+}
+
+[data-theme="dark"] .caja-lectura {
+    background: #0f172a !important;
+    border-color: #334155 !important;
+}
+
+[data-theme="dark"] .caja-lectura input {
+    background: #0b1320 !important;
+    border-color: #475569 !important;
+    color: #38bdf8 !important;
+}
+
+/* -----------------------------------------------------------------------------
+   11. COMPONENTE DE INTERRUPTOR SWITCH (THEME SWITCH)
+   ----------------------------------------------------------------------------- */
+.theme-switch-wrapper {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.15);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    padding: 4px 10px;
+    border-radius: 9999px;
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.2s ease;
+}
+
+[data-theme="dark"] .theme-switch-wrapper {
+    background: rgba(15, 23, 42, 0.7);
+    border-color: rgba(51, 65, 85, 0.9);
+}
+
+.theme-switch-wrapper:hover {
+    background: rgba(255, 255, 255, 0.25);
+}
+
+[data-theme="dark"] .theme-switch-wrapper:hover {
+    background: rgba(30, 41, 59, 0.9);
+}
+
+.theme-switch {
+    position: relative;
+    display: inline-block;
+    width: 44px;
+    height: 24px;
+    margin: 0;
+}
+
+.theme-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.theme-switch-slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: #cbd5e1;
+    transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    border-radius: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 5px;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.theme-switch-slider:before {
+    position: absolute;
+    content: "";
+    height: 18px;
+    width: 18px;
+    left: 3px;
+    bottom: 3px;
+    background-color: #ffffff;
+    transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    border-radius: 50%;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+    z-index: 2;
+}
+
+.theme-switch input:checked + .theme-switch-slider {
+    background-color: #064e3b;
+    border: 1px solid #10b981;
+}
+
+.theme-switch input:checked + .theme-switch-slider:before {
+    transform: translateX(20px);
+    background-color: #10b981;
+    box-shadow: 0 0 8px rgba(16, 185, 129, 0.7);
+}
+
+.theme-switch-icon {
+    font-size: 11px;
+    line-height: 1;
+    z-index: 1;
+    opacity: 0.85;
+}
+
+.theme-switch-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: #ffffff;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+}
+
+/* -----------------------------------------------------------------------------
+   12. BOTÓN FLOTANTE DE RESPALDO (FLOATING TOGGLE)
+   Asegura que el modo oscuro esté disponible incluso en páginas sin topbar
+   ----------------------------------------------------------------------------- */
+.floating-theme-toggle {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 9999;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    background: #ffffff;
+    border-radius: 9999px;
+    padding: 2px;
+}
+
+[data-theme="dark"] .floating-theme-toggle {
+    background: #1e293b;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.7);
+}

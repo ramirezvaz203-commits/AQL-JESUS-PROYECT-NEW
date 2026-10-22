@@ -9,6 +9,9 @@
     <link rel="stylesheet" href="{% static 'css/adm_numparte.css' %}">
     <!-- Hoja de estilos modular para la tabla interactiva de muestreo AQL (C=0) -->
     <link rel="stylesheet" href="{% static 'css/tabla_aql.css' %}">
+    <!-- Modo Oscuro Global -->
+    <link rel="stylesheet" href="{% static 'css/dark_mode.css' %}">
+    <script src="{% static 'js/dark_mode.js' %}"></script>
 </head>
 <body>
 
@@ -19,7 +22,18 @@
                 <span class="nidec-tag">Nidec</span>
                 <h1>Administración de Números de Parte</h1>
             </div>
-            <div class="header-info">
+            <div class="header-info" style="display: flex; align-items: center; gap: 12px;">
+                <!-- Switch Modo Oscuro / Claro -->
+                <div class="theme-switch-wrapper" title="Alternar Modo Oscuro / Modo Claro">
+                    <label class="theme-switch" for="themeSwitchCheckbox">
+                        <input type="checkbox" id="themeSwitchCheckbox" class="theme-switch-input" onchange="toggleDarkTheme(this.checked)">
+                        <span class="theme-switch-slider">
+                            <span class="theme-switch-icon">☀️</span>
+                            <span class="theme-switch-icon">🌙</span>
+                        </span>
+                    </label>
+                    <span class="theme-switch-label">Oscuro</span>
+                </div>
                 <span class="badge-modulo">Configuración & Reglas de Calidad</span>
             </div>
         </div>
