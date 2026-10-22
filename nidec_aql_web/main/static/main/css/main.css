@@ -131,6 +131,23 @@ body {
     box-shadow: 0 0 8px #4ade80;
 }
 
+.status-pill-user {
+    background: rgba(255, 255, 255, 0.22);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    font-weight: 500;
+}
+
+.status-pill-user strong {
+    font-weight: 700;
+    color: #ffffff;
+}
+
+.user-pill-icon {
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+}
+
 /* =============================================================================
    CONTENEDOR CENTRAL DEL DASHBOARD
    ============================================================================= */
@@ -606,4 +623,3 @@ body {
     font-weight: 700;
     color: var(--nidec-green-dark);
 }
-

@@ -28,9 +28,13 @@
                 <span class="dot-green"></span>
                 <span>MySQL: Conectado</span>
             </div>
-            <div class="status-pill" title="Impresora Industrial Zebra ZPL en Red TCP/IP">
+            <div class="status-pill" title="Impresora Industrial Zebra ZPL">
                 <span class="dot-green"></span>
-                <span>Zebra ZPL: 10.112.137.70</span>
+                <span>Zebra ZPL: Conectada</span>
+            </div>
+            <div class="status-pill status-pill-user" title="Auditor de Calidad en sesión">
+                <span class="user-pill-icon">👤</span>
+                <span>Auditor: <strong>{{ auditor_nombre }}</strong></span>
             </div>
         </div>
     </header>
@@ -55,101 +59,14 @@
             <div class="hero-user-tag">
                 <span class="user-avatar">👤</span>
                 <div class="user-details">
-                    <span class="user-name">{{ request.session.usuario_autenticado|default:"Auditor de Calidad" }}</span>
+                    <span class="user-name">{{ auditor_nombre }}</span>
                     <span class="user-role">Nidec Planta Reynosa &bull; Inspección Recibo</span>
                 </div>
             </div>
         </section>
 
         <!-- ================================================================
-             3. MÉTRICAS OPERATIVAS RÁPIDAS (KPIS EN VIVO)
-             ================================================================ -->
-        <section class="kpi-grid">
-            <a href="{% url 'modulo_principal:prioridades' %}" class="kpi-card kpi-card-pendientes" title="Ver lotes en inspección">
-                <div class="kpi-info">
-                    <span class="kpi-label">Lotes en Inspección</span>
-                    <span class="kpi-val">{{ total_pendientes|default:0 }}</span>
-                    <span class="kpi-desc">Material en cola operativa</span>
-                </div>
-                <div class="kpi-icon">📦</div>
-            </a>
-
-            <a href="{% url 'modulo_principal:prioridades' %}" class="kpi-card kpi-card-urgentes" title="Filtrar lotes urgentes">
-                <div class="kpi-info">
-                    <span class="kpi-label">Prioridad Urgente</span>
-                    <span class="kpi-val">{{ total_urgentes|default:0 }}</span>
-                    <span class="kpi-desc">Atención crítica requerida</span>
-                </div>
-                <div class="kpi-icon">🔥</div>
-            </a>
-
-            <a href="{% url 'registro_inspeccion:listado' %}" class="kpi-card kpi-card-historico" title="Consultar historial de auditorías">
-                <div class="kpi-info">
-                    <span class="kpi-label">Inspecciones Concluidas</span>
-                    <span class="kpi-val">{{ total_historico|default:0 }}</span>
-                    <span class="kpi-desc">Lotes dictaminados</span>
-                </div>
-                <div class="kpi-icon">📊</div>
-            </a>
-
-            <a href="{% url 'modulo_principal:adm_num_parte' %}" class="kpi-card kpi-card-specs" title="Administrar catálogo de números de parte">
-                <div class="kpi-info">
-                    <span class="kpi-label">Especificaciones AQL</span>
-                    <span class="kpi-val">{{ total_caracteristicas|default:0 }}</span>
-                    <span class="kpi-desc">Características configuradas</span>
-                </div>
-                <div class="kpi-icon">📐</div>
-            </a>
-        </section>
-
-        <!-- ================================================================
-             4. PIPELINE OPERATIVO VISUAL (FLUJO DE CALIDAD)
-             ================================================================ -->
-        <section class="pipeline-box">
-            <div class="pipeline-header">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-                </svg>
-                <span>Flujo de Trabajo del Proceso de Calidad AQL</span>
-            </div>
-
-            <div class="pipeline-steps">
-                <div class="pipeline-step">
-                    <div class="step-number">1</div>
-                    <div class="step-details">
-                        <span class="step-title">Recepción Almacén</span>
-                        <span class="step-desc">Importación Excel y respaldo</span>
-                    </div>
-                </div>
-
-                <div class="pipeline-step">
-                    <div class="step-number">2</div>
-                    <div class="step-details">
-                        <span class="step-title">Asignación Auditor</span>
-                        <span class="step-desc">Captura de cantidad y fecha</span>
-                    </div>
-                </div>
-
-                <div class="pipeline-step">
-                    <div class="step-number">3</div>
-                    <div class="step-details">
-                        <span class="step-title">Inspección Física</span>
-                        <span class="step-desc">Muestreo C=0, planos y Zebra</span>
-                    </div>
-                </div>
-
-                <div class="pipeline-step">
-                    <div class="step-number">4</div>
-                    <div class="step-details">
-                        <span class="step-title">Certificación Final</span>
-                        <span class="step-desc">Dictamen y trazabilidad</span>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- ================================================================
-             5. CATÁLOGO MODULAR DE ACCESOS
+             3. CATÁLOGO MODULAR DE ACCESOS (MÓDULOS DEL SISTEMA)
              ================================================================ -->
         <div class="section-title-wrap">
             <h2 class="section-title">Módulos del Sistema</h2>
