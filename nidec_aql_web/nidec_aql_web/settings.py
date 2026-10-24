@@ -42,9 +42,9 @@ INSTALLED_APPS = [
     # Aplicaciones Modulares Nidec AQL
     'main.apps.AppMainConfig',
     'recepcion.apps.RecepcionConfig',
-    'listado.apps.AppListadoConfig',
-    'modulo_principal.apps.PrincipalConfig',
-    'registro_inspeccion.apps.RegistroInspeccionConfig',
+    'listado_inspeccion.apps.ListadoInspeccionConfig',
+    'adm_numeros.apps.AdmNumerosConfig',
+    'reportes.apps.ReportesConfig',
 ]
 
 
@@ -170,3 +170,16 @@ TAMANO_ETIQUETA_ZEBRA = os.getenv('TAMANO_ETIQUETA_ZEBRA', '2.5x1.5')
 # 12. CONFIGURACIÓN PREDETERMINADA DE MODELOS
 # ---------------------------------------------------------------------------
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+
+# ---------------------------------------------------------------------------
+# 13. AUTENTICACIÓN Y SESIONES NATIVAS (django_session & auth)
+# ---------------------------------------------------------------------------
+LOGIN_URL = 'main:login'
+LOGIN_REDIRECT_URL = 'main:index'
+LOGOUT_REDIRECT_URL = 'main:login'
+
+# Caducidad de sesión por turno industrial (8 horas)
+SESSION_COOKIE_AGE = 28800
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+SESSION_SAVE_EVERY_REQUEST = True

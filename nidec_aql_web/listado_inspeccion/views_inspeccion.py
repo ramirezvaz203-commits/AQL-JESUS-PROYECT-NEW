@@ -1,24 +1,30 @@
 import os
-import socket
 from datetime import datetime
 
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.contrib.admin.models import LogEntry, ADDITION
+from django.contrib.contenttypes.models import ContentType
+from main.decorators import permiso_modulo_requerido
 from django.http import JsonResponse, FileResponse, Http404
 from django.shortcuts import render, get_object_or_404, redirect
 from django.urls import reverse
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 
-from listado.models import MaterialInspec
-from modulo_principal.models import (
+from listado_inspeccion.models import (
+    MaterialInspec,
     tblrec_catalogonp,
     tblrec_partprov,
-    tblrec_caracteristicas1,
+    tblrec_caracteristicas,
 )
-from modulo_principal.utils import obtener_muestra_aql, buscar_archivo_dibujo
-from registro_inspeccion.models import RegistroInspeccion
+from listado_inspeccion.utils import obtener_muestra_aql, buscar_archivo_dibujo
+from listado_inspeccion.views_impresion import enviar_etiqueta_zebra, imprimir_etiqueta_ajax
+from reportes.models import RegistroInspeccion
 
 
+@login_required(login_url='main:login')
+@permiso_modulo_requerido('acceso_listado')
 def inspeccion_view(request, id_principal):
     """
     Renderiza la estación principal de inspección física AQL C=0.
@@ -29,7 +35,7 @@ def inspeccion_view(request, id_principal):
     registro_base = MaterialInspec.objects.filter(id=id_principal).first()
     if not registro_base:
         messages.error(request, f"No se encontró el registro de material #{id_principal}.")
-        return redirect('modulo_principal:prioridades')
+        return redirect('listado_inspeccion:prioridades')
 
     num_parte = (registro_base.Item or "Desconocido").strip()
     proveedor_actual = (registro_base.Supplier or "N/A").strip()
@@ -62,7 +68,7 @@ def inspeccion_view(request, id_principal):
             f"No se ha encontrado configuración de AQL para el Número de Parte '{num_parte}' y Proveedor '{proveedor_actual}'. "
             f"Por favor configure las reglas de calidad en Administración de Números de Parte."
         )
-        return redirect('modulo_principal:adm_num_parte')
+        return redirect('adm_numeros:adm_num_parte')
 
     aql_medible_nivel = partprov.aql_actual_medible
     aql_visual_nivel = partprov.aql_actual_visual
@@ -71,8 +77,8 @@ def inspeccion_view(request, id_principal):
     muestra_medible = obtener_muestra_aql(cantidad_lote_confirmada, aql_medible_nivel)
     muestra_visual = obtener_muestra_aql(cantidad_lote_confirmada, aql_visual_nivel)
 
-    # 6. Obtener características normalizadas del Número de Parte (tblrec_caracteristicas1)
-    caracteristicas_lista = tblrec_caracteristicas1.objects.filter(num_parte=num_parte).order_by('id_caracteristica')
+    # 6. Obtener características normalizadas del Número de Parte (tblrec_caracteristicas)
+    caracteristicas_lista = tblrec_caracteristicas.objects.filter(num_parte=num_parte).order_by('id_caracteristica')
 
     # 7. Preparar contexto para la plantilla
     context = {
@@ -99,7 +105,7 @@ def inspeccion_view(request, id_principal):
         'malos_visuales': 0
     }
     
-    return render(request, 'modulo_principal/inspeccion.html', context)
+    return render(request, 'listado_inspeccion/inspeccion.html', context)
 
 
 def evaluar_medicion_ajax(request):
@@ -118,7 +124,7 @@ def evaluar_medicion_ajax(request):
         return JsonResponse({'status': 'error', 'message': 'ID de característica inválido o no proporcionado.'}, status=400)
 
     # 1. Obtener la característica de la base de datos normalizada
-    carac = get_object_or_404(tblrec_caracteristicas1, pk=caracteristica_id)
+    carac = get_object_or_404(tblrec_caracteristicas, pk=caracteristica_id)
 
     # 2. Identificar si es MEDIBLE o VISUAL
     es_medible = (carac.categoria or '').strip().upper() == 'MEDIBLE'
@@ -182,7 +188,7 @@ def panel_medicion_frame_view(request):
         'max': request.GET.get('max', '0'),
         'muestra': request.GET.get('muestra', '1')
     }
-    return render(request, 'modulo_principal/mediciones.html', context)
+    return render(request, 'listado_inspeccion/mediciones.html', context)
 
 
 @xframe_options_sameorigin
@@ -196,7 +202,7 @@ def panel_visual_frame_view(request):
         'nombre': request.GET.get('nombre', '---'),
         'muestra': request.GET.get('muestra', '1')
     }
-    return render(request, 'modulo_principal/visuales.html', context)
+    return render(request, 'listado_inspeccion/visuales.html', context)
 
 
 def dictamen_final_ajax(request):
@@ -287,7 +293,7 @@ def guardar_cierre_lote_ajax(request):
 
     # Insertar en tblrec_registros con campos numéricos sanitizados
     try:
-        RegistroInspeccion.objects.create(
+        nuevo_registro = RegistroInspeccion.objects.create(
             fecha=datetime.now().strftime('%Y-%m-%d'),
             hora_inspeccion=datetime.now().strftime('%H:%M:%S'),
             num_or=parse_int_or_none(num_or),
@@ -301,6 +307,21 @@ def guardar_cierre_lote_ajax(request):
             estado=(estado or 'ACEPTADO')[:50],
             num_parte=numero_parte_inspeccionado[:255]
         )
+
+        # Trazabilidad nativa en django_admin_log
+        if user and getattr(user, 'is_authenticated', False):
+            try:
+                ct = ContentType.objects.get_for_model(nuevo_registro)
+                LogEntry.objects.log_action(
+                    user_id=user.id,
+                    content_type_id=ct.pk,
+                    object_id=str(nuevo_registro.pk),
+                    object_repr=f"Lote {nuevo_registro.lote} (Parte {nuevo_registro.num_parte})",
+                    action_flag=ADDITION,
+                    change_message=f"Inspección concluida. Dictamen: {nuevo_registro.estado}. Auditor NMC: {inspector_nombre}."
+                )
+            except Exception:
+                pass
     except Exception as e:
         return JsonResponse({
             'status': 'error',
@@ -317,7 +338,7 @@ def guardar_cierre_lote_ajax(request):
             
         session.modified = True
 
-    url_nueva_pagina = reverse('registro_inspeccion:listado')
+    url_nueva_pagina = reverse('reportes:listado')
 
     return JsonResponse({'status': 'success', 'url_redireccion': url_nueva_pagina})
 
@@ -340,7 +361,7 @@ def buscar_dibujo_ajax(request):
 
     if archivo_relativo:
         archivo_url = archivo_relativo.replace('\\', '/')
-        url_pdf = reverse('modulo_principal:ver_dibujo') + f"?archivo={archivo_url}"
+        url_pdf = reverse('listado_inspeccion:ver_dibujo') + f"?archivo={archivo_url}"
         return JsonResponse({'status': 'success', 'url': url_pdf, 'archivo': archivo_relativo})
     else:
         return JsonResponse({'status': 'error', 'message': f'No se encontró plano técnico para el número de parte {num_parte}.'})
@@ -372,93 +393,3 @@ def ver_dibujo_pdf_view(request):
     except Exception as e:
         raise Http404(f"Error al abrir el archivo de dibujo: {e}")
 
-
-def enviar_etiqueta_zebra(ip, zpl_codigo, puerto=9100):
-    """
-    Envía un código ZPL a la impresora Zebra mediante un socket TCP (puerto 9100).
-    """
-    try:
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-            s.settimeout(5)
-            s.connect((ip, puerto))
-            s.sendall(zpl_codigo.encode('utf-8'))
-        return True, "Etiqueta enviada correctamente a la impresora."
-    except socket.timeout:
-        return False, f"Tiempo de espera agotado al conectar con la impresora ({ip}:{puerto}). Verifique que esté encendida y conectada a la red."
-    except ConnectionRefusedError:
-        return False, f"Conexión rechazada en el puerto {puerto} de la impresora ({ip})."
-    except Exception as e:
-        return False, f"Error al conectar con la impresora: {str(e)}"
-
-
-def imprimir_etiqueta_ajax(request):
-    """
-    Genera el formato ZPL para la etiqueta de liberación FIR-004
-    y lo envía vía socket a la impresora Zebra.
-    """
-    if request.method != 'POST':
-        return JsonResponse({'status': 'error', 'message': 'Método no permitido'}, status=405)
-
-    lote = request.POST.get('lote', '').strip()
-    if not lote:
-        return JsonResponse({'status': 'error', 'message': 'No se proporcionó un número de lote válido.'})
-
-    try:
-        cantidad = int(request.POST.get('cantidad', 1))
-        if cantidad < 1:
-            cantidad = 1
-        elif cantidad > 99:
-            cantidad = 99
-    except (ValueError, TypeError):
-        cantidad = 1
-
-    ip_impresora = getattr(settings, 'IP_IMPRESORA_ZEBRA', '10.112.137.70')
-    puerto_impresora = getattr(settings, 'PUERTO_IMPRESORA_ZEBRA', 9100)
-    tamano_etiqueta = getattr(settings, 'TAMANO_ETIQUETA_ZEBRA', '2.5x1.5')
-
-    ahora = datetime.now()
-    fecha_formateada = f"{ahora.month}/{ahora.strftime('%d/%y')}"
-
-    if tamano_etiqueta == '2x1.25':
-        zpl_codigo = f"""^XA
-^PW600
-^LL375
-^FO20,15^GB560,345,3^FS
-^FO0,40^A0N,40,36^FB600,1,0,C^FDMOTORES REYNOSA^FS
-^FO0,90^A0N,28,24^FB600,1,0,C^FDCONTROL DE CALIDAD^FS
-^FO0,135^A0N,42,38^FB600,1,0,C^FDAPROBACION PARA^FS
-^FO0,180^A0N,44,40^FB600,1,0,C^FDPRODUCCION^FS
-^FO35,305^A0N,30,28^FDLOTE: {lote}^FS
-^FO330,265^A0N,30,28^FB230,1,0,R^FDFECHA {fecha_formateada}^FS
-^FO330,305^A0N,26,24^FB230,1,0,R^FDFIR-004^FS
-^PQ{cantidad}
-^XZ
-"""
-    else:
-        zpl_codigo = f"""^XA
-^PW750
-^LL450
-^FO25,20^GB700,410,3^FS
-^FO0,45^A0N,46,42^FB750,1,0,C^FDMOTORES REYNOSA^FS
-^FO0,105^A0N,32,28^FB750,1,0,C^FDCONTROL DE CALIDAD^FS
-^FO0,160^A0N,48,44^FB750,1,0,C^FDAPROBACION PARA^FS
-^FO0,215^A0N,50,46^FB750,1,0,C^FDPRODUCCION^FS
-^FO50,360^A0N,34,32^FDLOTE: {lote}^FS
-^FO420,310^A0N,34,32^FB280,1,0,R^FDFECHA {fecha_formateada}^FS
-^FO420,360^A0N,30,28^FB280,1,0,R^FDFIR-004^FS
-^PQ{cantidad}
-^XZ
-"""
-
-    exito, mensaje = enviar_etiqueta_zebra(ip_impresora, zpl_codigo, puerto_impresora)
-
-    if exito:
-        return JsonResponse({
-            'status': 'success',
-            'message': f"{cantidad} etiqueta(s) enviada(s) correctamente a la impresora ({ip_impresora})."
-        })
-    else:
-        return JsonResponse({
-            'status': 'error',
-            'message': mensaje
-        })

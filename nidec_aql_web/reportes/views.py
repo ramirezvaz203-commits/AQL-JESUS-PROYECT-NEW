@@ -13,7 +13,11 @@ from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.db.models import Q
-from registro_inspeccion.models import RegistroInspeccion
+from django.contrib.auth.decorators import login_required
+from django.contrib.admin.models import LogEntry, CHANGE
+from django.contrib.contenttypes.models import ContentType
+from main.decorators import permiso_modulo_requerido
+from reportes.models import RegistroInspeccion
 
 
 def parse_int_or_none(val):
@@ -53,6 +57,8 @@ def obtener_usuario_actual(request):
     return 'Supervisor de Calidad'
 
 
+@login_required(login_url='main:login')
+@permiso_modulo_requerido('acceso_reportes')
 def listado_registros_view(request):
     """
     Renderiza la tabla de historial y trazabilidad de lotes inspeccionados.
@@ -122,7 +128,7 @@ def listado_registros_view(request):
         'usuario_actual': usuario_actual,
     }
 
-    return render(request, 'registro_inspeccion/listado_registros.html', context)
+    return render(request, 'reportes/listado_registros.html', context)
 
 
 @require_POST
@@ -200,6 +206,21 @@ def modificar_estado_ajax(request):
 
     try:
         registro.save()
+
+        # Trazabilidad nativa en django_admin_log
+        if request.user.is_authenticated:
+            try:
+                ct = ContentType.objects.get_for_model(registro)
+                LogEntry.objects.log_action(
+                    user_id=request.user.id,
+                    content_type_id=ct.pk,
+                    object_id=str(registro.pk),
+                    object_repr=f"Lote {registro.lote} (Parte {registro.num_parte})",
+                    action_flag=CHANGE,
+                    change_message=f"Dictamen modificado de {estado_anterior} a {nuevo_estado}. Autorizado: {autorizado_por}. {nota}"
+                )
+            except Exception:
+                pass
     except Exception as e:
         return JsonResponse({
             'status': 'error',

@@ -1,0 +1,1152 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Cuentas y Permisos RBAC &bull; Nidec Motores Reynosa</title>
+    <!-- Estilos Corporativos y Modo Oscuro -->
+    <link rel="stylesheet" href="{% static 'main/css/main.css' %}">
+    <link rel="stylesheet" href="{% static 'css/dark_mode.css' %}">
+    <script src="{% static 'js/dark_mode.js' %}"></script>
+
+    <style>
+        .admin-container {
+            max-width: 1300px;
+            margin: 0 auto;
+            padding: 24px 20px;
+        }
+
+        .back-nav-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        .btn-back-menu {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 13.5px;
+            font-weight: 600;
+            color: #334155;
+            text-decoration: none;
+            transition: all 0.2s;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+
+        body.dark-theme .btn-back-menu {
+            background: #1e293b;
+            border-color: #334155;
+            color: #cbd5e1;
+        }
+
+        .btn-back-menu:hover {
+            background: #f1f5f9;
+            border-color: #94a3b8;
+            color: #0f172a;
+        }
+
+        body.dark-theme .btn-back-menu:hover {
+            background: #334155;
+            color: #ffffff;
+        }
+
+        /* Estadísticas Rápidas */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+            margin-bottom: 28px;
+        }
+
+        .stat-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 18px 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.04);
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        body.dark-theme .stat-card {
+            background: #1e293b;
+            border-color: #334155;
+        }
+
+        .stat-icon {
+            font-size: 26px;
+            width: 48px;
+            height: 48px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #f0fdf4;
+            color: #166534;
+        }
+
+        body.dark-theme .stat-icon {
+            background: #052e16;
+            color: #86efac;
+        }
+
+        .stat-val {
+            font-size: 24px;
+            font-weight: 800;
+            color: #0f172a;
+            line-height: 1.1;
+        }
+
+        body.dark-theme .stat-val {
+            color: #f8fafc;
+        }
+
+        .stat-lbl {
+            font-size: 12px;
+            text-transform: uppercase;
+            font-weight: 600;
+            color: #64748b;
+            letter-spacing: 0.5px;
+        }
+
+        /* Layout de dos columnas: Formulario y Tabla */
+        .admin-grid {
+            display: grid;
+            grid-template-columns: 420px 1fr;
+            gap: 28px;
+            align-items: start;
+        }
+
+        @media (max-width: 1024px) {
+            .admin-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .panel-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+            overflow: hidden;
+        }
+
+        body.dark-theme .panel-card {
+            background: #1e293b;
+            border-color: #334155;
+        }
+
+        .panel-card-header {
+            padding: 16px 22px;
+            border-bottom: 1px solid #e2e8f0;
+            background: #f8fafc;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        body.dark-theme .panel-card-header {
+            background: #0f172a;
+            border-color: #334155;
+        }
+
+        .panel-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: #0f172a;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        body.dark-theme .panel-title {
+            color: #f8fafc;
+        }
+
+        .panel-body {
+            padding: 22px;
+        }
+
+        /* Formularios */
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .form-field {
+            margin-bottom: 14px;
+        }
+
+        .form-field label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: #475569;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+
+        body.dark-theme .form-field label {
+            color: #cbd5e1;
+        }
+
+        .input-control, .select-control {
+            width: 100%;
+            height: 38px;
+            padding: 6px 12px;
+            border-radius: 7px;
+            border: 1.5px solid #cbd5e1;
+            font-size: 13.5px;
+            background: #ffffff;
+            color: #0f172a;
+            box-sizing: border-box;
+            transition: border-color 0.15s;
+        }
+
+        body.dark-theme .input-control, body.dark-theme .select-control {
+            background: #0f172a;
+            border-color: #334155;
+            color: #f8fafc;
+        }
+
+        .input-control:focus, .select-control:focus {
+            outline: none;
+            border-color: #008000;
+            box-shadow: 0 0 0 3px rgba(0, 128, 0, 0.15);
+        }
+
+        .input-uppercase {
+            text-transform: uppercase;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+
+        /* Matriz de Permisos (Checkboxes) */
+        .permissions-box {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 14px;
+            margin-top: 14px;
+            margin-bottom: 20px;
+        }
+
+        body.dark-theme .permissions-box {
+            background: #0f172a;
+            border-color: #334155;
+        }
+
+        .permissions-box-title {
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #1e293b;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        body.dark-theme .permissions-box-title {
+            color: #e2e8f0;
+        }
+
+        .checkbox-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 8px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.15s;
+            margin-bottom: 4px;
+            user-select: none;
+        }
+
+        .checkbox-item:hover {
+            background: #e2e8f0;
+        }
+
+        body.dark-theme .checkbox-item:hover {
+            background: #1e293b;
+        }
+
+        .checkbox-item input[type="checkbox"] {
+            margin-top: 3px;
+            width: 16px;
+            height: 16px;
+            cursor: pointer;
+            accent-color: #008000;
+        }
+
+        .checkbox-label-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #0f172a;
+            display: block;
+        }
+
+        body.dark-theme .checkbox-label-title {
+            color: #f8fafc;
+        }
+
+        .checkbox-label-desc {
+            font-size: 11.5px;
+            color: #64748b;
+            display: block;
+            line-height: 1.3;
+        }
+
+        body.dark-theme .checkbox-label-desc {
+            color: #94a3b8;
+        }
+
+        .btn-primary-action {
+            width: 100%;
+            height: 42px;
+            background: linear-gradient(135deg, #008000 0%, #005200 100%);
+            color: #ffffff;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: all 0.2s;
+        }
+
+        .btn-primary-action:hover {
+            filter: brightness(1.1);
+            box-shadow: 0 4px 10px rgba(0, 128, 0, 0.3);
+        }
+
+        /* Tabla de Usuarios */
+        .table-responsive {
+            overflow-x: auto;
+        }
+
+        .users-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            text-align: left;
+        }
+
+        .users-table th {
+            background: #f8fafc;
+            color: #475569;
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 11px;
+            letter-spacing: 0.6px;
+            padding: 12px 14px;
+            border-bottom: 1.5px solid #e2e8f0;
+        }
+
+        body.dark-theme .users-table th {
+            background: #0f172a;
+            color: #94a3b8;
+            border-color: #334155;
+        }
+
+        .users-table td {
+            padding: 12px 14px;
+            border-bottom: 1px solid #e2e8f0;
+            color: #1e293b;
+            vertical-align: middle;
+        }
+
+        body.dark-theme .users-table td {
+            border-color: #334155;
+            color: #f1f5f9;
+        }
+
+        .users-table tr:hover {
+            background: #f8fafc;
+        }
+
+        body.dark-theme .users-table tr:hover {
+            background: #1e293b;
+        }
+
+        .user-badge-nmc {
+            font-family: monospace;
+            font-size: 13px;
+            font-weight: 700;
+            background: #e0f2fe;
+            color: #0369a1;
+            padding: 2px 7px;
+            border-radius: 5px;
+        }
+
+        body.dark-theme .user-badge-nmc {
+            background: #082f49;
+            color: #7dd3fc;
+        }
+
+        /* Badges de Módulos */
+        .module-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+
+        .tag-perm {
+            display: inline-block;
+            font-size: 10.5px;
+            font-weight: 600;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: #f1f5f9;
+            color: #64748b;
+        }
+
+        .tag-perm.active-listado {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        .tag-perm.active-principal {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .tag-perm.active-activar {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .tag-perm.active-reportes {
+            background: #f3e8ff;
+            color: #6b21a8;
+        }
+
+        .tag-perm.active-admin {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        body.dark-theme .tag-perm.active-listado { background: #172554; color: #93c5fd; }
+        body.dark-theme .tag-perm.active-principal { background: #052e16; color: #86efac; }
+        body.dark-theme .tag-perm.active-activar { background: #451a03; color: #fde68a; }
+        body.dark-theme .tag-perm.active-reportes { background: #3b0764; color: #d8b4fe; }
+        body.dark-theme .tag-perm.active-admin { background: #450a0a; color: #fca5a5; }
+
+        /* Estado Pill */
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 11.5px;
+            font-weight: 600;
+            padding: 3px 8px;
+            border-radius: 12px;
+        }
+
+        .status-active {
+            background: #dcfce7;
+            color: #15803d;
+        }
+
+        .status-inactive {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+
+        body.dark-theme .status-active { background: #052e16; color: #86efac; }
+        body.dark-theme .status-inactive { background: #450a0a; color: #fca5a5; }
+
+        .btn-action-sm {
+            padding: 4px 8px;
+            border-radius: 5px;
+            font-size: 11.5px;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #334155;
+            transition: all 0.15s;
+        }
+
+        body.dark-theme .btn-action-sm {
+            background: #0f172a;
+            border-color: #334155;
+            color: #cbd5e1;
+        }
+
+        .btn-action-sm:hover {
+            background: #f1f5f9;
+        }
+
+        .btn-action-toggle {
+            color: #b91c1c;
+            border-color: #fecaca;
+        }
+
+        .btn-action-toggle.btn-reactivate {
+            color: #15803d;
+            border-color: #bbf7d0;
+        }
+
+        /* Tabla de Auditoría / Logs */
+        .log-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+
+        .log-table th {
+            background: #f8fafc;
+            padding: 8px 12px;
+            font-size: 10.5px;
+            text-transform: uppercase;
+            color: #64748b;
+            border-bottom: 1px solid #e2e8f0;
+            text-align: left;
+        }
+
+        body.dark-theme .log-table th {
+            background: #0f172a;
+            border-color: #334155;
+            color: #94a3b8;
+        }
+
+        .log-table td {
+            padding: 8px 12px;
+            border-bottom: 1px solid #e2e8f0;
+            color: #334155;
+        }
+
+        body.dark-theme .log-table td {
+            border-color: #334155;
+            color: #cbd5e1;
+        }
+
+        .action-flag-badge {
+            font-size: 10px;
+            font-weight: 700;
+            padding: 2px 6px;
+            border-radius: 4px;
+            text-transform: uppercase;
+        }
+
+        .flag-add { background: #dcfce7; color: #166534; }
+        .flag-change { background: #eff6ff; color: #1e40af; }
+        .flag-delete { background: #fef2f2; color: #991b1b; }
+
+        /* Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal-box {
+            background: #ffffff;
+            border-radius: 14px;
+            max-width: 500px;
+            width: 100%;
+            overflow: hidden;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);
+            animation: fadeInCard 0.2s ease-out;
+        }
+
+        body.dark-theme .modal-box {
+            background: #1e293b;
+            border: 1px solid #334155;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ====================================================================
+         1. BARRA SUPERIOR CORPORATIVA NIDEC
+         ==================================================================== -->
+    <header class="main-topbar">
+        <div class="topbar-brand">
+            <div class="brand-logo-text">Nidec <span>All for dreams</span></div>
+            <div class="brand-divider"></div>
+            <div class="brand-titles">
+                <span class="brand-plant">MOTORES REYNOSA &bull; Control Calidad AQL</span>
+                <span class="brand-system">Consola de Seguridad y Control de Cuentas (RBAC)</span>
+            </div>
+        </div>
+
+        <div class="topbar-status">
+            <div class="status-pill status-pill-user">
+                <span class="user-pill-icon">👤</span>
+                <span>Admin: <strong>{{ request.user.username }}</strong></span>
+            </div>
+            <!-- Switch Modo Oscuro / Claro -->
+            <div class="theme-switch-wrapper" title="Alternar Modo Oscuro / Modo Claro">
+                <label class="theme-switch" for="themeSwitchCheckbox">
+                    <input type="checkbox" id="themeSwitchCheckbox" class="theme-switch-input" onchange="toggleDarkTheme(this.checked)">
+                    <span class="theme-switch-slider">
+                        <span class="theme-switch-icon">☀️</span>
+                        <span class="theme-switch-icon">🌙</span>
+                    </span>
+                </label>
+            </div>
+            <a href="{% url 'main:logout' %}" class="btn-action-sm" style="color:#dc2626; border-color:#fca5a5;">
+                Salir 🚪
+            </a>
+        </div>
+    </header>
+
+    <div class="admin-container">
+
+        <!-- Barra de Navegación Retorno -->
+        <div class="back-nav-bar">
+            <a href="{% url 'main:index' %}" class="btn-back-menu">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="19" y1="12" x2="5" y2="12"></line>
+                    <polyline points="12 19 5 12 12 5"></polyline>
+                </svg>
+                Regresar al Menú Principal
+            </a>
+
+            <div>
+                <span class="security-badge">
+                    <span>🛡️</span>
+                    <span>Tablas Nativas: auth_user &bull; auth_group &bull; auth_permission</span>
+                </span>
+            </div>
+        </div>
+
+        <!-- Alertas y Mensajes -->
+        {% if messages %}
+        <div style="margin-bottom: 20px;">
+            {% for message in messages %}
+            <div class="alert-item {% if message.tags == 'error' %}alert-error{% elif message.tags == 'success' %}alert-success{% else %}alert-info{% endif %}">
+                <span>{% if message.tags == 'error' %}⚠️{% elif message.tags == 'success' %}✓{% else %}ℹ️{% endif %}</span>
+                <div>{{ message }}</div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- Estadísticas Rápidas -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-icon">👥</div>
+                <div>
+                    <div class="stat-val">{{ total_usuarios }}</div>
+                    <div class="stat-lbl">Usuarios Registrados</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon" style="background:#dcfce7; color:#15803d;">✅</div>
+                <div>
+                    <div class="stat-val">{{ usuarios_activos }}</div>
+                    <div class="stat-lbl">Cuentas Activas</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon" style="background:#eff6ff; color:#1d4ed8;">🏷️</div>
+                <div>
+                    <div class="stat-val">{{ grupos.count }}</div>
+                    <div class="stat-lbl">Roles en auth_group</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon" style="background:#fef3c7; color:#b45309;">📜</div>
+                <div>
+                    <div class="stat-val">{{ logs_recientes|length }}</div>
+                    <div class="stat-lbl">Logs en django_admin_log</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Layout Central -->
+        <div class="admin-grid">
+
+            <!-- ============================================================
+                 COLUMNA IZQUIERDA: FORMULARIO DE ALTA DE USUARIOS
+                 ============================================================ -->
+            <div class="panel-card">
+                <div class="panel-card-header">
+                    <h3 class="panel-title">
+                        <span>➕</span> Registrar Nuevo Usuario AQL
+                    </h3>
+                    <span style="font-size: 11px; color:#64748b;">(auth_user)</span>
+                </div>
+
+                <div class="panel-body">
+                    <form method="POST" action="{% url 'main:gestion_cuentas' %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="crear">
+
+                        <!-- Campo NMC -->
+                        <div class="form-field">
+                            <label for="id_crear_nmc">NMC (Número de Empleado / uNum) *</label>
+                            <input 
+                                type="text" 
+                                name="nmc" 
+                                id="id_crear_nmc" 
+                                class="input-control input-uppercase" 
+                                placeholder="Ej. NMC129D o 104523" 
+                                required
+                            >
+                        </div>
+
+                        <!-- Nombre y Apellidos -->
+                        <div class="form-row">
+                            <div class="form-field" style="margin-bottom:0;">
+                                <label for="id_crear_first_name">Nombre(s) *</label>
+                                <input type="text" name="first_name" id="id_crear_first_name" class="input-control" placeholder="Juan" required>
+                            </div>
+                            <div class="form-field" style="margin-bottom:0;">
+                                <label for="id_crear_last_name">Apellidos *</label>
+                                <input type="text" name="last_name" id="id_crear_last_name" class="input-control" placeholder="Pérez" required>
+                            </div>
+                        </div>
+
+                        <!-- Email y Contraseña -->
+                        <div class="form-field">
+                            <label for="id_crear_email">Correo Institucional (Opcional)</label>
+                            <input type="email" name="email" id="id_crear_email" class="input-control" placeholder="juan.perez@nidec.com">
+                        </div>
+
+                        <div class="form-field">
+                            <label for="id_crear_password">Contraseña Inicial *</label>
+                            <input type="password" name="password" id="id_crear_password" class="input-control" placeholder="Mínimo 8 caracteres" required>
+                        </div>
+
+                        <!-- Selector de Rol (auth_group) -->
+                        <div class="form-field">
+                            <label for="id_crear_rol">Rol Base Predeterminado (auth_group)</label>
+                            <select name="rol_id" id="id_crear_rol" class="select-control" onchange="actualizarCheckboxesPorRol(this.value)">
+                                <option value="">-- Personalizado (Checkboxes manuales) --</option>
+                                {% for g in grupos %}
+                                <option value="{{ g.id }}">{{ g.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <!-- Matriz de Permisos Modulares por Checkboxes (auth_permission) -->
+                        <div class="permissions-box">
+                            <div class="permissions-box-title">
+                                <span>☑️</span> Módulos Habilitados (auth_permission)
+                            </div>
+
+                            <label class="checkbox-item" for="chk_listado">
+                                <input type="checkbox" name="perm_listado" id="chk_listado" checked>
+                                <div>
+                                    <span class="checkbox-label-title">Módulo 1: Listado de Inspección</span>
+                                    <span class="checkbox-label-desc">Cola de materiales, estaciones de inspección AQL C=0 y mediciones físicas.</span>
+                                </div>
+                            </label>
+
+                            <label class="checkbox-item" for="chk_principal">
+                                <input type="checkbox" name="perm_principal" id="chk_principal" checked>
+                                <div>
+                                    <span class="checkbox-label-title">Módulo 2: Principal / Adm. Números</span>
+                                    <span class="checkbox-label-desc">Catálogo de números de parte, planos técnicos PDF, tolerancias y Skip Lot.</span>
+                                </div>
+                            </label>
+
+                            <label class="checkbox-item" for="chk_activar">
+                                <input type="checkbox" name="perm_activar" id="chk_activar">
+                                <div>
+                                    <span class="checkbox-label-title">Módulo 3: Activar Lotes y Prioridades</span>
+                                    <span class="checkbox-label-desc">Activación de lotes urgentes de recibo y asignación de prioridades.</span>
+                                </div>
+                            </label>
+
+                            <label class="checkbox-item" for="chk_reportes">
+                                <input type="checkbox" name="perm_reportes" id="chk_reportes">
+                                <div>
+                                    <span class="checkbox-label-title">Módulo 4: Reportes e Historial</span>
+                                    <span class="checkbox-label-desc">Consulta histórica de dictámenes Aceptado/Rechazado, SCAR y trazabilidad.</span>
+                                </div>
+                            </label>
+
+                            <label class="checkbox-item" for="chk_admin">
+                                <input type="checkbox" name="perm_admin" id="chk_admin">
+                                <div>
+                                    <span class="checkbox-label-title">Módulo 5: Gestión de Cuentas y Seguridad</span>
+                                    <span class="checkbox-label-desc">Permite administrar usuarios, perfiles de auditores y control de acceso RBAC.</span>
+                                </div>
+                            </label>
+                        </div>
+
+                        <button type="submit" class="btn-primary-action">
+                            <span>Crear Usuario y Asignar Permisos</span>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="20 6 9 17 4 12"></polyline>
+                            </svg>
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- ============================================================
+                 COLUMNA DERECHA: TABLA DE USUARIOS Y AUDITORÍA
+                 ============================================================ -->
+            <div>
+
+                <!-- Tabla de Cuentas Registradas -->
+                <div class="panel-card" style="margin-bottom: 24px;">
+                    <div class="panel-card-header">
+                        <h3 class="panel-title">
+                            <span>👥</span> Usuarios Registrados en el Sistema
+                        </h3>
+                        <span style="font-size: 12px; color: #64748b;">Total: {{ usuarios_data|length }}</span>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="users-table">
+                            <thead>
+                                <tr>
+                                    <th>NMC</th>
+                                    <th>Nombre del Auditor</th>
+                                    <th>Rol (auth_group)</th>
+                                    <th>Módulos Autorizados</th>
+                                    <th>Estado</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for u in usuarios_data %}
+                                <tr>
+                                    <td>
+                                        <span class="user-badge-nmc">{{ u.obj.username }}</span>
+                                    </td>
+                                    <td>
+                                        <strong>{{ u.obj.get_full_name|default:u.obj.username }}</strong>
+                                        {% if u.obj.email %}
+                                        <div style="font-size: 11px; color: #64748b;">{{ u.obj.email }}</div>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <span class="tag-perm" style="font-weight:700;">{{ u.grupo_principal }}</span>
+                                    </td>
+                                    <td>
+                                        <div class="module-tags">
+                                            {% if u.has_listado %}<span class="tag-perm active-listado" title="Listado Inspección">Listado</span>{% endif %}
+                                            {% if u.has_principal %}<span class="tag-perm active-principal" title="Principal / Adm. Números">Principal</span>{% endif %}
+                                            {% if u.has_activar %}<span class="tag-perm active-activar" title="Activar / Prioridades">Activar</span>{% endif %}
+                                            {% if u.has_reportes %}<span class="tag-perm active-reportes" title="Reportes / Historial">Reportes</span>{% endif %}
+                                            {% if u.has_admin %}<span class="tag-perm active-admin" title="Gestión de Cuentas">Admin</span>{% endif %}
+                                            {% if not u.has_listado and not u.has_principal and not u.has_activar and not u.has_reportes and not u.has_admin %}
+                                            <span style="font-size:11px; color:#94a3b8;">Sin módulos</span>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                    <td>
+                                        {% if u.obj.is_active %}
+                                        <span class="status-badge status-active">● Activo</span>
+                                        {% else %}
+                                        <span class="status-badge status-inactive">● Inactivo</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <div style="display: flex; gap: 6px;">
+                                            <!-- Botón Editar Modal -->
+                                            <button 
+                                                type="button" 
+                                                class="btn-action-sm"
+                                                onclick="abrirModalEditar(
+                                                    '{{ u.obj.id }}', 
+                                                    '{{ u.obj.username }}', 
+                                                    '{{ u.obj.first_name }}', 
+                                                    '{{ u.obj.last_name }}', 
+                                                    '{{ u.obj.email }}', 
+                                                    '{{ u.obj.groups.first.id|default:'' }}', 
+                                                    {{ u.has_listado|yesno:'true,false' }}, 
+                                                    {{ u.has_principal|yesno:'true,false' }}, 
+                                                    {{ u.has_activar|yesno:'true,false' }}, 
+                                                    {{ u.has_reportes|yesno:'true,false' }}, 
+                                                    {{ u.has_admin|yesno:'true,false' }}
+                                                )"
+                                                title="Editar permisos y datos"
+                                            >
+                                                ✏️ Editar
+                                            </button>
+
+                                            <!-- Botón Alternar Estado (Activar / Desactivar) -->
+                                            {% if u.obj.id != request.user.id %}
+                                            <form method="POST" action="{% url 'main:toggle_usuario_status' u.obj.id %}" style="display:inline;" onsubmit="return confirm('¿Confirma que desea cambiar el estado de la cuenta NMC {{ u.obj.username }}?');">
+                                                {% csrf_token %}
+                                                {% if u.obj.is_active %}
+                                                <button type="submit" class="btn-action-sm btn-action-toggle" title="Desactivar cuenta">
+                                                    Pausar
+                                                </button>
+                                                {% else %}
+                                                <button type="submit" class="btn-action-sm btn-action-toggle btn-reactivate" title="Reactivar cuenta">
+                                                    Activar
+                                                </button>
+                                                {% endif %}
+                                            </form>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="6" style="text-align: center; padding: 30px; color: #64748b;">
+                                        No hay usuarios registrados aún. Utilice el formulario lateral para dar de alta al primer auditor.
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Historial de Trazabilidad (django_admin_log) -->
+                <div class="panel-card">
+                    <div class="panel-card-header">
+                        <h3 class="panel-title">
+                            <span>📜</span> Registro de Auditoría y Trazabilidad (django_admin_log)
+                        </h3>
+                        <span style="font-size: 11px; color:#64748b;">Últimas acciones registradas</span>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="log-table">
+                            <thead>
+                                <tr>
+                                    <th>Fecha / Hora</th>
+                                    <th>Usuario</th>
+                                    <th>Acción</th>
+                                    <th>Objeto / NMC</th>
+                                    <th>Detalle del Cambio</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for log in logs_recientes %}
+                                <tr>
+                                    <td style="white-space: nowrap; font-family: monospace;">{{ log.action_time|date:"d/m/Y H:i:s" }}</td>
+                                    <td><strong>{{ log.user.username }}</strong></td>
+                                    <td>
+                                        {% if log.action_flag == 1 %}
+                                        <span class="action-flag-badge flag-add">Alta</span>
+                                        {% elif log.action_flag == 2 %}
+                                        <span class="action-flag-badge flag-change">Modificación</span>
+                                        {% elif log.action_flag == 3 %}
+                                        <span class="action-flag-badge flag-delete">Baja</span>
+                                        {% endif %}
+                                    </td>
+                                    <td><span class="user-badge-nmc">{{ log.object_repr }}</span></td>
+                                    <td style="font-size: 11.5px;">{{ log.change_message }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="5" style="text-align: center; padding: 20px; color: #64748b;">
+                                        No hay registros de auditoría en django_admin_log hasta el momento.
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- ====================================================================
+         MODAL DE EDICIÓN DE USUARIO
+         ==================================================================== -->
+    <div id="modalEditarUsuario" class="modal-overlay">
+        <div class="modal-box">
+            <div class="panel-card-header">
+                <h3 class="panel-title">
+                    <span>✏️</span> Editar Permisos de <span id="modal_display_nmc" class="user-badge-nmc"></span>
+                </h3>
+                <button type="button" class="btn-action-sm" onclick="cerrarModalEditar()">&times;</button>
+            </div>
+
+            <div class="panel-body">
+                <form method="POST" action="{% url 'main:gestion_cuentas' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="editar">
+                    <input type="hidden" name="user_id" id="modal_user_id">
+
+                    <div class="form-row">
+                        <div class="form-field" style="margin-bottom:0;">
+                            <label for="modal_first_name">Nombre(s)</label>
+                            <input type="text" name="first_name" id="modal_first_name" class="input-control" required>
+                        </div>
+                        <div class="form-field" style="margin-bottom:0;">
+                            <label for="modal_last_name">Apellidos</label>
+                            <input type="text" name="last_name" id="modal_last_name" class="input-control" required>
+                        </div>
+                    </div>
+
+                    <div class="form-field" style="margin-top:12px;">
+                        <label for="modal_email">Correo Institucional</label>
+                        <input type="email" name="email" id="modal_email" class="input-control">
+                    </div>
+
+                    <div class="form-field">
+                        <label for="modal_new_password">Nueva Contraseña (Dejar en blanco para no cambiar)</label>
+                        <input type="password" name="new_password" id="modal_new_password" class="input-control" placeholder="••••••••">
+                    </div>
+
+                    <div class="form-field">
+                        <label for="modal_rol_id">Rol Predeterminado (auth_group)</label>
+                        <select name="rol_id" id="modal_rol_id" class="select-control" onchange="actualizarCheckboxesModalPorRol(this.value)">
+                            <option value="">-- Personalizado --</option>
+                            {% for g in grupos %}
+                            <option value="{{ g.id }}">{{ g.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <!-- Checkboxes de Módulos Modal -->
+                    <div class="permissions-box">
+                        <div class="permissions-box-title">
+                            <span>☑️</span> Módulos Habilitados (auth_permission)
+                        </div>
+
+                        <label class="checkbox-item" for="modal_chk_listado">
+                            <input type="checkbox" name="perm_listado" id="modal_chk_listado">
+                            <div>
+                                <span class="checkbox-label-title">Módulo 1: Listado de Inspección</span>
+                            </div>
+                        </label>
+
+                        <label class="checkbox-item" for="modal_chk_principal">
+                            <input type="checkbox" name="perm_principal" id="modal_chk_principal">
+                            <div>
+                                <span class="checkbox-label-title">Módulo 2: Principal / Adm. Números</span>
+                            </div>
+                        </label>
+
+                        <label class="checkbox-item" for="modal_chk_activar">
+                            <input type="checkbox" name="perm_activar" id="modal_chk_activar">
+                            <div>
+                                <span class="checkbox-label-title">Módulo 3: Activar Lotes y Prioridades</span>
+                            </div>
+                        </label>
+
+                        <label class="checkbox-item" for="modal_chk_reportes">
+                            <input type="checkbox" name="perm_reportes" id="modal_chk_reportes">
+                            <div>
+                                <span class="checkbox-label-title">Módulo 4: Reportes e Historial</span>
+                            </div>
+                        </label>
+
+                        <label class="checkbox-item" for="modal_chk_admin">
+                            <input type="checkbox" name="perm_admin" id="modal_chk_admin">
+                            <div>
+                                <span class="checkbox-label-title">Módulo 5: Gestión de Cuentas y Seguridad</span>
+                            </div>
+                        </label>
+                    </div>
+
+                    <div style="display:flex; justify-content: flex-end; gap: 10px; margin-top: 20px;">
+                        <button type="button" class="btn-action-sm" onclick="cerrarModalEditar()" style="padding: 8px 16px;">
+                            Cancelar
+                        </button>
+                        <button type="submit" class="btn-primary-action" style="width: auto; padding: 8px 20px;">
+                            Guardar Cambios
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts de Interacción RBAC -->
+    <script>
+        const ROLES_MAP = {
+            'Administrador': ['listado', 'principal', 'activar', 'reportes', 'admin'],
+            'Supervisor_Calidad': ['listado', 'principal', 'activar', 'reportes'],
+            'Auditor_Calidad': ['listado', 'principal'],
+            'Consulta_Reportes': ['reportes']
+        };
+
+        function actualizarCheckboxesPorRol(rolId) {
+            const selectEl = document.getElementById('id_crear_rol');
+            const rolNombre = selectEl.options[selectEl.selectedIndex]?.text?.trim();
+
+            if (rolNombre && ROLES_MAP[rolNombre]) {
+                const perms = ROLES_MAP[rolNombre];
+                document.getElementById('chk_listado').checked = perms.includes('listado');
+                document.getElementById('chk_principal').checked = perms.includes('principal');
+                document.getElementById('chk_activar').checked = perms.includes('activar');
+                document.getElementById('chk_reportes').checked = perms.includes('reportes');
+                document.getElementById('chk_admin').checked = perms.includes('admin');
+            }
+        }
+
+        function actualizarCheckboxesModalPorRol(rolId) {
+            const selectEl = document.getElementById('modal_rol_id');
+            const rolNombre = selectEl.options[selectEl.selectedIndex]?.text?.trim();
+
+            if (rolNombre && ROLES_MAP[rolNombre]) {
+                const perms = ROLES_MAP[rolNombre];
+                document.getElementById('modal_chk_listado').checked = perms.includes('listado');
+                document.getElementById('modal_chk_principal').checked = perms.includes('principal');
+                document.getElementById('modal_chk_activar').checked = perms.includes('activar');
+                document.getElementById('modal_chk_reportes').checked = perms.includes('reportes');
+                document.getElementById('modal_chk_admin').checked = perms.includes('admin');
+            }
+        }
+
+        function abrirModalEditar(id, nmc, firstName, lastName, email, rolId, hasListado, hasPrincipal, hasActivar, hasReportes, hasAdmin) {
+            document.getElementById('modal_user_id').value = id;
+            document.getElementById('modal_display_nmc').innerText = nmc;
+            document.getElementById('modal_first_name').value = firstName;
+            document.getElementById('modal_last_name').value = lastName;
+            document.getElementById('modal_email').value = email;
+            document.getElementById('modal_new_password').value = '';
+
+            document.getElementById('modal_rol_id').value = rolId || '';
+
+            document.getElementById('modal_chk_listado').checked = hasListado;
+            document.getElementById('modal_chk_principal').checked = hasPrincipal;
+            document.getElementById('modal_chk_activar').checked = hasActivar;
+            document.getElementById('modal_chk_reportes').checked = hasReportes;
+            document.getElementById('modal_chk_admin').checked = hasAdmin;
+
+            document.getElementById('modalEditarUsuario').classList.add('active');
+        }
+
+        function cerrarModalEditar() {
+            document.getElementById('modalEditarUsuario').classList.remove('active');
+        }
+
+        // Cerrar modal al hacer clic en el fondo
+        window.addEventListener('click', function(e) {
+            const modal = document.getElementById('modalEditarUsuario');
+            if (e.target === modal) {
+                cerrarModalEditar();
+            }
+        });
+    </script>
+
+</body>
+</html>
+

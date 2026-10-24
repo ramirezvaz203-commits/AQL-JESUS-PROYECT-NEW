@@ -1,5 +1,11 @@
 from django.shortcuts import render
-from listado.models import MaterialInspec
+from django.contrib.auth.decorators import login_required
+from main.decorators import permiso_modulo_requerido
+from listado_inspeccion.models import MaterialInspec
+
+
+@login_required(login_url='main:login')
+@permiso_modulo_requerido('acceso_activar')
 def prioridades_asignadas_view(request):
     items_auditados = request.session.get('items_auditados', {})
     inspecciones_pendientes = []
@@ -18,11 +24,11 @@ def prioridades_asignadas_view(request):
                 'IdSubItem': datos_temp['IdSubItem'],   # De la sesión
                 'FM_LPN': datos_temp['FM_LPN'],         # De la sesión (Auditor)
                 'DateT': original.DateT,                # De la BD
-                'UOm': original.UOm,                          # Fijo o extraído de un campo UOM
+                'UOm': original.UOm,                    # Fijo o extraído de un campo UOM
                 'Item': original.Item,                  # De la BD
                 'SubT_Car': datos_temp['SubT_Car'],      # De la sesión (Auditor)
                 'Supplier': original.Supplier,
-                'Prioridad': original.Prioridad           # De la BD
+                'Prioridad': original.Prioridad         # De la BD
             })
     inspecciones_pendientes.reverse()  # Para mostrar primero las más recientes
     
@@ -37,4 +43,4 @@ def prioridades_asignadas_view(request):
         'total_urgentes': total_urgentes,
         'total_normales': total_normales,
     }
-    return render(request, 'modulo_principal/prioridades_asignadas.html', context)
+    return render(request, 'listado_inspeccion/prioridades_asignadas.html', context)

@@ -44,7 +44,7 @@ class tblrec_partprov(models.Model):
         return f"{self.num_parte_id} - {self.proveedor}"
 
 
-class tblrec_caracteristicas1(models.Model):
+class tblrec_caracteristicas(models.Model):
     id_caracteristica = models.AutoField(primary_key=True, db_column='id_caracteristica')
     num_parte = models.ForeignKey(
         tblrec_catalogonp,
@@ -60,7 +60,7 @@ class tblrec_caracteristicas1(models.Model):
 
     class Meta:
         managed = False
-        db_table = 'tblrec_caracteristicas1'
+        db_table = 'tblrec_caracteristicas'
         verbose_name = 'Característica de Inspección'
         verbose_name_plural = 'Características de Inspección'
 
@@ -87,19 +87,9 @@ class herramientas(models.Model):
         return self.descripcion or str(self.id_herramienta)
 
 
-# Aliases para compatibilidad con convenciones PascalCase
+# Aliases para compatibilidad con convenciones PascalCase y retrocompatibilidad
 TblrecCatalogonp = tblrec_catalogonp
 TblrecPartprov = tblrec_partprov
-TblrecCaracteristicas1 = tblrec_caracteristicas1
-
-db_table = 'tbl_herramientas'
-verbose_name = 'Herramienta'
-verbose_name_plural = 'Herramientas'
-
-def __str__(self):
-        return self.descripcion or str(self.id_herramienta)
-
-# Aliases para compatibilidad con convenciones PascalCase
-TblrecCatalogonp = tblrec_catalogonp
-TblrecPartprov = tblrec_partprov
-TblrecCaracteristicas1 = tblrec_caracteristicas1
+TblrecCaracteristicas = tblrec_caracteristicas
+tblrec_caracteristicas1 = tblrec_caracteristicas
+TblrecCaracteristicas1 = tblrec_caracteristicas

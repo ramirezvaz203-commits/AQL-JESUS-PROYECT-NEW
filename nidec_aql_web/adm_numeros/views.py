@@ -5,7 +5,7 @@ Módulo de captura unificada de componentes, AQL, reglas de Skip Lot y caracter�
 Adaptado a la arquitectura normalizada:
 - tblrec_catalogonp: Catálogo maestro de Números de Parte y ECO
 - tblrec_partprov: Asociación Parte-Proveedor, AQL y reglas de Skip Lot
-- tblrec_caracteristicas1: Dimensiones, tolerancias y métodos de inspección
+- tblrec_caracteristicas: Dimensiones, tolerancias y métodos de inspección
 - tbl_herramientas: Catálogo de instrumentos de medición
 =============================================================================
 """
@@ -15,15 +15,21 @@ from django.db import transaction
 from django.http import JsonResponse, HttpResponseNotAllowed
 from django.shortcuts import render
 from django.views.decorators.csrf import ensure_csrf_cookie
+from django.contrib.auth.decorators import login_required
+from django.contrib.admin.models import LogEntry, ADDITION, CHANGE, DELETION
+from django.contrib.contenttypes.models import ContentType
+from main.decorators import permiso_modulo_requerido
 
-from modulo_principal.models import (
+from adm_numeros.models import (
     tblrec_catalogonp,
     tblrec_partprov,
-    tblrec_caracteristicas1,
+    tblrec_caracteristicas,
     herramientas,
 )
 
 
+@login_required(login_url='main:login')
+@permiso_modulo_requerido('acceso_principal')
 @ensure_csrf_cookie
 def agregar_num_parte_view(request):
     """
@@ -40,7 +46,7 @@ def agregar_num_parte_view(request):
     )
     herramientas_limpias = sorted(list({h.strip().upper() for h in lista_herramientas if h and h.strip()}))
 
-    return render(request, 'modulo_principal/adm_numparte.html', {
+    return render(request, 'adm_numeros/adm_numparte.html', {
         'herramientas': herramientas_limpias
     })
 
@@ -112,7 +118,7 @@ def api_get_detalles_np(request):
     Integrando:
     1. Catálogo (tblrec_catalogonp): Descripción y ECO.
     2. Proveedor (tblrec_partprov): AQL Medible/Visual y Reglas de Skip Lot.
-    3. Características (tblrec_caracteristicas1): Matriz de tolerancias y métodos.
+    3. Características (tblrec_caracteristicas): Matriz de tolerancias y métodos.
     """
     np = request.GET.get('np', '').strip()
     prov = request.GET.get('prov', '').strip()
@@ -167,7 +173,7 @@ def api_get_detalles_np(request):
         lotes_saltar = partprov.lotes_saltar if (partprov and partprov.lotes_saltar is not None) else ''
 
         # 3. Consultar características normalizadas asociadas al Número de Parte
-        caracteristicas_qs = tblrec_caracteristicas1.objects.filter(num_parte=catalogo).order_by('id_caracteristica')
+        caracteristicas_qs = tblrec_caracteristicas.objects.filter(num_parte=catalogo).order_by('id_caracteristica')
         caracteristicas_lista = []
 
         for r in caracteristicas_qs:
@@ -210,7 +216,7 @@ def api_guardar_np(request):
     distribuyéndolos atómicamente en las tres tablas normalizadas:
     1. tblrec_catalogonp (Num_Parte, Descripcion, Num_ECO)
     2. tblrec_partprov (Num_parte, Proveedor, AQLs, Skip Lot)
-    3. tblrec_caracteristicas1 (Numero_Parte, Caracteristica, Tolerancias, Método, Categoría)
+    3. tblrec_caracteristicas (Numero_Parte, Caracteristica, Tolerancias, Método, Categoría)
     """
     if request.method not in ('POST', 'PUT'):
         return HttpResponseNotAllowed(['POST', 'PUT'])
@@ -320,7 +326,7 @@ def api_guardar_np(request):
                 )
 
             # -------------------------------------------------------------
-            # PASO 3: Características de Inspección (tblrec_caracteristicas1)
+            # PASO 3: Características de Inspección (tblrec_caracteristicas)
             # -------------------------------------------------------------
             # En la estructura normalizada, las características pertenecen al diseño del Número de Parte.
             # Reemplazamos las características vigentes para este Número de Parte.
@@ -329,7 +335,7 @@ def api_guardar_np(request):
                 if isinstance(c, dict) and str(c.get('caracteristica', '')).strip()
             ]
 
-            tblrec_caracteristicas1.objects.filter(num_parte=catalogo).delete()
+            tblrec_caracteristicas.objects.filter(num_parte=catalogo).delete()
 
             if caracteristicas_validas:
                 nuevos_registros = []
@@ -360,7 +366,7 @@ def api_guardar_np(request):
                         menos_val = None
 
                     nuevos_registros.append(
-                        tblrec_caracteristicas1(
+                        tblrec_caracteristicas(
                             num_parte=catalogo,
                             caracteristica=caract_texto,
                             mas=mas_val,
@@ -370,7 +376,7 @@ def api_guardar_np(request):
                         )
                     )
 
-                tblrec_caracteristicas1.objects.bulk_create(nuevos_registros)
+                tblrec_caracteristicas.objects.bulk_create(nuevos_registros)
 
         return JsonResponse({
             'success': True,
@@ -387,7 +393,7 @@ def api_eliminar_np(request):
     Lógica de negocio normalizada:
     - Si se especifica proveedor: elimina el registro de tblrec_partprov para ese proveedor.
       Si ya no quedan más proveedores para ese N.P., elimina también las características y el catálogo.
-    - Si no se especifica proveedor: elimina completamente el N.P. de tblrec_caracteristicas1,
+    - Si no se especifica proveedor: elimina completamente el N.P. de tblrec_caracteristicas,
       tblrec_partprov y tblrec_catalogonp.
     """
     if request.method not in ('POST', 'DELETE'):
@@ -415,14 +421,14 @@ def api_eliminar_np(request):
                 
                 if not quedan_otros:
                     # Si no quedan más proveedores, limpiar las características y el catálogo
-                    tblrec_caracteristicas1.objects.filter(num_parte=num_parte).delete()
+                    tblrec_caracteristicas.objects.filter(num_parte=num_parte).delete()
                     tblrec_catalogonp.objects.filter(num_parte=num_parte).delete()
                     mensaje = f'Se eliminó el Número de Parte "{num_parte}" y su proveedor "{proveedor}" por completo del catálogo.'
                 else:
                     mensaje = f'Se desasoció exitosamente el proveedor "{proveedor}" del Número de Parte "{num_parte}".'
             else:
                 # Eliminación total del Número de Parte
-                tblrec_caracteristicas1.objects.filter(num_parte=num_parte).delete()
+                tblrec_caracteristicas.objects.filter(num_parte=num_parte).delete()
                 tblrec_partprov.objects.filter(num_parte=num_parte).delete()
                 tblrec_catalogonp.objects.filter(num_parte=num_parte).delete()
                 mensaje = f'Se eliminó completamente el Número de Parte "{num_parte}" y todas sus reglas asociadas.'

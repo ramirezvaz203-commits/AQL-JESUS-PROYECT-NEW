@@ -1,5 +1,5 @@
 from django.db import models
-from listado.models import MaterialInspec
+from listado_inspeccion.models import MaterialInspec
 
 
 class HistRecibos(models.Model):

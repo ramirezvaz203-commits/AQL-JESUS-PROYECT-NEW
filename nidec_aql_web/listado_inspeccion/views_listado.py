@@ -1,11 +1,16 @@
 from django.http import JsonResponse
-from django.shortcuts import render,redirect
-from listado.models import MaterialInspec
+from django.shortcuts import render, redirect
+from django.contrib.auth.decorators import login_required
+from main.decorators import permiso_modulo_requerido
+from listado_inspeccion.models import MaterialInspec
 import random
 
+
+@login_required(login_url='main:login')
+@permiso_modulo_requerido('acceso_listado')
 def listado_view(request):
     if 'items_auditados' not in request.session:
-        request.session['items_auditados']={}
+        request.session['items_auditados'] = {}
 
     if request.method == 'POST':
         item_id = request.POST.get('item_id')
@@ -16,16 +21,16 @@ def listado_view(request):
         # Usamos item_id como llave (string) para acceder fácilmente después
         if item_id and str(item_id).strip():
             request.session['items_auditados'][str(item_id)] = {
-            'FM_LPN': fecha_m,
-            'SubT_Car': int(cantidad),
-            'IdSubItem': random.randint(100000, 999999) # ID generado por sistema
-        }
+                'FM_LPN': fecha_m,
+                'SubT_Car': int(cantidad),
+                'IdSubItem': random.randint(100000, 999999) # ID generado por sistema
+            }
         request.session.modified = True # Obligatorio para que Django guarde diccionarios anidados
         # NUEVO: Si la petición viene de JavaScript (Fetch/AJAX), respondemos con JSON
         if request.headers.get('x-requested-with') == 'XMLHttpRequest':
             return JsonResponse({'status': 'success', 'mensaje': 'Información guardada'})
         
-        return redirect('listado:inicio')
+        return redirect('listado_inspeccion:listado')
 
     diccionario_temp = request.session.get('items_auditados', {})
 
@@ -40,6 +45,4 @@ def listado_view(request):
         detalle = MaterialInspec.objects.filter(pk=item_seleccionado).first()
 
     context = {'registros': registros, 'detalle': detalle}
-    return render(request, 'listado/listado.html', context)
-
- 
+    return render(request, 'listado_inspeccion/listado.html', context)

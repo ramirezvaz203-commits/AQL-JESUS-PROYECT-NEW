@@ -2,7 +2,7 @@ from django.contrib import admin
 from modulo_principal.models import (
     tblrec_catalogonp,
     tblrec_partprov,
-    tblrec_caracteristicas1,
+    tblrec_caracteristicas,
     herramientas,
 )
 
@@ -29,8 +29,8 @@ class PartProvAdmin(admin.ModelAdmin):
     ordering = ('num_parte', 'proveedor')
 
 
-@admin.register(tblrec_caracteristicas1)
-class Caracteristicas1Admin(admin.ModelAdmin):
+@admin.register(tblrec_caracteristicas)
+class CaracteristicasAdmin(admin.ModelAdmin):
     list_display = (
         'id_caracteristica',
         'num_parte',

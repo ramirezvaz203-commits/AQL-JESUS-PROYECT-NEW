@@ -1,0 +1,800 @@
+/**
+ * ==========================================================================
+ * LÓGICA DE ADMINISTRACIÓN DE NÚMEROS DE PARTE - NIDEC AQL
+ * Vanilla JavaScript
+ * ==========================================================================
+ */
+
+const API_BASE = (window.location.pathname.includes('/adm-numeros') || window.location.pathname.includes('/adm_numeros'))
+    ? '/adm-numeros/api/'
+    : '/modulo_principal/administrar-numeros-parte/api/';
+
+document.addEventListener('DOMContentLoaded', function () {
+    // Inicializar componentes al cargar el DOM
+    inicializarEventos();
+    cargarListaNPs();
+    cargarListaHerramientas();
+    toggleSkipLotCampos();
+    
+    // Si la tabla está vacía al inicio, agregar una fila vacía para facilidad de captura
+    const tbody = document.getElementById('tbody-caracteristicas');
+    if (tbody && tbody.children.length === 0) {
+        agregarFilaCaracteristica();
+    }
+});
+
+/**
+ * Inicializa listeners de eventos principales
+ */
+function inicializarEventos() {
+    const inputBuscarNP = document.getElementById('buscar_num_parte');
+    const selectBuscarProv = document.getElementById('buscar_proveedor');
+
+    // Inicializar botón para abrir dibujo técnico (PDF)
+    inicializarBotonDibujo();
+
+    // Al teclear o seleccionar un N.P. en el buscador, actualizar lista de proveedores disponibles
+    if (inputBuscarNP) {
+        inputBuscarNP.addEventListener('change', function () {
+            const np = this.value.trim();
+            if (np) {
+                cargarProveedoresPorNP(np);
+            }
+        });
+
+        // Permitir presionar Enter para cargar inmediatamente
+        inputBuscarNP.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                cargarDatosNP();
+            }
+        });
+    }
+
+    // Al cambiar de proveedor, sincronizar con el formulario si ya hay un NP cargado
+    if (selectBuscarProv) {
+        selectBuscarProv.addEventListener('change', function () {
+            if (inputBuscarNP && inputBuscarNP.value.trim() && this.value) {
+                cargarDatosNP();
+            }
+        });
+    }
+}
+
+/**
+ * 1. FUNCIÓN: cargarDatosNP()
+ * Obtiene el Número de Parte y Proveedor tecleados y hace un fetch GET a Django
+ * para traer todos los datos (ECO, AQL, Skip Lot y Características) y poblar las tarjetas.
+ */
+function cargarDatosNP() {
+    const inputBuscarNP = document.getElementById('buscar_num_parte');
+    const selectBuscarProv = document.getElementById('buscar_proveedor');
+
+    const np = inputBuscarNP ? inputBuscarNP.value.trim() : '';
+    const prov = selectBuscarProv ? selectBuscarProv.value.trim() : '';
+
+    if (!np) {
+        mostrarNotificacion('Por favor ingrese un Número de Parte para buscar.', 'error');
+        if (inputBuscarNP) inputBuscarNP.focus();
+        return;
+    }
+
+    // Indicador visual de carga
+    const btnCargar = document.getElementById('btn-cargar-np');
+    const textoOriginalBtn = btnCargar ? btnCargar.innerHTML : '';
+    if (btnCargar) {
+        btnCargar.disabled = true;
+        btnCargar.innerHTML = 'Cargando...';
+    }
+
+    const url = `${API_BASE}detalles-np/?np=${encodeURIComponent(np)}&prov=${encodeURIComponent(prov)}`;
+
+    fetch(url)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`Error en la respuesta del servidor: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (btnCargar) {
+                btnCargar.disabled = false;
+                btnCargar.innerHTML = textoOriginalBtn;
+            }
+
+            // Validar si encontramos registros o si es un NP nuevo
+            const existeRegistro = data.encontrado !== false && (data.descripcion || data.num_parte || (data.caracteristicas && data.caracteristicas.length > 0));
+
+            // Sincronizar Tarjeta 1: General y ECO
+            document.getElementById('np_general').value = data.num_parte || np;
+            document.getElementById('proveedor_general').value = data.proveedor || prov;
+            document.getElementById('descripcion').value = data.descripcion || '';
+            document.getElementById('eco').value = (data.eco !== null && data.eco !== undefined) ? data.eco : '';
+
+            // Sincronizar número de parte en el botón de dibujo
+            const btnDibujo = document.getElementById('btn-dibujo');
+            if (btnDibujo) {
+                btnDibujo.dataset.numParte = data.num_parte || np;
+            }
+
+            // Sincronizar Tarjeta 2: AQL
+            const selectAqlMedible = document.getElementById('aql_medible');
+            const selectAqlVisual = document.getElementById('aql_visual');
+            
+            if (selectAqlMedible) {
+                selectAqlMedible.value = (data.aql_medible !== null && data.aql_medible !== undefined && data.aql_medible !== '') 
+                    ? parseFloat(data.aql_medible).toFixed(3) 
+                    : '';
+            }
+            if (selectAqlVisual) {
+                selectAqlVisual.value = (data.aql_visual !== null && data.aql_visual !== undefined && data.aql_visual !== '') 
+                    ? parseFloat(data.aql_visual).toFixed(3) 
+                    : '';
+            }
+            if (typeof actualizarResaltadoAql === 'function') {
+                actualizarResaltadoAql();
+            }
+
+            // Sincronizar Tarjeta 3: Reglas de Skip Lot
+            const chkSkipLot = document.getElementById('skip_lot_habilitado');
+            const inputMetaLotes = document.getElementById('meta_lotes');
+            const inputLotesSaltar = document.getElementById('lotes_saltar');
+
+            if (chkSkipLot) {
+                chkSkipLot.checked = Boolean(data.skip_lot_habilitado);
+            }
+            if (inputMetaLotes) {
+                inputMetaLotes.value = (data.meta_lotes !== null && data.meta_lotes !== undefined) ? data.meta_lotes : '';
+            }
+            if (inputLotesSaltar) {
+                inputLotesSaltar.value = (data.lotes_saltar !== null && data.lotes_saltar !== undefined) ? data.lotes_saltar : '';
+            }
+            toggleSkipLotCampos();
+
+            // Sincronizar Tarjeta 4: Características
+            const listaCaract = data.caracteristicas || data.caracteristicas_prov || [];
+            poblarTablaCaracteristicas(listaCaract);
+
+            // Actualizar etiqueta de estado
+            const lblEstado = document.getElementById('estado-edicion');
+            if (lblEstado) {
+                if (existeRegistro) {
+                    lblEstado.textContent = `Modo: Editando N.P. [${data.num_parte || np}]`;
+                    lblEstado.classList.add('activo');
+                    mostrarNotificacion(`Datos cargados correctamente para ${np}`, 'success');
+                } else {
+                    lblEstado.textContent = `Modo: Nuevo Registro [${np}]`;
+                    lblEstado.classList.remove('activo');
+                    mostrarNotificacion(`N.P. no encontrado en base de datos. Puede capturarlo como nuevo.`, 'info');
+                }
+            }
+        })
+        .catch(error => {
+            console.error('Error al cargar datos:', error);
+            if (btnCargar) {
+                btnCargar.disabled = false;
+                btnCargar.innerHTML = textoOriginalBtn;
+            }
+            mostrarNotificacion('Error de comunicación al consultar el Número de Parte: ' + error.message, 'error');
+        });
+}
+
+/**
+ * 2. FUNCIÓN: guardarConfiguracion(event)
+ * Previene el submit por defecto, recopila la totalidad de datos de las 4 tarjetas
+ * en un objeto JSON unificado y realiza una petición POST/PUT a Django.
+ */
+function guardarConfiguracion(event) {
+    if (event) event.preventDefault();
+
+    // Validaciones básicas de campos obligatorios
+    const npInput = document.getElementById('np_general');
+    const provInput = document.getElementById('proveedor_general');
+    const numParte = npInput ? npInput.value.trim() : '';
+    const proveedor = provInput ? provInput.value.trim() : '';
+
+    if (!numParte) {
+        mostrarNotificacion('El Número de Parte es obligatorio.', 'error');
+        if (npInput) npInput.focus();
+        return;
+    }
+
+    if (!proveedor) {
+        mostrarNotificacion('El Proveedor es obligatorio para registrar o actualizar el componente.', 'error');
+        if (provInput) provInput.focus();
+        return;
+    }
+
+    // Recolectar datos de las 4 tarjetas en un solo objeto JSON unificado
+    const descripcion = document.getElementById('descripcion').value.trim();
+    const ecoVal = document.getElementById('eco').value.trim();
+    const aqlMedible = document.getElementById('aql_medible').value;
+    const aqlVisual = document.getElementById('aql_visual').value;
+
+    const skipLotHabilitado = document.getElementById('skip_lot_habilitado').checked;
+    const metaLotesVal = document.getElementById('meta_lotes').value.trim();
+    const lotesSaltarVal = document.getElementById('lotes_saltar').value.trim();
+
+    // Validación estricta de Reglas de Skip Lot: Prevenir 0 o valores negativos
+    let metaLotesNum = null;
+    let lotesSaltarNum = null;
+
+    if (skipLotHabilitado) {
+        metaLotesNum = parseInt(metaLotesVal, 10);
+        lotesSaltarNum = parseInt(lotesSaltarVal, 10);
+
+        if (isNaN(metaLotesNum) || metaLotesNum <= 0) {
+            mostrarNotificacion('La Meta de lotes debe ser un número entero mayor a 0 (ej. 10 lotes consecutivos).', 'error');
+            const inpMeta = document.getElementById('meta_lotes');
+            if (inpMeta) inpMeta.focus();
+            return;
+        }
+
+        if (isNaN(lotesSaltarNum) || lotesSaltarNum <= 0) {
+            mostrarNotificacion('Los Lotes a saltar deben ser un número entero mayor a 0 (ej. 3 lotes omitidos). Si no se omitirán lotes, deshabilite Skip Lot.', 'error');
+            const inpSalto = document.getElementById('lotes_saltar');
+            if (inpSalto) inpSalto.focus();
+            return;
+        }
+    }
+
+    // Recolectar lista dinámica de características
+    const caracteristicasArray = recolectarDatosTablaCaracteristicas();
+
+    const payload = {
+        num_parte: numParte,
+        proveedor: proveedor,
+        descripcion: descripcion,
+        eco: ecoVal !== '' ? parseInt(ecoVal, 10) : null,
+        aql_medible: aqlMedible !== '' ? parseFloat(aqlMedible) : null,
+        aql_visual: aqlVisual !== '' ? parseFloat(aqlVisual) : null,
+        // Reglas de Skip Lot (sanitizadas)
+        skip_lot_habilitado: skipLotHabilitado,
+        meta_lotes: skipLotHabilitado ? metaLotesNum : null,
+        lotes_saltar: skipLotHabilitado ? lotesSaltarNum : null,
+        // Características de calidad
+        caracteristicas: caracteristicasArray
+    };
+
+    // Indicador visual en botón de guardar
+    const btnGuardar = document.getElementById('btn-guardar-cambios');
+    const textoOriginal = btnGuardar ? btnGuardar.innerHTML : '';
+    if (btnGuardar) {
+        btnGuardar.disabled = true;
+        btnGuardar.innerHTML = 'Guardando...';
+    }
+
+    // Petición fetch a la vista Django
+    fetch(`${API_BASE}guardar-np/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': obtenerCsrfToken()
+        },
+        body: JSON.stringify(payload)
+    })
+    .then(response => {
+        if (!response.ok) {
+            return response.json().then(errData => {
+                throw new Error(errData.error || `Error HTTP ${response.status}`);
+            });
+        }
+        return response.json();
+    })
+    .then(result => {
+        if (btnGuardar) {
+            btnGuardar.disabled = false;
+            btnGuardar.innerHTML = textoOriginal;
+        }
+
+        if (result.success) {
+            mostrarNotificacion('¡Configuración guardada exitosamente en la base de datos!', 'success');
+            // Actualizar lista de autocompletado y estado
+            cargarListaNPs();
+            cargarListaHerramientas();
+            cargarProveedoresPorNP(numParte);
+            const lblEstado = document.getElementById('estado-edicion');
+            if (lblEstado) {
+                lblEstado.textContent = `Modo: Registrado [${numParte}]`;
+                lblEstado.classList.add('activo');
+            }
+        } else {
+            mostrarNotificacion('Error al guardar: ' + (result.error || 'Ocurrió un error inesperado'), 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Error al guardar configuración:', error);
+        if (btnGuardar) {
+            btnGuardar.disabled = false;
+            btnGuardar.innerHTML = textoOriginal;
+        }
+        mostrarNotificacion('Error al procesar la solicitud: ' + error.message, 'error');
+    });
+}
+
+/**
+ * 3. GESTIÓN DINÁMICA DE LA TABLA DE CARACTERÍSTICAS
+ */
+
+/**
+ * Agrega una nueva fila de característica a la tabla
+ * @param {Object|null} item - Datos preexistentes de la característica
+ */
+function agregarFilaCaracteristica(item = null) {
+    const tbody = document.getElementById('tbody-caracteristicas');
+    if (!tbody) return;
+
+    // Remover mensaje de "sin características" si existe
+    const filaMensaje = tbody.querySelector('.fila-vacia-mensaje');
+    if (filaMensaje) filaMensaje.remove();
+
+    const numeroFila = tbody.children.length + 1;
+    const tr = document.createElement('tr');
+
+    const caractVal = item ? (item.caracteristica || '') : '';
+    const masVal = item ? (item.mas !== null && item.mas !== undefined ? item.mas : '') : '';
+    const menosVal = item ? (item.menos !== null && item.menos !== undefined ? item.menos : '') : '';
+    const metVal = item ? (item.met_inspeccion || '') : '';
+    const catVal = item ? (item.categoria || 'MEDIBLE') : 'MEDIBLE';
+
+    tr.innerHTML = `
+        <td class="col-indice" style="text-align: center; font-weight: bold; color: #64748b;">${numeroFila}</td>
+        <td>
+            <input type="text" class="tabla-input inp-caract" value="${escapeHtml(caractVal)}" placeholder="Ej. Diámetro exterior, Longitud...">
+        </td>
+        <td>
+            <input type="text" class="tabla-input inp-mas" value="${escapeHtml(masVal)}" placeholder="+0.005">
+        </td>
+        <td>
+            <input type="text" class="tabla-input inp-menos" value="${escapeHtml(menosVal)}" placeholder="-0.005">
+        </td>
+        <td>
+            <input type="text" 
+                   list="dl_herramientas" 
+                   class="tabla-input inp-met input-uppercase" 
+                   value="${escapeHtml(metVal ? metVal.toUpperCase() : '')}" 
+                   placeholder="Escriba o seleccione..." 
+                   autocomplete="off"
+                   oninput="this.value = this.value.toUpperCase()">
+        </td>
+        <td>
+            <select class="tabla-select inp-cat">
+                <option value="MEDIBLE" ${catVal === 'MEDIBLE' ? 'selected' : ''}>MEDIBLE</option>
+                <option value="VISUAL" ${catVal === 'VISUAL' ? 'selected' : ''}>VISUAL</option>
+                <option value="ESPECIFICACION" ${catVal === 'ESPECIFICACION' ? 'selected' : ''}>ESPECIFICACIÓN</option>
+            </select>
+        </td>
+        <td style="text-align: center;">
+            <button type="button" class="btn-eliminar-fila" title="Eliminar fila" onclick="eliminarFilaCaracteristica(this)">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="3 6 5 6 21 6"></polyline>
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                </svg>
+            </button>
+        </td>
+    `;
+
+    tbody.appendChild(tr);
+
+    // Autoenfocar el input de característica si es una fila nueva manual
+    if (!item) {
+        const nuevoInput = tr.querySelector('.inp-caract');
+        if (nuevoInput) nuevoInput.focus();
+    }
+}
+
+/**
+ * Elimina una fila específica de la tabla de características
+ * @param {HTMLElement} btn - Botón presionado
+ */
+function eliminarFilaCaracteristica(btn) {
+    const tr = btn.closest('tr');
+    if (!tr) return;
+
+    const tbody = tr.parentElement;
+    tr.remove();
+
+    // Reindexar filas
+    actualizarNumerosDeFila();
+
+    // Si no quedaron filas, mostrar mensaje informativo o una vacía
+    if (tbody.children.length === 0) {
+        agregarFilaCaracteristica();
+    }
+}
+
+/**
+ * Actualiza los números correlativos (#) de la tabla de características
+ */
+function actualizarNumerosDeFila() {
+    const tbody = document.getElementById('tbody-caracteristicas');
+    if (!tbody) return;
+
+    Array.from(tbody.children).forEach((tr, index) => {
+        const celdaIndice = tr.querySelector('.col-indice');
+        if (celdaIndice) {
+            celdaIndice.textContent = index + 1;
+        }
+    });
+}
+
+/**
+ * Limpia y puebla la tabla de características con una lista de datos
+ * @param {Array} lista - Array de objetos de características
+ */
+function poblarTablaCaracteristicas(lista) {
+    const tbody = document.getElementById('tbody-caracteristicas');
+    if (!tbody) return;
+
+    tbody.innerHTML = '';
+
+    if (lista && Array.isArray(lista) && lista.length > 0) {
+        lista.forEach(item => {
+            agregarFilaCaracteristica(item);
+        });
+    } else {
+        // Al menos una fila lista para capturar
+        agregarFilaCaracteristica();
+    }
+}
+
+/**
+ * Recolecta todas las características válidas de la tabla
+ * @returns {Array} Lista de características formateadas
+ */
+function recolectarDatosTablaCaracteristicas() {
+    const caracteristicas = [];
+    const filas = document.querySelectorAll('#tbody-caracteristicas tr');
+
+    filas.forEach(tr => {
+        const inpCaract = tr.querySelector('.inp-caract');
+        const inpMas = tr.querySelector('.inp-mas');
+        const inpMenos = tr.querySelector('.inp-menos');
+        const inpMet = tr.querySelector('.inp-met');
+        const inpCat = tr.querySelector('.inp-cat');
+
+        if (inpCaract && inpCaract.value.trim() !== '') {
+            caracteristicas.push({
+                caracteristica: inpCaract.value.trim(),
+                mas: inpMas ? inpMas.value.trim() : '',
+                menos: inpMenos ? inpMenos.value.trim() : '',
+                met_inspeccion: inpMet ? inpMet.value.trim().toUpperCase() : '',
+                categoria: inpCat ? inpCat.value : 'MEDIBLE'
+            });
+        }
+    });
+
+    return caracteristicas;
+}
+
+/**
+ * 4. FUNCIONALIDADES AUXILIARES Y REGLAS DE NEGOCIO
+ */
+
+/**
+ * Activa o desactiva visualmente los inputs de Skip Lot según el checkbox
+ */
+function toggleSkipLotCampos() {
+    const chk = document.getElementById('skip_lot_habilitado');
+    const contenedor = document.getElementById('contenedor-campos-skiplot');
+    const meta = document.getElementById('meta_lotes');
+    const salto = document.getElementById('lotes_saltar');
+
+    const activo = chk ? chk.checked : false;
+
+    if (contenedor) {
+        if (activo) {
+            contenedor.classList.remove('deshabilitado');
+        } else {
+            contenedor.classList.add('deshabilitado');
+        }
+    }
+
+    if (meta) meta.disabled = !activo;
+    if (salto) salto.disabled = !activo;
+}
+
+/**
+ * Carga la lista global de Números de Parte en el Datalist para autocompletado
+ */
+function cargarListaNPs() {
+    fetch(`${API_BASE}nps/`)
+        .then(response => response.json())
+        .then(data => {
+            const dl = document.getElementById('dl_nps');
+            if (!dl) return;
+            dl.innerHTML = '';
+
+            if (data.nps && Array.isArray(data.nps)) {
+                data.nps.forEach(np => {
+                    if (np) {
+                        const opt = document.createElement('option');
+                        opt.value = np;
+                        dl.appendChild(opt);
+                    }
+                });
+            }
+        })
+        .catch(err => console.error('Error al cargar lista de N.P. para autocompletado:', err));
+}
+
+/**
+ * Carga la lista de herramientas de medición en el datalist para el método de inspección
+ */
+function cargarListaHerramientas() {
+    fetch(`${API_BASE}herramientas/`)
+        .then(response => response.json())
+        .then(data => {
+            const dl = document.getElementById('dl_herramientas');
+            if (!dl || !data.herramientas || !Array.isArray(data.herramientas)) return;
+            dl.innerHTML = '';
+            data.herramientas.forEach(h => {
+                if (h) {
+                    const opt = document.createElement('option');
+                    opt.value = h.toUpperCase();
+                    dl.appendChild(opt);
+                }
+            });
+        })
+        .catch(err => console.error('Error al cargar lista de herramientas de medición:', err));
+}
+
+/**
+ * Carga los proveedores asociados a un Número de Parte específico
+ * @param {string} np - Número de parte
+ */
+function cargarProveedoresPorNP(np) {
+    const selectProv = document.getElementById('buscar_proveedor');
+    if (!selectProv || !np) return;
+
+    fetch(`${API_BASE}proveedores/?np=${encodeURIComponent(np)}`)
+        .then(response => response.json())
+        .then(data => {
+            selectProv.innerHTML = '<option value="">-- Todos / Sin asignar --</option>';
+            if (data.proveedores && Array.isArray(data.proveedores)) {
+                data.proveedores.forEach(prov => {
+                    if (prov) {
+                        const opt = document.createElement('option');
+                        opt.value = prov;
+                        opt.textContent = prov;
+                        selectProv.appendChild(opt);
+                    }
+                });
+
+                // Si solo hay un proveedor, seleccionarlo automáticamente
+                if (data.proveedores.length === 1) {
+                    selectProv.value = data.proveedores[0];
+                }
+            }
+        })
+        .catch(err => console.error('Error al cargar proveedores:', err));
+}
+
+/**
+ * Limpia todos los campos del formulario y restablece el estado
+ */
+function limpiarFormulario() {
+    const form = document.getElementById('form-numparte');
+    if (form) form.reset();
+
+    const buscarNP = document.getElementById('buscar_num_parte');
+    if (buscarNP) buscarNP.value = '';
+
+    const buscarProv = document.getElementById('buscar_proveedor');
+    if (buscarProv) buscarProv.innerHTML = '<option value="">-- Todos / Sin asignar --</option>';
+
+    const lblEstado = document.getElementById('estado-edicion');
+    if (lblEstado) {
+        lblEstado.textContent = 'Modo: Esperando selección';
+        lblEstado.classList.remove('activo');
+    }
+
+    // Restablecer botón de dibujo
+    const btnDibujo = document.getElementById('btn-dibujo');
+    if (btnDibujo) {
+        delete btnDibujo.dataset.numParte;
+    }
+
+    // Vaciar y reiniciar tabla de características con una fila
+    poblarTablaCaracteristicas([]);
+
+    // Restablecer Skip Lot
+    toggleSkipLotCampos();
+
+    // Restablecer AQL y tabla interactiva si el módulo está cargado
+    if (typeof fijarObjetivoAql === 'function') {
+        fijarObjetivoAql('medible');
+    }
+    if (typeof actualizarResaltadoAql === 'function') {
+        actualizarResaltadoAql();
+    }
+
+    mostrarNotificacion('Formulario reiniciado para nueva captura.', 'info');
+    if (buscarNP) buscarNP.focus();
+}
+
+/**
+ * Elimina el Número de Parte activo en la base de datos tras confirmación
+ */
+function eliminarNP() {
+    const np = document.getElementById('np_general').value.trim();
+    const prov = document.getElementById('proveedor_general').value.trim();
+
+    if (!np) {
+        mostrarNotificacion('No hay ningún Número de Parte seleccionado para eliminar.', 'error');
+        return;
+    }
+
+    const mensajeConfirm = prov 
+        ? `¿Está seguro de que desea ELIMINAR el Número de Parte "${np}" asociado al proveedor "${prov}"?\n\nEsta acción eliminará sus reglas de AQL, ECO, Skip Lot y todas sus características de forma irreversible.`
+        : `¿Está seguro de que desea ELIMINAR el Número de Parte "${np}"?\n\nEsta acción eliminará todos sus registros asociados.`;
+
+    if (!confirm(mensajeConfirm)) {
+        return;
+    }
+
+    const payload = {
+        num_parte: np,
+        proveedor: prov
+    };
+
+    fetch(`${API_BASE}eliminar-np/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': obtenerCsrfToken()
+        },
+        body: JSON.stringify(payload)
+    })
+    .then(response => response.json())
+    .then(result => {
+        if (result.success) {
+            mostrarNotificacion(`El Número de Parte "${np}" fue eliminado exitosamente.`, 'success');
+            limpiarFormulario();
+            cargarListaNPs();
+        } else {
+            mostrarNotificacion('Error al eliminar: ' + (result.error || 'No se pudo completar la operación'), 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Error al eliminar NP:', error);
+        mostrarNotificacion('Error al procesar la eliminación: ' + error.message, 'error');
+    });
+}
+
+/**
+ * Obtiene el token CSRF de las cookies o del input del formulario
+ * @returns {string} CSRF Token
+ */
+function obtenerCsrfToken() {
+    const csrfInput = document.querySelector('[name=csrfmiddlewaretoken]');
+    if (csrfInput && csrfInput.value) {
+        return csrfInput.value;
+    }
+
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, 10) === ('csrftoken=')) {
+                cookieValue = decodeURIComponent(cookie.substring(10));
+                break;
+            }
+        }
+    }
+    return cookieValue || '';
+}
+
+/**
+ * Muestra notificaciones flotantes temporales (Toast)
+ * @param {string} mensaje - Texto a mostrar
+ * @param {string} tipo - 'success', 'error', 'info'
+ */
+function mostrarNotificacion(mensaje, tipo = 'info') {
+    const container = document.getElementById('toast-container');
+    if (!container) {
+        alert(mensaje);
+        return;
+    }
+
+    const toast = document.createElement('div');
+    toast.className = `toast ${tipo}`;
+    toast.textContent = mensaje;
+
+    container.appendChild(toast);
+
+    setTimeout(() => {
+        toast.style.transition = 'opacity 0.4s, transform 0.4s';
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateX(100%)';
+        setTimeout(() => toast.remove(), 400);
+    }, 4000);
+}
+
+/**
+ * Escapa caracteres HTML para prevenir problemas de renderizado
+ */
+function escapeHtml(text) {
+    if (text === null || text === undefined) return '';
+    return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
+/**
+ * 5. VISUALIZACIÓN DE DIBUJO TÉCNICO (PLANO PDF)
+ * Replica exactamente el funcionamiento del módulo de inspección del auditor.
+ */
+function inicializarBotonDibujo() {
+    const btnDibujo = document.getElementById('btn-dibujo');
+    if (!btnDibujo) return;
+
+    btnDibujo.addEventListener('click', function () {
+        const urlBuscarInput = document.getElementById('url_buscar_dibujo');
+        const urlBuscar = urlBuscarInput ? urlBuscarInput.value : '/modulo_principal/inspeccion/buscar-dibujo/';
+
+        // Identificar el número de parte activo (desde dataset, campo general o buscador)
+        const npGeneral = document.getElementById('np_general');
+        const npBuscar = document.getElementById('buscar_num_parte');
+        const numParte = (btnDibujo.dataset.numParte || '') ||
+                         (npGeneral ? npGeneral.value.trim() : '') ||
+                         (npBuscar ? npBuscar.value.trim() : '');
+
+        if (!numParte) {
+            mostrarNotificacion('Por favor ingrese o seleccione un Número de Parte primero.', 'error');
+            if (npGeneral && !npGeneral.value.trim()) {
+                npGeneral.focus();
+            } else if (npBuscar && !npBuscar.value.trim()) {
+                npBuscar.focus();
+            }
+            return;
+        }
+
+        const contenidoOriginal = btnDibujo.innerHTML;
+        btnDibujo.disabled = true;
+        btnDibujo.innerHTML = `
+            <svg class="icono girando" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="12" y1="2" x2="12" y2="6"></line>
+                <line x1="12" y1="18" x2="12" y2="22"></line>
+                <line x1="4.93" y1="4.93" x2="7.76" y2="7.76"></line>
+                <line x1="16.24" y1="16.24" x2="19.07" y2="19.07"></line>
+                <line x1="2" y1="12" x2="6" y2="12"></line>
+                <line x1="18" y1="12" x2="22" y2="12"></line>
+                <line x1="4.93" y1="19.07" x2="7.76" y2="16.24"></line>
+                <line x1="16.24" y1="7.76" x2="19.07" y2="4.93"></line>
+            </svg>
+            Buscando...
+        `;
+
+        fetch(`${urlBuscar}?num_parte=${encodeURIComponent(numParte)}`)
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`Error en el servidor: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (data.status === 'success' && data.url) {
+                    mostrarNotificacion(`Abriendo plano de ${numParte}...`, 'success');
+                    window.open(data.url, '_blank');
+                } else {
+                    mostrarNotificacion(data.message || 'No se pudo identificar el archivo de dibujo para esta pieza.', 'error');
+                }
+            })
+            .catch(err => {
+                console.error('Error al buscar el dibujo:', err);
+                mostrarNotificacion('No se pudo identificar el archivo de dibujo para esta pieza.', 'error');
+            })
+            .finally(() => {
+                btnDibujo.disabled = false;
+                btnDibujo.innerHTML = contenidoOriginal;
+            });
+    });
+}
+
+// NOTA: La lógica de la Tarjeta 2 (Criterios AQL y Plan de Muestreo C=0)
+// fue modularizada en su propio archivo: tabla_aql.js

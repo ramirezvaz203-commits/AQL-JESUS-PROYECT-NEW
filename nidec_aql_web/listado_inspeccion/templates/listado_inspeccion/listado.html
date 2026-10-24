@@ -1,0 +1,151 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Listado de Inspección - AQL</title>
+    <!-- 1. Estilos separados -->
+    <link rel="stylesheet" href="{% static 'css/estilos_listado.css' %}">
+    <!-- Modo Oscuro Global -->
+    <link rel="stylesheet" href="{% static 'css/dark_mode.css' %}">
+    <script src="{% static 'js/dark_mode.js' %}"></script>
+</head>
+<body>
+
+    <!-- LADO IZQUIERDO: EL LISTADO -->
+    <div class="columna-izquierda">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <button class="btn-volver" onclick="window.location='{% url 'main:index' %}'" style="margin-bottom: 0;">&#8592; Volver al Menú Principal</button>
+            <!-- Switch Modo Oscuro / Claro -->
+            <div class="theme-switch-wrapper" title="Alternar Modo Oscuro / Modo Claro">
+                <label class="theme-switch" for="themeSwitchCheckbox">
+                    <input type="checkbox" id="themeSwitchCheckbox" class="theme-switch-input" onchange="toggleDarkTheme(this.checked)">
+                    <span class="theme-switch-slider">
+                        <span class="theme-switch-icon">☀️</span>
+                        <span class="theme-switch-icon">🌙</span>
+                    </span>
+                </label>
+                <span class="theme-switch-label">Oscuro</span>
+            </div>
+        </div>
+        <h4>Seleccione un item a verificar</h4>
+        <table class="tabla-listado">
+            <thead>
+                <tr>
+                    <th>ITEM</th>
+                    <th>PRIORIDAD</th>
+                    <th>FECHA</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in registros %}
+                <tr class="fila-item" onclick="window.location='{% url 'listado_inspeccion:listado' %}?item_id={{ item.id }}'">
+                    <td style="color: #006600; font-weight: bold;">{{ item.Item }}</td>
+                    <td>
+                        {% if item.Prioridad == 1 %}
+                            <span style="color: red; font-weight: bold;">URGENTE</span>
+                        {% elif item.Prioridad == 2 %}
+                            NORMAL
+                        {% else %}
+                            {{ item.Prioridad }}
+                        {% endif %}
+                    </td>
+                    <td>{{ item.DateT|date:"n/j/Y g:i A" }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="3" style="padding: 20px; color: #666;">No hay registros pendientes.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- LADO DERECHO: DETALLE -->
+    <div class="columna-derecha">
+        <div class="formulario-contenedor">
+            <!-- Nota: Hemos quitado el 'onsubmit' de aquí para manejarlo en el archivo JS separado -->
+            <form id="form-captura" method="POST" action="{% url 'listado_inspeccion:listado' %}">
+                {% csrf_token %}
+                <input type="hidden" name="item_id" value="{{ detalle.id }}">    
+                
+                <div class="fila-campos">
+                    <label>Item:</label>
+                    <input type="text" value="{{ detalle.Item }}" class="input-readonly" readonly>
+                </div>
+                <div class="fila-campos">
+                    <label>Prov.:</label>
+                    <input type="text" value="{{ detalle.Supplier }}" class="input-readonly" readonly>
+                </div>
+                <div class="fila-campos">
+                    <label>Fecha:</label>
+                    <input type="text" value="{{ detalle.DateT|date:'n/j/Y g:i A' }}" class="input-readonly" readonly>
+                    <label style="width: auto;">Qty:</label>
+                    <input type="text" id="qty_original" value="{{ detalle.qty }}" class="input-readonly" readonly style="width: 100px; flex: none;">
+                </div>
+
+                <!-- Campos de captura para el Auditor -->
+                <table class="tabla-confirmacion">
+                    <thead>
+                        <tr>
+                            <th>Nº</th>
+                            <th>FECHA M. <span class="tooltip-ayuda" title="Formato: mes-dia-año (sin guiones)">&#9432;</span></th>
+                            <th>Cantidad</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td style="font-weight: bold; color: #006600;">1</td>
+                            <td><input type="text" name="fecha_auditor" required></td>
+                            <td><input type="number" name="cantidad_auditor" required></td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <button type="button" class="btn-nuevo" onclick="window.location='{% url 'listado_inspeccion:listado' %}'">Nuevo</button>
+                <button type="submit" class="btn-guardar">Guardar</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 2. CUADRO DE DIÁLOGO (MODAL) OCULTO POR DEFECTO -->
+    <div id="modal-confirmacion" class="modal-fondo">
+        <div class="modal-contenido">
+            <h2 style="color: #008000; margin-bottom: 20px;">Información guardada</h2>
+            
+            <div class="modal-botones">
+                <!-- Usamos 'data-url' para pasar la URL de Django al JS externo -->
+                <button type="button" id="btn-quedar" class="btn-modal btn-gris" data-url="{% url 'listado_inspeccion:listado' %}">
+                    Permanecer en el Listado
+                </button>
+                
+                <!-- URL placeholder para el submodulo "Inspecciones" que aún no creas -->
+                <button type="button" id="btn-inspecciones" class="btn-modal btn-verde" data-url="{% url 'listado_inspeccion:prioridades' %}">
+                    Ir a Inspecciones
+                </button>
+            </div>
+        </div>
+    </div>
+    <div id="modal-alerta-cantidad" class="modal-fondo">
+        <div class="modal-contenido">
+            <!-- Título en rojo para llamar la atención -->
+            <h2 style="color: #cc0000; margin-bottom: 20px;">¡Atención!</h2>
+            
+            <p style="font-size: 16px; color: #333; margin-bottom: 25px;">
+                Las cantidades no coinciden, por favor verifique.
+            </p>
+            
+            <div class="modal-botones" style="justify-content: center;">
+                <!-- Un solo botón para cerrar la advertencia -->
+                <button type="button" id="btn-cerrar-alerta" class="btn-modal btn-gris">
+                    Aceptar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Scripts separados -->
+    <script src="{% static 'js/scripts_listado.js' %}"></script>
+
+</body>
+</html>

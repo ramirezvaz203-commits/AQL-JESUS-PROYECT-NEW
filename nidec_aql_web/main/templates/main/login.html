@@ -1,0 +1,440 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Iniciar Sesión &bull; Nidec Motores Reynosa AQL</title>
+    <!-- Estilos Corporativos Globales y Modo Oscuro -->
+    <link rel="stylesheet" href="{% static 'main/css/main.css' %}">
+    <link rel="stylesheet" href="{% static 'css/dark_mode.css' %}">
+    <script src="{% static 'js/dark_mode.js' %}"></script>
+
+    <style>
+        .login-page-wrapper {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 24px;
+            background: radial-gradient(circle at top right, #e8f5e9 0%, #f8fafc 60%);
+        }
+
+        body.dark-theme .login-page-wrapper {
+            background: radial-gradient(circle at top right, #062b11 0%, #0f172a 70%);
+        }
+
+        .login-card {
+            width: 100%;
+            max-width: 440px;
+            background: #ffffff;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
+            border: 1px solid #e2e8f0;
+            overflow: hidden;
+            animation: fadeInCard 0.35s ease-out;
+        }
+
+        body.dark-theme .login-card {
+            background: #1e293b;
+            border-color: #334155;
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.4);
+        }
+
+        @keyframes fadeInCard {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .login-header {
+            background: linear-gradient(135deg, #005200 0%, #008000 100%);
+            color: #ffffff;
+            padding: 28px 24px;
+            text-align: center;
+            position: relative;
+        }
+
+        .login-brand-title {
+            font-size: 26px;
+            font-weight: 900;
+            letter-spacing: -0.5px;
+            margin: 0;
+            line-height: 1;
+        }
+
+        .login-brand-subtitle {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            opacity: 0.9;
+            margin-top: 4px;
+        }
+
+        .login-system-title {
+            font-size: 13px;
+            margin-top: 12px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(255, 255, 255, 0.2);
+            font-weight: 500;
+            opacity: 0.95;
+        }
+
+        .login-body {
+            padding: 32px 28px 24px 28px;
+        }
+
+        .login-form-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: #0f172a;
+            margin: 0 0 6px 0;
+            text-align: center;
+        }
+
+        body.dark-theme .login-form-title {
+            color: #f8fafc;
+        }
+
+        .login-form-desc {
+            font-size: 13px;
+            color: #64748b;
+            text-align: center;
+            margin-bottom: 24px;
+        }
+
+        body.dark-theme .login-form-desc {
+            color: #94a3b8;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+            position: relative;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 12.5px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #334155;
+            margin-bottom: 7px;
+        }
+
+        body.dark-theme .form-label {
+            color: #cbd5e1;
+        }
+
+        .input-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .input-icon {
+            position: absolute;
+            left: 14px;
+            color: #94a3b8;
+            font-size: 16px;
+            pointer-events: none;
+        }
+
+        .form-input {
+            width: 100%;
+            height: 46px;
+            padding: 10px 14px 10px 42px;
+            font-size: 14.5px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 8px;
+            background: #ffffff;
+            color: #0f172a;
+            box-sizing: border-box;
+            transition: all 0.2s ease;
+        }
+
+        body.dark-theme .form-input {
+            background: #0f172a;
+            border-color: #334155;
+            color: #f8fafc;
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: #008000;
+            box-shadow: 0 0 0 3px rgba(0, 128, 0, 0.15);
+        }
+
+        .form-input.uppercase-input {
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            font-weight: 600;
+        }
+
+        .toggle-pwd-btn {
+            position: absolute;
+            right: 12px;
+            background: none;
+            border: none;
+            color: #64748b;
+            cursor: pointer;
+            padding: 4px;
+            font-size: 16px;
+        }
+
+        .toggle-pwd-btn:hover {
+            color: #0f172a;
+        }
+
+        body.dark-theme .toggle-pwd-btn:hover {
+            color: #f8fafc;
+        }
+
+        .btn-submit {
+            width: 100%;
+            height: 48px;
+            background: linear-gradient(135deg, #008000 0%, #005200 100%);
+            color: #ffffff;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0, 128, 0, 0.25);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: all 0.2s ease;
+            margin-top: 26px;
+        }
+
+        .btn-submit:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 14px rgba(0, 128, 0, 0.35);
+        }
+
+        .btn-submit:active {
+            transform: translateY(1px);
+        }
+
+        /* Alertas de Mensaje */
+        .alerts-wrapper {
+            margin-bottom: 20px;
+        }
+
+        .alert-item {
+            padding: 12px 16px;
+            border-radius: 8px;
+            font-size: 13.5px;
+            line-height: 1.4;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+        }
+
+        .alert-error {
+            background-color: #fef2f2;
+            border: 1px solid #fecaca;
+            color: #991b1b;
+        }
+
+        .alert-success {
+            background-color: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            color: #166534;
+        }
+
+        .alert-info {
+            background-color: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #1e40af;
+        }
+
+        body.dark-theme .alert-error {
+            background: #450a0a;
+            border-color: #7f1d1d;
+            color: #fca5a5;
+        }
+
+        body.dark-theme .alert-success {
+            background: #052e16;
+            border-color: #14532d;
+            color: #86efac;
+        }
+
+        body.dark-theme .alert-info {
+            background: #172554;
+            border-color: #1e3a8a;
+            color: #93c5fd;
+        }
+
+        .login-footer-info {
+            margin-top: 24px;
+            padding-top: 18px;
+            border-top: 1px solid #f1f5f9;
+            text-align: center;
+            font-size: 11.5px;
+            color: #64748b;
+        }
+
+        body.dark-theme .login-footer-info {
+            border-color: #334155;
+            color: #94a3b8;
+        }
+
+        .security-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            background: #f1f5f9;
+            border-radius: 12px;
+            font-size: 11px;
+            color: #475569;
+            margin-top: 8px;
+        }
+
+        body.dark-theme .security-badge {
+            background: #0f172a;
+            color: #94a3b8;
+        }
+
+        .theme-toggle-top {
+            position: absolute;
+            top: 16px;
+            right: 20px;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="theme-toggle-top">
+        <div class="theme-switch-wrapper" title="Alternar Modo Oscuro / Modo Claro">
+            <label class="theme-switch" for="themeSwitchCheckbox">
+                <input type="checkbox" id="themeSwitchCheckbox" class="theme-switch-input" onchange="toggleDarkTheme(this.checked)">
+                <span class="theme-switch-slider">
+                    <span class="theme-switch-icon">☀️</span>
+                    <span class="theme-switch-icon">🌙</span>
+                </span>
+            </label>
+        </div>
+    </div>
+
+    <div class="login-page-wrapper">
+        <div class="login-card">
+            
+            <!-- Cabecera Corporativa -->
+            <div class="login-header">
+                <div class="login-brand-title">Nidec</div>
+                <div class="login-brand-subtitle">All for dreams</div>
+                <div class="login-system-title">
+                    Control de Calidad AQL &bull; Planta Reynosa
+                </div>
+            </div>
+
+            <!-- Contenido del Formulario -->
+            <div class="login-body">
+                <h2 class="login-form-title">Autenticación de Auditor</h2>
+                <p class="login-form-desc">
+                    Ingrese su Número de Empleado (NMC) y Contraseña corporativa
+                </p>
+
+                <!-- Mensajes del Sistema -->
+                {% if messages %}
+                <div class="alerts-wrapper">
+                    {% for message in messages %}
+                    <div class="alert-item {% if message.tags == 'error' %}alert-error{% elif message.tags == 'success' %}alert-success{% else %}alert-info{% endif %}">
+                        <span>{% if message.tags == 'error' %}⚠️{% elif message.tags == 'success' %}✓{% else %}ℹ️{% endif %}</span>
+                        <div>{{ message }}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <!-- Formulario de Login -->
+                <form method="POST" action="{% url 'main:login' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ next }}">
+
+                    <!-- Campo 1: NMC (Número de Empleado) -->
+                    <div class="form-group">
+                        <label for="id_nmc" class="form-label">
+                            NMC (Número de Empleado / uNum)
+                        </label>
+                        <div class="input-wrapper">
+                            <span class="input-icon">👤</span>
+                            <input 
+                                type="text" 
+                                name="nmc" 
+                                id="id_nmc" 
+                                class="form-input uppercase-input" 
+                                placeholder="Ej. NMC129D o 104523" 
+                                value="{{ nmc|default:'' }}"
+                                autocomplete="username"
+                                required 
+                                autofocus
+                            >
+                        </div>
+                    </div>
+
+                    <!-- Campo 2: Contraseña -->
+                    <div class="form-group">
+                        <label for="id_password" class="form-label">
+                            Contraseña de Acceso
+                        </label>
+                        <div class="input-wrapper">
+                            <span class="input-icon">🔒</span>
+                            <input 
+                                type="password" 
+                                name="password" 
+                                id="id_password" 
+                                class="form-input" 
+                                placeholder="••••••••••••" 
+                                autocomplete="current-password"
+                                required
+                            >
+                            <button type="button" class="toggle-pwd-btn" onclick="togglePasswordVisibility()" title="Mostrar u ocultar contraseña">
+                                👁️
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Botón de Envío -->
+                    <button type="submit" class="btn-submit">
+                        <span>Acceder al Sistema AQL</span>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                            <polyline points="12 5 19 12 12 19"></polyline>
+                        </svg>
+                    </button>
+                </form>
+
+                <div class="login-footer-info">
+                    <div>Sesión cifrada con Django Auth &bull; Muestreo Militar C=0</div>
+                    <div class="security-badge">
+                        <span>🛡️</span>
+                        <span>Auditoría y Trazabilidad Activa (django_admin_log)</span>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function togglePasswordVisibility() {
+            const pwdInput = document.getElementById('id_password');
+            if (pwdInput.type === 'password') {
+                pwdInput.type = 'text';
+            } else {
+                pwdInput.type = 'password';
+            }
+        }
+    </script>
+</body>
+</html>
+

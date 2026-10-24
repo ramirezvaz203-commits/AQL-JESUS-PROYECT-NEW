@@ -107,7 +107,7 @@ body {
    CONTENEDOR PRINCIPAL
    ========================================================================== */
 .main-wrapper {
-    max-width: 1440px;
+    max-width: 1480px;
     margin: 24px auto;
     padding: 0 24px 60px 24px;
     display: flex;
@@ -210,7 +210,7 @@ body {
     border: 2px dashed var(--nidec-green);
     background-color: #f8fafc;
     border-radius: var(--radius-md);
-    padding: 24px;
+    padding: 22px;
     text-align: center;
     cursor: pointer;
     transition: all 0.2s ease;
@@ -223,9 +223,9 @@ body {
 }
 
 .upload-icon {
-    font-size: 38px;
+    font-size: 34px;
     color: var(--nidec-green);
-    margin-bottom: 8px;
+    margin-bottom: 6px;
 }
 
 .upload-text-main {
@@ -265,6 +265,83 @@ body {
 .archivo-nombre {
     font-weight: 600;
     color: var(--nidec-green-dark);
+}
+
+/* ==========================================================================
+   OPCIONES DE CARGA INICIAL: PRIORIDAD Y TIPO / PLANTA
+   ========================================================================== */
+.opciones-carga-container {
+    margin-top: 16px;
+    padding: 14px 16px;
+    background-color: #f8fafc;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+}
+
+.opciones-carga-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.opciones-carga-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--nidec-green-dark);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.opciones-carga-hint {
+    font-size: 11px;
+    color: var(--text-secondary);
+}
+
+.opciones-carga-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+@media (max-width: 640px) {
+    .opciones-carga-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.opcion-carga-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.opcion-carga-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    letter-spacing: 0.4px;
+}
+
+.select-opcion-carga {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    background-color: #ffffff;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    outline: none;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.select-opcion-carga:focus {
+    border-color: var(--nidec-green);
+    box-shadow: 0 0 0 3px rgba(0, 128, 0, 0.15);
 }
 
 /* Botón Importar Excel */
@@ -314,25 +391,27 @@ body {
     to { transform: rotate(360deg); }
 }
 
-/* Tarjetas de Métricas Rápidas */
+/* ==========================================================================
+   TARJETAS DE MÉTRICAS RÁPIDAS
+   ========================================================================== */
 .metricas-column {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
 }
 
 .metrica-card {
     background: #ffffff;
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-sm);
-    padding: 14px 18px;
+    padding: 12px 16px;
     display: flex;
     align-items: center;
     justify-content: space-between;
 }
 
 .metrica-titulo {
-    font-size: 12px;
+    font-size: 11px;
     text-transform: uppercase;
     font-weight: 700;
     color: var(--text-secondary);
@@ -340,10 +419,10 @@ body {
 }
 
 .metrica-valor {
-    font-size: 26px;
+    font-size: 24px;
     font-weight: 800;
     color: var(--text-primary);
-    line-height: 1;
+    line-height: 1.1;
 }
 
 .metrica-urgente {
@@ -370,68 +449,208 @@ body {
     color: #3b82f6;
 }
 
+.metrica-plantas {
+    border-left: 4px solid #6366f1;
+}
+
+.distribucion-plantas-grid {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+}
+
+.planta-mini-badge {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 6px 8px;
+    border-radius: var(--radius-sm);
+    font-size: 11px;
+    text-align: center;
+}
+
+.badge-reynosa {
+    background-color: #eff6ff;
+    color: #1e40af;
+    border: 1px solid #bfdbfe;
+}
+
+.badge-embraco {
+    background-color: #faf5ff;
+    color: #6b21a8;
+    border: 1px solid #e9d5ff;
+}
+
+.planta-mini-label {
+    font-size: 10px;
+    font-weight: 600;
+    opacity: 0.85;
+}
+
+.planta-mini-val {
+    font-size: 16px;
+    font-weight: 800;
+    line-height: 1.2;
+}
+
 /* ==========================================================================
    SECCIÓN INFERIOR: TABLA DE DATOS INTERACTIVA CON EDICIÓN INLINE
    ========================================================================== */
 .tabla-toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
-    padding: 16px 20px;
+    padding: 10px 16px;
     background-color: #ffffff;
     border-bottom: 1px solid var(--border-subtle);
 }
 
-.toolbar-filtros {
+.filtros-avanzados-form {
+    width: 100%;
     display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
+    flex-direction: column;
+    gap: 8px;
 }
 
-.input-buscar {
-    padding: 8px 12px;
+/* REQUISITO: Filtros compactos organizados estrictamente en COLUMNAS */
+.filtros-avanzados-grid {
+    display: grid;
+    grid-template-columns: minmax(130px, 1.25fr) minmax(115px, 1fr) minmax(130px, 1.25fr) minmax(110px, 1fr) minmax(95px, 0.85fr) minmax(110px, 0.95fr) auto;
+    gap: 8px;
+    align-items: flex-end;
+    width: 100%;
+}
+
+@media (max-width: 1200px) {
+    .filtros-avanzados-grid {
+        grid-template-columns: repeat(3, 1fr) auto;
+    }
+}
+
+@media (max-width: 768px) {
+    .filtros-avanzados-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .filtro-acciones {
+        grid-column: span 2;
+    }
+}
+
+.filtro-campo {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.filtro-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.1;
+}
+
+.filtro-input, .filtro-select {
+    height: 30px;
+    padding: 4px 8px;
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-sm);
-    font-size: 13px;
-    min-width: 220px;
-    outline: none;
-    transition: border-color 0.2s ease;
-}
-
-.input-buscar:focus {
-    border-color: var(--nidec-green);
-}
-
-.select-filtro {
-    padding: 8px 12px;
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-sm);
-    font-size: 13px;
+    font-size: 12px;
     background-color: #ffffff;
-    outline: none;
-    cursor: pointer;
-}
-
-.btn-filtrar {
-    padding: 8px 14px;
-    background-color: #f1f5f9;
-    border: 1px solid #cbd5e1;
-    border-radius: var(--radius-sm);
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
     color: var(--text-primary);
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    width: 100%;
+    box-sizing: border-box;
 }
 
-.btn-filtrar:hover {
-    background-color: #e2e8f0;
+.filtro-input::placeholder {
+    font-size: 11px;
+    color: #94a3b8;
+}
+
+.filtro-input:focus, .filtro-select:focus {
+    border-color: var(--nidec-green);
+    box-shadow: 0 0 0 2px rgba(0, 128, 0, 0.15);
+}
+
+.filtro-acciones {
+    display: flex;
+    gap: 6px;
+    align-items: flex-end;
+    height: 30px;
+}
+
+.btn-filtrar-submit {
+    height: 30px;
+    padding: 0 12px;
+    background-color: var(--nidec-green);
+    color: #ffffff;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+    transition: background-color 0.2s ease;
+    box-shadow: 0 1px 2px rgba(0, 128, 0, 0.2);
+}
+
+.btn-filtrar-submit:hover {
+    background-color: var(--nidec-green-dark);
+}
+
+.btn-limpiar-filtros {
+    height: 30px;
+    padding: 0 8px;
+    background-color: #f1f5f9;
+    color: var(--urgent-red);
+    border: 1px solid #fecaca;
+    border-radius: var(--radius-sm);
+    font-size: 11px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    transition: all 0.2s ease;
+}
+
+.btn-limpiar-filtros:hover {
+    background-color: var(--urgent-bg);
+    border-color: var(--urgent-border);
+}
+
+.filtros-subbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 6px;
+    border-top: 1px dashed var(--border-subtle);
+    font-size: 11px;
+    color: var(--text-secondary);
+}
+
+.checkbox-recientes-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    font-size: 11px;
+}
+
+.checkbox-recientes-label input {
+    margin: 0;
 }
 
 .toolbar-info {
-    font-size: 13px;
+    font-size: 11px;
     color: var(--text-secondary);
 }
 
@@ -482,6 +701,42 @@ body {
 }
 
 /* ==========================================================================
+   ITEM PROTEGIDO (NO MODIFICABLE EN RECEPCIÓN)
+   ========================================================================== */
+.item-badge-container {
+    display: flex;
+    align-items: center;
+}
+
+.item-badge-readonly {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 9px;
+    background-color: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: var(--radius-sm);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    font-size: 13px;
+    font-weight: 700;
+    color: #0f172a;
+    user-select: all;
+    letter-spacing: 0.3px;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.item-badge-readonly .lock-icon-item {
+    opacity: 0.55;
+    flex-shrink: 0;
+    color: #64748b;
+}
+
+.item-badge-readonly:hover {
+    background-color: #f1f5f9;
+    border-color: #94a3b8;
+}
+
+/* ==========================================================================
    INLINE EDITING: INPUTS QUE PARECEN TEXTO ESTÁTICO HASTA CLIC
    ========================================================================== */
 .input-inline-editable {
@@ -498,13 +753,11 @@ body {
     transition: all 0.15s ease-in-out;
 }
 
-/* Hover sutil para indicar que es interactivo */
 .input-inline-editable:hover {
     background-color: #f1f5f9;
     border-color: #cbd5e1;
 }
 
-/* Estado de foco: Modo edición visible con verde Nidec */
 .input-inline-editable:focus {
     background-color: #ffffff;
     border: 2px solid var(--nidec-green);
@@ -513,7 +766,6 @@ body {
     outline: none;
 }
 
-/* Estados dinámicos de guardado AJAX */
 .input-inline-editable.guardando {
     border-color: #f59e0b !important;
     background-color: #fffbeb !important;
@@ -535,7 +787,6 @@ body {
     100% { background-color: transparent; }
 }
 
-/* Cantidad alineada */
 .input-inline-qty {
     text-align: right;
     font-weight: 700;
@@ -570,6 +821,37 @@ body {
 
 .select-prioridad-inline:focus {
     box-shadow: 0 0 0 3px rgba(0, 128, 0, 0.2);
+}
+
+/* ==========================================================================
+   DROPDOWN DE TIPO / PLANTA (PILL INTERACTIVA)
+   ========================================================================== */
+.select-tipo-inline {
+    border-radius: var(--radius-pill);
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    outline: none;
+    transition: all 0.2s ease;
+    border: 1px solid transparent;
+    text-align: center;
+}
+
+.tipo-reynosa {
+    background-color: #eff6ff;
+    color: #1d4ed8;
+    border-color: #bfdbfe;
+}
+
+.tipo-embraco {
+    background-color: #faf5ff;
+    color: #7e22ce;
+    border-color: #e9d5ff;
+}
+
+.select-tipo-inline:focus {
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
 }
 
 /* ==========================================================================
@@ -689,3 +971,113 @@ body {
     }
 }
 
+/* ==========================================================================
+   ADAPTACIONES MODO OSCURO (DATA-THEME="DARK")
+   ========================================================================== */
+[data-theme="dark"] .opciones-carga-container {
+    background-color: #152238;
+    border-color: #334155;
+}
+
+[data-theme="dark"] .opciones-carga-title {
+    color: #34d399;
+}
+
+[data-theme="dark"] .select-opcion-carga {
+    background-color: #1e293b;
+    border-color: #334155;
+    color: #f8fafc;
+}
+
+[data-theme="dark"] .metrica-card {
+    background-color: #1e293b;
+    border-color: #334155;
+}
+
+[data-theme="dark"] .badge-reynosa {
+    background-color: #1e3a8a;
+    color: #93c5fd;
+    border-color: #2563eb;
+}
+
+[data-theme="dark"] .badge-embraco {
+    background-color: #581c87;
+    color: #e9d5ff;
+    border-color: #7e22ce;
+}
+
+[data-theme="dark"] .tabla-toolbar {
+    background-color: #1e293b;
+    border-color: #334155;
+}
+
+[data-theme="dark"] .filtro-input,
+[data-theme="dark"] .filtro-select {
+    background-color: #152238;
+    border-color: #334155;
+    color: #f8fafc;
+}
+
+[data-theme="dark"] .btn-limpiar-filtros {
+    background-color: #450a0a;
+    border-color: #7f1d1d;
+    color: #fca5a5;
+}
+
+[data-theme="dark"] .filtros-subbar {
+    border-top-color: #334155;
+}
+
+[data-theme="dark"] .card-header-corporativa {
+    background-color: #1e293b;
+    border-color: #334155;
+}
+
+[data-theme="dark"] .tabla-container {
+    background-color: #1e293b;
+}
+
+[data-theme="dark"] .tabla-recepcion thead th {
+    background-color: #152238;
+    color: #94a3b8;
+    border-color: #334155;
+}
+
+[data-theme="dark"] .tabla-recepcion tbody td {
+    border-color: #334155;
+}
+
+[data-theme="dark"] .tabla-recepcion tbody tr:hover {
+    background-color: #152238;
+}
+
+[data-theme="dark"] .item-badge-readonly {
+    background-color: #152238;
+    border-color: #475569;
+    color: #f1f5f9;
+}
+
+[data-theme="dark"] .item-badge-readonly:hover {
+    background-color: #24344d;
+    border-color: #64748b;
+}
+
+[data-theme="dark"] .item-badge-readonly .lock-icon-item {
+    color: #94a3b8;
+}
+
+[data-theme="dark"] .tipo-reynosa {
+    background-color: #1e3a8a;
+    color: #93c5fd;
+    border-color: #2563eb;
+}
+
+[data-theme="dark"] .tipo-embraco {
+    background-color: #581c87;
+    color: #e9d5ff;
+    border-color: #7e22ce;
+}
+
+[data-theme="dark"] .fila-recien-importada {
+    background-color: #064e3b !important;
+}

@@ -1,0 +1,275 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Administración de Números de Parte - Nidec AQL</title>
+    <!-- Hoja de estilos principal corporativa -->
+    <link rel="stylesheet" href="{% static 'css/adm_numparte.css' %}">
+    <!-- Hoja de estilos modular para la tabla interactiva de muestreo AQL (C=0) -->
+    <link rel="stylesheet" href="{% static 'css/tabla_aql.css' %}">
+    <!-- Modo Oscuro Global -->
+    <link rel="stylesheet" href="{% static 'css/dark_mode.css' %}">
+    <script src="{% static 'js/dark_mode.js' %}"></script>
+</head>
+<body>
+
+    <!-- Encabezado Superior Corporativo -->
+    <header class="header-corporativo">
+        <div class="header-contenido">
+            <div class="header-titulo">
+                <span class="nidec-tag">Nidec</span>
+                <h1>Administración de Números de Parte</h1>
+            </div>
+            <div class="header-info" style="display: flex; align-items: center; gap: 12px;">
+                <!-- Switch Modo Oscuro / Claro -->
+                <div class="theme-switch-wrapper" title="Alternar Modo Oscuro / Modo Claro">
+                    <label class="theme-switch" for="themeSwitchCheckbox">
+                        <input type="checkbox" id="themeSwitchCheckbox" class="theme-switch-input" onchange="toggleDarkTheme(this.checked)">
+                        <span class="theme-switch-slider">
+                            <span class="theme-switch-icon">☀️</span>
+                            <span class="theme-switch-icon">🌙</span>
+                        </span>
+                    </label>
+                    <span class="theme-switch-label">Oscuro</span>
+                </div>
+                <span class="badge-modulo">Configuración & Reglas de Calidad</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenedor Principal con Layout de Pantalla Dividida (25% / 75%) -->
+    <div class="contenedor-layout">
+        <div class="layout-split">
+
+            <!-- ========================================== -->
+            <!-- PANEL IZQUIERDO (25%): Buscador de N.P.     -->
+            <!-- ========================================== -->
+            <aside class="panel-izquierdo">
+                <div class="card card-busqueda">
+                    <div class="card-header">
+                        <h3>
+                            <svg class="icono" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="11" cy="11" r="8"></circle>
+                                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                            </svg>
+                            Buscar Número de Parte
+                        </h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="form-group">
+                            <label for="buscar_num_parte">Número de Parte:</label>
+                            <input type="text" id="buscar_num_parte" list="dl_nps" class="form-control" placeholder="Escriba o busque N.P..." autocomplete="off">
+                            <datalist id="dl_nps"></datalist>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="buscar_proveedor">Proveedor:</label>
+                            <select id="buscar_proveedor" class="form-control">
+                                <option value="">-- Todos / Sin asignar --</option>
+                            </select>
+                        </div>
+
+                        <button type="button" id="btn-cargar-np" class="btn-cargar" onclick="cargarDatosNP()">
+                            <svg class="icono" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="7 10 12 15 17 10"></polyline>
+                                <line x1="12" y1="15" x2="12" y2="3"></line>
+                            </svg>
+                            Cargar
+                        </button>
+
+                        <div class="resumen-busqueda" id="resumen-busqueda">
+                            <span class="etiqueta-estado" id="estado-edicion">Modo: Esperando selección</span>
+                            <p class="texto-ayuda">Teclee el N.P. y seleccione un proveedor, o presione "Limpiar" para dar de alta uno nuevo.</p>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- ========================================== -->
+            <!-- PANEL DERECHO (75%): Formulario Unificado    -->
+            <!-- ========================================== -->
+            <main class="panel-derecho">
+                <form id="form-numparte" onsubmit="guardarConfiguracion(event)">
+                    {% csrf_token %}
+                    <input type="hidden" id="url_buscar_dibujo" value="{% url 'listado_inspeccion:buscar_dibujo' %}">
+
+                    <!-- GENERAL Y ECO -->
+                    <fieldset class="card card-seccion">
+                        <div class="card-legend-header">
+                            <legend class="card-legend">
+                                <svg class="icono" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                                    <line x1="3" y1="9" x2="21" y2="9"></line>
+                                    <line x1="9" y1="21" x2="9" y2="9"></line>
+                                </svg>
+                                General y ECO
+                            </legend>
+                            <button type="button" id="btn-dibujo" class="btn-dibujo" title="Visualizar dibujo técnico de la pieza">
+                                <svg class="icono" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                    <polyline points="14 2 14 8 20 8"></polyline>
+                                    <line x1="16" y1="13" x2="8" y2="13"></line>
+                                    <line x1="16" y1="17" x2="8" y2="17"></line>
+                                    <polyline points="10 9 9 9 8 9"></polyline>
+                                </svg>
+                                Dibujo
+                            </button>
+                        </div>
+                        <div class="card-body-grid grid-general">
+                            <div class="form-group">
+                                <label for="np_general">Número de Parte: <span class="requerido">*</span></label>
+                                <input type="text" id="np_general" name="num_parte" class="form-control" placeholder="Ej. X677246980000" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="proveedor_general">Proveedor: <span class="requerido">*</span></label>
+                                <input type="text" id="proveedor_general" name="proveedor" class="form-control" placeholder="Ej. EAM IO Plant Paragould" required>
+                            </div>
+                            <div class="form-group full-width">
+                                <label for="descripcion">Descripción del Componente:</label>
+                                <input type="text" id="descripcion" name="descripcion" class="form-control" placeholder="Ej. ROTOR ENSAMBLADO MOTOR 1/2 HP">
+                            </div>
+                            <div class="form-group">
+                                <label for="eco">ECO Actual:</label>
+                                <input type="number" id="eco" name="eco" class="form-control" placeholder="Ej. 1234">
+                            </div>
+                        </div>
+                    </fieldset>
+
+                    <!-- AQL (AQL Medible y AQL Visual) CON TABLA DE MUESTREO C=0 MODULARIZADA -->
+                    {% include 'adm_numeros/tabla_aql.html' %}
+
+                    <!-- REGLAS DE SKIP LOT (Con fondo sutil diferenciado) -->
+                    <fieldset class="card card-seccion card-skiplot">
+                        <legend class="card-legend legend-skiplot">
+                            <svg class="icono" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                            </svg>
+                            Reglas de Skip Lot
+                        </legend>
+                        <div class="skiplot-wrapper">
+                            <div class="checkbox-container">
+                                <label class="switch-label">
+                                    <input type="checkbox" id="skip_lot_habilitado" name="skip_lot_habilitado" onchange="toggleSkipLotCampos()">
+                                    <span class="switch-slider"></span>
+                                    <span class="switch-texto">Habilitar inspección reducida (Skip Lot)</span>
+                                </label>
+                            </div>
+
+                            <div class="card-body-grid grid-skiplot" id="contenedor-campos-skiplot">
+                                <div class="form-group">
+                                    <label for="meta_lotes">Meta de Lotes Consecutivos Aprobados:</label>
+                                    <input type="number" id="meta_lotes" name="meta_lotes" min="1" class="form-control" placeholder="Ej. 10 lotes consecutivos">
+                                    <small class="texto-pista">Lotes consecutivos conformes requeridos para entrar en Skip Lot.</small>
+                                </div>
+                                <div class="form-group">
+                                    <label for="lotes_saltar">Lotes a Saltar (Frecuencia de Salto):</label>
+                                    <input type="number" id="lotes_saltar" name="lotes_saltar" min="1" class="form-control" placeholder="Ej. 3 lotes omitidos">
+                                    <small class="texto-pista">Cantidad de lotes que se omiten por cada lote inspeccionado.</small>
+                                </div>
+                            </div>
+                        </div>
+                    </fieldset>
+
+                    <!-- TARJETA 4: CARACTERÍSTICAS (Tabla dinámica) -->
+                    <fieldset class="card card-seccion card-caracteristicas">
+                        <div class="card-legend-header">
+                            <legend class="card-legend">
+                                <svg class="icono" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                                    <line x1="8" y1="6" x2="21" y2="6"></line>
+                                    <line x1="8" y1="12" x2="21" y2="12"></line>
+                                    <line x1="8" y1="18" x2="21" y2="18"></line>
+                                    <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                                    <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                                    <line x1="3" y1="18" x2="3.01" y2="18"></line>
+                                </svg>
+                                Tarjeta 4: Características del Componente
+                            </legend>
+                            <button type="button" id="btn-agregar-caracteristica" class="btn-agregar" onclick="agregarFilaCaracteristica()">
+                                <svg class="icono" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                                </svg>
+                                Agregar Característica
+                            </button>
+                        </div>
+
+                        <div class="tabla-contenedor">
+                            <table class="tabla-caracteristicas" id="tabla-caracteristicas">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 5%;">#</th>
+                                        <th style="width: 30%;">Característica / Dimensión</th>
+                                        <th style="width: 12%;">Tolerancia (+)</th>
+                                        <th style="width: 12%;">Tolerancia (-)</th>
+                                        <th style="width: 21%;">Método de Inspección</th>
+                                        <th style="width: 13%;">Categoría</th>
+                                        <th style="width: 7%; text-align: center;">Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbody-caracteristicas">
+                                    <!-- Las filas dinámicas se insertan aquí vía JavaScript -->
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Lista desplegable (Datalist) de Herramientas de Medición del modelo herramientas -->
+                        <datalist id="dl_herramientas">
+                            {% for h in herramientas %}
+                                <option value="{{ h }}">{{ h }}</option>
+                            {% endfor %}
+                        </datalist>
+                    </fieldset>
+
+                </form>
+            </main>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- BARRA INFERIOR GLOBAL (Acciones Maestras)   -->
+    <!-- ========================================== -->
+    <footer class="barra-inferior">
+        <div class="barra-inferior-contenido">
+            <div class="acciones-izq">
+                <button type="button" id="btn-limpiar" class="btn-accion btn-limpiar" onclick="limpiarFormulario()">
+                    <svg class="icono" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M3 6h18"></path>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path>
+                        <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                    </svg>
+                    Limpiar
+                </button>
+            </div>
+            <div class="acciones-der">
+                <button type="button" id="btn-eliminar-np" class="btn-accion btn-eliminar" onclick="eliminarNP()">
+                    <svg class="icono" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="3 6 5 6 21 6"></polyline>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                        <line x1="10" y1="11" x2="10" y2="17"></line>
+                        <line x1="14" y1="11" x2="14" y2="17"></line>
+                    </svg>
+                    Eliminar N.P.
+                </button>
+                <button type="submit" form="form-numparte" id="btn-guardar-cambios" class="btn-accion btn-guardar">
+                    <svg class="icono" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                        <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                        <polyline points="7 3 7 8 15 8"></polyline>
+                    </svg>
+                    Guardar Cambios
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Contenedor para Notificaciones Flotantes (Toasts) -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Scripts de lógica de negocio Vanilla JS (Modularizados) -->
+    <script src="{% static 'js/tabla_aql.js' %}"></script>
+    <script src="{% static 'js/adm_numparte.js' %}"></script>
+</body>
+</html>

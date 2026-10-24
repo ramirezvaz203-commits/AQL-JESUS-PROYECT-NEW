@@ -1,30 +1,439 @@
 """
 =============================================================================
-VISTAS: PANEL PRINCIPAL / MENÚ CENTRAL - NIDEC AQL
-Dashboard central con catálogo modular de accesos y estado del sistema.
+NIDEC MOTORES REYNOSA - CONTROL DE CALIDAD AQL
+Vistas del Núcleo del Sistema: Autenticación, Dashboard y Gestión RBAC
 =============================================================================
 """
 
-from django.shortcuts import render
+from django.contrib import messages
+from django.contrib.admin.models import LogEntry, ADDITION, CHANGE, DELETION
+from django.contrib.auth import authenticate, login as auth_login, logout as auth_logout
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.models import Group, Permission, User
+from django.contrib.contenttypes.models import ContentType
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_http_methods
 
 
+# -----------------------------------------------------------------------------
+# HELPER: INICIALIZACIÓN DE ROLES (auth_group) Y PERMISOS (auth_permission)
+# -----------------------------------------------------------------------------
+ROLES_PREDEFINIDOS = {
+    'Administrador': [
+        'acceso_listado', 'acceso_principal', 'acceso_activar',
+        'acceso_reportes', 'gestionar_cuentas'
+    ],
+    'Supervisor_Calidad': [
+        'acceso_listado', 'acceso_principal', 'acceso_activar', 'acceso_reportes'
+    ],
+    'Auditor_Calidad': [
+        'acceso_listado', 'acceso_principal'
+    ],
+    'Consulta_Reportes': [
+        'acceso_reportes'
+    ],
+}
+
+
+def asegurar_roles_y_permisos():
+    """
+    Verifica que los grupos predeterminados existan en la tabla auth_group y
+    tengan vinculados sus respectivos permisos en auth_group_permissions.
+    """
+    for rol_nombre, codenames in ROLES_PREDEFINIDOS.items():
+        grupo, _ = Group.objects.get_or_create(name=rol_nombre)
+        perms = Permission.objects.filter(codename__in=codenames, content_type__app_label='main')
+        if perms.exists():
+            grupo.permissions.set(perms)
+
+
+def registrar_trazabilidad(user, target_object, action_flag, mensaje):
+    """
+    Registra de forma segura un evento de auditoría en la tabla django_admin_log
+    utilizando el modelo nativo LogEntry de Django.
+    """
+    try:
+        content_type = ContentType.objects.get_for_model(target_object)
+        LogEntry.objects.log_action(
+            user_id=user.pk if user and user.is_authenticated else None,
+            content_type_id=content_type.pk,
+            object_id=str(target_object.pk),
+            object_repr=str(target_object),
+            action_flag=action_flag,
+            change_message=mensaje
+        )
+    except Exception:
+        # Fallback silencioso para no interrumpir el flujo operacional
+        pass
+
+
+# -----------------------------------------------------------------------------
+# 1. LOGIN PERSONALIZADO (NMC Y CONTRASEÑA)
+# -----------------------------------------------------------------------------
+def login_view(request):
+    """
+    Inicio de sesión corporativo estricto por NMC (Número de Empleado) y Contraseña.
+    Utiliza auth_user.username como almacén del NMC y genera sesiones en django_session.
+    """
+    if request.user.is_authenticated:
+        return redirect('main:index')
+
+    if request.method == 'POST':
+        nmc = request.POST.get('nmc', '').strip().upper()
+        password = request.POST.get('password', '').strip()
+        next_url = request.POST.get('next') or request.GET.get('next') or reverse('main:index')
+
+        if not nmc or not password:
+            messages.error(request, 'Debe ingresar tanto el NMC (Número de Empleado) como su Contraseña.')
+            return render(request, 'main/login.html', {'nmc': nmc, 'next': next_url})
+
+        # Autenticación nativa contra auth_user
+        user = authenticate(request, username=nmc, password=password)
+
+        if user is not None:
+            if not user.is_active:
+                messages.error(
+                    request,
+                    f'La cuenta asociada al NMC "{nmc}" está desactivada. Contacte al Administrador de Calidad.'
+                )
+                return render(request, 'main/login.html', {'nmc': nmc, 'next': next_url})
+
+            # Iniciar sesión nativa en django_session
+            auth_login(request, user)
+
+            # Trazabilidad: Registrar acceso en django_admin_log
+            registrar_trazabilidad(
+                user=user,
+                target_object=user,
+                action_flag=CHANGE,
+                mensaje=f'Inicio de sesión exitoso en la plataforma AQL. Auditor: {user.get_full_name() or user.username}'
+            )
+
+            messages.success(
+                request,
+                f'Bienvenido al Sistema AQL, {user.first_name or user.username}.'
+            )
+            return redirect(next_url)
+        else:
+            messages.error(
+                request,
+                'Credenciales inválidas. Verifique su NMC y contraseña.'
+            )
+            return render(request, 'main/login.html', {'nmc': nmc, 'next': next_url})
+
+    next_url = request.GET.get('next', '')
+    return render(request, 'main/login.html', {'next': next_url})
+
+
+# -----------------------------------------------------------------------------
+# 2. LOGOUT / CIERRE DE SESIÓN
+# -----------------------------------------------------------------------------
+def logout_view(request):
+    """
+    Cierra la sesión del usuario, la elimina de django_session y audita el cierre.
+    """
+    if request.user.is_authenticated:
+        usuario_actual = request.user
+        registrar_trazabilidad(
+            user=usuario_actual,
+            target_object=usuario_actual,
+            action_flag=CHANGE,
+            mensaje=f'Cierre de sesión finalizado para NMC {usuario_actual.username}.'
+        )
+        auth_logout(request)
+        messages.info(request, 'Ha cerrado su sesión de manera segura.')
+
+    return redirect('main:login')
+
+
+# -----------------------------------------------------------------------------
+# 3. MENÚ PRINCIPAL Y DASHBOARD (CON FILTRADO RBAC DE MÓDULOS)
+# -----------------------------------------------------------------------------
+@login_required(login_url='main:login')
 def index_view(request):
     """
-    Renderiza el Menú Principal y Dashboard Corporativo.
-    Proporciona accesos directos a los módulos del sistema de calidad.
+    Dashboard y Menú Central con control de permisos nativos sobre cada módulo:
+    - Listado de Inspección (acceso_listado)
+    - Módulo Principal / Adm. Números (acceso_principal)
+    - Activar Lotes / Prioridades (acceso_activar)
+    - Reportes e Historial (acceso_reportes)
+    - Gestión de Cuentas (gestionar_cuentas)
     """
-    user = getattr(request, 'user', None)
-    if user and getattr(user, 'is_authenticated', False):
-        auditor_nombre = user.username
-    else:
-        session = getattr(request, 'session', None)
-        auditor_nombre = session.get('usuario_autenticado') if session and hasattr(session, 'get') else None
+    user = request.user
 
-    if not auditor_nombre:
-        auditor_nombre = 'Auditor de Calidad'
+    # Verificación de permisos nativos (heredados por auth_group o auth_user_user_permissions)
+    permisos_modulos = {
+        'listado': user.has_perm('main.acceso_listado') or user.is_superuser,
+        'principal': user.has_perm('main.acceso_principal') or user.is_superuser,
+        'activar': user.has_perm('main.acceso_activar') or user.is_superuser,
+        'reportes': user.has_perm('main.acceso_reportes') or user.is_superuser,
+        'gestionar_cuentas': user.has_perm('main.gestionar_cuentas') or user.is_staff or user.is_superuser,
+    }
+
+    # Nombre para mostrar
+    nombre_mostrar = user.get_full_name() or user.username
 
     context = {
-        'auditor_nombre': auditor_nombre,
+        'auditor_nombre': nombre_mostrar,
+        'auditor_nmc': user.username,
+        'permisos': permisos_modulos,
+        'user': user,
     }
 
     return render(request, 'main/index.html', context)
+
+
+# -----------------------------------------------------------------------------
+# 4. GESTOR DE CUENTAS Y CONTROL RBAC (auth_user, auth_group, auth_permission)
+# -----------------------------------------------------------------------------
+@login_required(login_url='main:login')
+def gestion_cuentas_view(request):
+    """
+    Panel administrativo para crear y gestionar usuarios, asignando roles
+    en auth_group y permisos modulares mediante casillas de verificación en auth_permission.
+    """
+    # Restricción estricta de acceso al panel
+    if not (request.user.has_perm('main.gestionar_cuentas') or request.user.is_staff or request.user.is_superuser):
+        messages.error(request, 'No tiene autorización para administrar las cuentas de usuario del sistema.')
+        return redirect('main:index')
+
+    # Garantizar grupos predeterminados
+    asegurar_roles_y_permisos()
+
+    if request.method == 'POST':
+        action = request.POST.get('action', 'crear')
+
+        # -----------------------------------------------------------------
+        # A. CREACIÓN DE NUEVO USUARIO
+        # -----------------------------------------------------------------
+        if action == 'crear':
+            nmc = request.POST.get('nmc', '').strip().upper()
+            first_name = request.POST.get('first_name', '').strip()
+            last_name = request.POST.get('last_name', '').strip()
+            email = request.POST.get('email', '').strip()
+            password = request.POST.get('password', '').strip()
+            rol_id = request.POST.get('rol_id')
+
+            # Permisos de módulos vía Checkboxes
+            perm_listado = 'perm_listado' in request.POST
+            perm_principal = 'perm_principal' in request.POST
+            perm_activar = 'perm_activar' in request.POST
+            perm_reportes = 'perm_reportes' in request.POST
+            perm_admin = 'perm_admin' in request.POST
+
+            # Validaciones básicas
+            if not nmc or not password:
+                messages.error(request, 'El campo NMC y la Contraseña son obligatorios.')
+                return redirect('main:gestion_cuentas')
+
+            if User.objects.filter(username__iexact=nmc).exists():
+                messages.error(request, f'El NMC "{nmc}" ya se encuentra registrado en el sistema.')
+                return redirect('main:gestion_cuentas')
+
+            with transaction.atomic():
+                # 1. Crear usuario en auth_user
+                nuevo_usuario = User.objects.create_user(
+                    username=nmc,
+                    email=email,
+                    password=password,
+                    first_name=first_name,
+                    last_name=last_name,
+                    is_active=True,
+                    is_staff=perm_admin  # Permite acceso al admin si tiene rol administrativo
+                )
+
+                # 2. Asignar Grupo en auth_group (si se seleccionó)
+                if rol_id:
+                    try:
+                        grupo = Group.objects.get(pk=rol_id)
+                        nuevo_usuario.groups.add(grupo)
+                    except Group.DoesNotExist:
+                        grupo = None
+                else:
+                    grupo = None
+
+                # 3. Asignar Permisos Directos en auth_user_user_permissions
+                codenames_seleccionados = []
+                if perm_listado:
+                    codenames_seleccionados.append('acceso_listado')
+                if perm_principal:
+                    codenames_seleccionados.append('acceso_principal')
+                if perm_activar:
+                    codenames_seleccionados.append('acceso_activar')
+                if perm_reportes:
+                    codenames_seleccionados.append('acceso_reportes')
+                if perm_admin:
+                    codenames_seleccionados.append('gestionar_cuentas')
+
+                permisos_qs = Permission.objects.filter(
+                    codename__in=codenames_seleccionados,
+                    content_type__app_label='main'
+                )
+                nuevo_usuario.user_permissions.set(permisos_qs)
+
+                # 4. Trazabilidad: Registrar en django_admin_log
+                modulos_str = ', '.join([c.replace('acceso_', '').capitalize() for c in codenames_seleccionados]) or 'Sin módulos'
+                rol_str = grupo.name if grupo else 'Personalizado'
+                mensaje_log = (
+                    f'Creación de usuario NMC: {nuevo_usuario.username} ({nuevo_usuario.get_full_name()}). '
+                    f'Rol: {rol_str}. Módulos asignados: [{modulos_str}].'
+                )
+                registrar_trazabilidad(
+                    user=request.user,
+                    target_object=nuevo_usuario,
+                    action_flag=ADDITION,
+                    mensaje=mensaje_log
+                )
+
+            messages.success(request, f'Usuario NMC "{nuevo_usuario.username}" creado exitosamente.')
+            return redirect('main:gestion_cuentas')
+
+        # -----------------------------------------------------------------
+        # B. ACTUALIZACIÓN DE USUARIO EXISTENTE
+        # -----------------------------------------------------------------
+        elif action == 'editar':
+            user_id = request.POST.get('user_id')
+            target_user = get_object_or_404(User, pk=user_id)
+
+            first_name = request.POST.get('first_name', '').strip()
+            last_name = request.POST.get('last_name', '').strip()
+            email = request.POST.get('email', '').strip()
+            new_password = request.POST.get('new_password', '').strip()
+            rol_id = request.POST.get('rol_id')
+
+            perm_listado = 'perm_listado' in request.POST
+            perm_principal = 'perm_principal' in request.POST
+            perm_activar = 'perm_activar' in request.POST
+            perm_reportes = 'perm_reportes' in request.POST
+            perm_admin = 'perm_admin' in request.POST
+
+            with transaction.atomic():
+                target_user.first_name = first_name
+                target_user.last_name = last_name
+                target_user.email = email
+                target_user.is_staff = perm_admin
+
+                if new_password:
+                    target_user.set_password(new_password)
+
+                target_user.save()
+
+                # Actualizar grupo
+                target_user.groups.clear()
+                if rol_id:
+                    try:
+                        grupo = Group.objects.get(pk=rol_id)
+                        target_user.groups.add(grupo)
+                    except Group.DoesNotExist:
+                        grupo = None
+                else:
+                    grupo = None
+
+                # Actualizar permisos específicos
+                codenames_seleccionados = []
+                if perm_listado:
+                    codenames_seleccionados.append('acceso_listado')
+                if perm_principal:
+                    codenames_seleccionados.append('acceso_principal')
+                if perm_activar:
+                    codenames_seleccionados.append('acceso_activar')
+                if perm_reportes:
+                    codenames_seleccionados.append('acceso_reportes')
+                if perm_admin:
+                    codenames_seleccionados.append('gestionar_cuentas')
+
+                permisos_qs = Permission.objects.filter(
+                    codename__in=codenames_seleccionados,
+                    content_type__app_label='main'
+                )
+                target_user.user_permissions.set(permisos_qs)
+
+                modulos_str = ', '.join([c.replace('acceso_', '').capitalize() for c in codenames_seleccionados])
+                mensaje_log = (
+                    f'Actualización de datos y permisos para NMC: {target_user.username}. '
+                    f'Rol: {grupo.name if grupo else "Personalizado"}. Módulos: [{modulos_str}].'
+                )
+                if new_password:
+                    mensaje_log += ' Contraseña restablecida.'
+
+                registrar_trazabilidad(
+                    user=request.user,
+                    target_object=target_user,
+                    action_flag=CHANGE,
+                    mensaje=mensaje_log
+                )
+
+            messages.success(request, f'Usuario NMC "{target_user.username}" actualizado correctamente.')
+            return redirect('main:gestion_cuentas')
+
+    # Consulta de usuarios para el listado
+    usuarios = User.objects.all().prefetch_related('groups', 'user_permissions').order_by('-date_joined')
+    grupos = Group.objects.all().order_by('name')
+
+    # Preparar resumen de permisos activos por cada usuario para la tabla
+    usuarios_data = []
+    for u in usuarios:
+        user_all_perms = u.get_all_permissions()
+        usuarios_data.append({
+            'obj': u,
+            'grupo_principal': u.groups.first().name if u.groups.exists() else 'Personalizado',
+            'has_listado': ('main.acceso_listado' in user_all_perms) or u.is_superuser,
+            'has_principal': ('main.acceso_principal' in user_all_perms) or u.is_superuser,
+            'has_activar': ('main.acceso_activar' in user_all_perms) or u.is_superuser,
+            'has_reportes': ('main.acceso_reportes' in user_all_perms) or u.is_superuser,
+            'has_admin': ('main.gestionar_cuentas' in user_all_perms) or u.is_staff or u.is_superuser,
+        })
+
+    # Consulta de Trazabilidad: últimas 20 entradas en django_admin_log
+    logs_recientes = LogEntry.objects.select_related('user', 'content_type').order_by('-action_time')[:20]
+
+    context = {
+        'usuarios_data': usuarios_data,
+        'grupos': grupos,
+        'logs_recientes': logs_recientes,
+        'total_usuarios': usuarios.count(),
+        'usuarios_activos': usuarios.filter(is_active=True).count(),
+    }
+
+    return render(request, 'main/gestion_cuentas.html', context)
+
+
+# -----------------------------------------------------------------------------
+# 5. ACTIVAR / DESACTIVAR USUARIO (TOGGLE STATUS)
+# -----------------------------------------------------------------------------
+@login_required(login_url='main:login')
+@require_http_methods(['POST'])
+def toggle_usuario_status_view(request, user_id):
+    """
+    Alterna el estado is_active de un usuario (Inhabilitar / Habilitar acceso)
+    y lo registra en la trazabilidad de django_admin_log.
+    """
+    if not (request.user.has_perm('main.gestionar_cuentas') or request.user.is_staff or request.user.is_superuser):
+        messages.error(request, 'No tiene autorización para modificar el estado de usuarios.')
+        return redirect('main:index')
+
+    target_user = get_object_or_404(User, pk=user_id)
+
+    # Evitar que un usuario se desactive a sí mismo
+    if target_user.pk == request.user.pk:
+        messages.error(request, 'No puede desactivar su propia cuenta en sesión activa.')
+        return redirect('main:gestion_cuentas')
+
+    target_user.is_active = not target_user.is_active
+    target_user.save()
+
+    estado_str = 'Activada' if target_user.is_active else 'Desactivada'
+    mensaje_log = f'Cuenta de usuario {target_user.username} {estado_str} por {request.user.username}.'
+
+    registrar_trazabilidad(
+        user=request.user,
+        target_object=target_user,
+        action_flag=CHANGE,
+        mensaje=mensaje_log
+    )
+
+    messages.success(request, f'La cuenta del NMC "{target_user.username}" ahora está {estado_str}.')
+    return redirect('main:gestion_cuentas')

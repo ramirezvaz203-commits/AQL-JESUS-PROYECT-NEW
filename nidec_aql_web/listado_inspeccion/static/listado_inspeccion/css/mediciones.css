@@ -1,0 +1,183 @@
+/* =============================================================================
+   NIDEC MOTORES REYNOSA - CONSOLA DE MEDICIÓN DIMENSIONAL AQL
+   Estilos del Panel Embebido (Iframe)
+   ============================================================================= */
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 12px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: transparent;
+    color: #ffffff;
+}
+
+.tarjeta-medicion {
+    background: linear-gradient(135deg, #064e3b 0%, #065f46 100%);
+    color: white;
+    padding: 24px;
+    border-radius: 12px;
+    box-shadow: 0 10px 25px -5px rgba(6, 78, 59, 0.4);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.fila-superior {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+    padding-bottom: 12px;
+}
+
+.titulo {
+    font-size: 15px;
+    font-weight: 800;
+    color: #fef08a;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.progreso {
+    font-size: 13px;
+    background: rgba(0, 0, 0, 0.25);
+    padding: 4px 10px;
+    border-radius: 9999px;
+    font-weight: 700;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.fila-metodo {
+    font-size: 12.5px;
+    color: #a7f3d0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.fila-metodo strong {
+    color: #ffffff;
+}
+
+/* Límites Min y Max */
+.limites {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+
+.limite-box {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.limite-box label {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    color: #a7f3d0;
+    text-transform: uppercase;
+}
+
+.limite-box input {
+    width: 100%;
+    padding: 8px 12px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    background: rgba(0, 0, 0, 0.2);
+    color: #ffffff;
+    font-family: monospace;
+    font-size: 16px;
+    font-weight: 900;
+    text-align: center;
+    outline: none;
+    pointer-events: none;
+}
+
+/* Captura de Lectura */
+.lectura {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: rgba(0, 0, 0, 0.2);
+    padding: 16px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.lectura-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.lectura label {
+    font-size: 13px;
+    font-weight: 800;
+    color: #ffffff;
+    letter-spacing: 0.5px;
+}
+
+.hint-enter {
+    font-size: 11px;
+    color: #a7f3d0;
+    font-style: italic;
+}
+
+.lectura input {
+    width: 100%;
+    padding: 12px;
+    font-size: 28px;
+    font-weight: 900;
+    font-family: monospace;
+    text-align: center;
+    background: #ffffff;
+    color: #0f172a;
+    border: 3px solid #34d399;
+    border-radius: 8px;
+    outline: none;
+    box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.25);
+    transition: all 0.2s ease;
+}
+
+.lectura input:focus {
+    border-color: #10b981;
+    box-shadow: 0 0 0 5px rgba(16, 185, 129, 0.4);
+}
+
+#btn-continuar {
+    width: 100%;
+    padding: 14px;
+    background-color: #ffffff;
+    color: #065f46;
+    font-size: 14px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    border: none;
+    cursor: pointer;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: all 0.2s ease;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+}
+
+#btn-continuar:hover:not(:disabled) {
+    background-color: #f0fdf4;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.25);
+}
+
+#btn-continuar:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}

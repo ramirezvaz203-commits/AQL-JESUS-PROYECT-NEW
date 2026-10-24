@@ -1,0 +1,61 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Consola de Medición AQL</title>
+    <link rel="stylesheet" href="{% static 'css/mediciones.css' %}">
+    <!-- Modo Oscuro Global -->
+    <link rel="stylesheet" href="{% static 'css/dark_mode.css' %}">
+    <script src="{% static 'js/dark_mode.js' %}"></script>
+</head>
+<body>
+    {% csrf_token %}
+    <input type="hidden" id="url-evaluar" value="{% url 'listado_inspeccion:evaluar_medicion' %}">
+
+    <div class="tarjeta-medicion">
+        <!-- Cabecera y progreso -->
+        <div class="fila-superior">
+            <span class="titulo">
+                <span>📐</span> Verificando: <strong id="lbl-nombre">---</strong>
+            </span>
+            <span class="progreso">Pieza <span id="lbl-actual">0</span> de <span id="lbl-total">0</span></span>
+        </div>
+
+        <!-- Método de Inspección -->
+        <div class="fila-metodo">
+            <span>Método / Herramienta:</span>
+            <strong id="lbl-metodo">---</strong>
+        </div>
+
+        <!-- Límites de Tolerancia -->
+        <div class="limites">
+            <div class="limite-box">
+                <label for="val-min">Límite MÍNIMO:</label>
+                <input type="text" id="val-min" readonly value="---">
+            </div>
+            <div class="limite-box">
+                <label for="val-max">Límite MÁXIMO:</label>
+                <input type="text" id="val-max" readonly value="---">
+            </div>
+        </div>
+
+        <!-- Entrada de Lectura Real -->
+        <div class="lectura">
+            <div class="lectura-header">
+                <label for="input-lectura">LECTURA REAL DEL INSTRUMENTO:</label>
+                <span class="hint-enter">[Presione Enter para confirmar]</span>
+            </div>
+            <input type="number" step="0.001" id="input-lectura" placeholder="0.000" autofocus autocomplete="off">
+        </div>
+
+        <!-- Botón de Continuar -->
+        <button type="button" id="btn-continuar">
+            Registrar Lectura y Continuar &#8594;
+        </button>
+    </div>
+
+    <script src="{% static 'js/mediciones.js' %}"></script>
+</body>
+</html>

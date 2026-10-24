@@ -10,6 +10,62 @@
     <!-- Modo Oscuro Global -->
     <link rel="stylesheet" href="{% static 'css/dark_mode.css' %}">
     <script src="{% static 'js/dark_mode.js' %}"></script>
+    <style>
+        .module-card.module-restricted {
+            opacity: 0.65;
+            filter: grayscale(0.2);
+            border-color: #cbd5e1;
+        }
+        body.dark-theme .module-card.module-restricted {
+            opacity: 0.6;
+            border-color: #334155;
+        }
+        .btn-module-disabled {
+            background: #e2e8f0 !important;
+            color: #64748b !important;
+            cursor: not-allowed !important;
+            box-shadow: none !important;
+            pointer-events: none;
+        }
+        body.dark-theme .btn-module-disabled {
+            background: #1e293b !important;
+            color: #94a3b8 !important;
+        }
+        .badge-locked {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 11px;
+            font-weight: 700;
+            color: #dc2626;
+            background: #fee2e2;
+            padding: 2px 8px;
+            border-radius: 9999px;
+        }
+        body.dark-theme .badge-locked {
+            background: #450a0a;
+            color: #fca5a5;
+        }
+        .btn-logout {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            font-size: 12px;
+            font-weight: 700;
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid rgba(239, 68, 68, 0.4);
+            color: #ffffff;
+            border-radius: 6px;
+            text-decoration: none;
+            transition: all 0.2s;
+        }
+        .btn-logout:hover {
+            background: #dc2626;
+            color: #ffffff;
+            border-color: #dc2626;
+        }
+    </style>
 </head>
 <body>
 
@@ -37,7 +93,7 @@
             </div>
             <div class="status-pill status-pill-user" title="Auditor de Calidad en sesión">
                 <span class="user-pill-icon">👤</span>
-                <span>Auditor: <strong>{{ auditor_nombre }}</strong></span>
+                <span>NMC: <strong>{{ auditor_nmc|default:request.user.username }}</strong> &bull; {{ auditor_nombre }}</span>
             </div>
             <!-- Switch Modo Oscuro / Claro -->
             <div class="theme-switch-wrapper" title="Alternar Modo Oscuro / Modo Claro">
@@ -50,6 +106,16 @@
                 </label>
                 <span class="theme-switch-label">Oscuro</span>
             </div>
+
+            <!-- Botón Cerrar Sesión -->
+            <a href="{% url 'main:logout' %}" class="btn-logout" title="Cerrar sesión de auditor">
+                <span>Salir</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                    <polyline points="16 17 21 12 16 7"></polyline>
+                    <line x1="21" y1="12" x2="9" y2="12"></line>
+                </svg>
+            </a>
         </div>
     </header>
 
@@ -73,11 +139,23 @@
             <div class="hero-user-tag">
                 <span class="user-avatar">👤</span>
                 <div class="user-details">
-                    <span class="user-name">{{ auditor_nombre }}</span>
-                    <span class="user-role">Nidec Planta Reynosa &bull; Inspección Recibo</span>
+                    <span class="user-name">{{ auditor_nombre }} ({{ auditor_nmc|default:request.user.username }})</span>
+                    <span class="user-role">Nidec Planta Reynosa &bull; Inspección Recibo AQL</span>
                 </div>
             </div>
         </section>
+
+        <!-- Mensajes del Sistema -->
+        {% if messages %}
+        <div style="margin-bottom: 20px;">
+            {% for message in messages %}
+            <div class="alert-item {% if message.tags == 'error' %}alert-error{% elif message.tags == 'success' %}alert-success{% else %}alert-info{% endif %}" style="padding: 12px 16px; border-radius: 8px; margin-bottom: 8px; display: flex; align-items: center; gap: 10px; background: {% if message.tags == 'error' %}#fef2f2; color:#991b1b;{% else %}#f0fdf4; color:#166534;{% endif %}">
+                <span>{% if message.tags == 'error' %}⚠️{% else %}✓{% endif %}</span>
+                <div>{{ message }}</div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
 
         <!-- ================================================================
              3. CATÁLOGO MODULAR DE ACCESOS (MÓDULOS DEL SISTEMA)
@@ -89,173 +167,208 @@
         <section class="modules-grid">
 
             <!-- ------------------------------------------------------------
-                 MÓDULO 1: RECEPCIÓN E IMPORTACIONES
+                 MÓDULO 1: RECEPCIÓN (ALMACÉN E IMPORTACIÓN)
                  ------------------------------------------------------------ -->
-            <div class="module-card">
+            <div class="module-card {% if not permisos.listado %}module-restricted{% endif %}">
                 <div class="module-top">
-                    <div class="module-icon-wrap icon-recepcion">📥</div>
-                    <span class="module-stage-badge badge-etapa-1">Etapa 1 &bull; Almacén</span>
+                    <div class="module-icon-wrap icon-recepcion">📦</div>
+                    {% if permisos.listado %}
+                    <span class="module-stage-badge badge-etapa-1">Almacén &bull; Importación</span>
+                    {% else %}
+                    <span class="badge-locked">🔒 Restringido</span>
+                    {% endif %}
                 </div>
 
                 <div class="module-content">
-                    <h3 class="module-title">Recepción e Importaciones</h3>
+                    <h3 class="module-title">RECEPCIÓN</h3>
                     <p class="module-desc">
-                        Carga masiva de archivos de Excel (.xlsx / .xls), respaldo automático en HistRecibos y asignación de prioridades en tiempo real vía AJAX.
+                        Carga masiva de archivos de Excel (.xlsx / .xls), respaldo automático en base de datos y asignación de prioridades operativas de almacén.
                     </p>
                 </div>
 
+                {% if permisos.listado %}
                 <a href="{% url 'recepcion:panel' %}" class="btn-module-action">
-                    Abrir Panel de Recepción
+                    Abrir Recepción
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                         <line x1="5" y1="12" x2="19" y2="12"></line>
                         <polyline points="12 5 19 12 12 19"></polyline>
                     </svg>
                 </a>
+                {% else %}
+                <button class="btn-module-action btn-module-disabled" disabled>
+                    Sin Autorización (acceso_listado)
+                </button>
+                {% endif %}
             </div>
 
             <!-- ------------------------------------------------------------
-                 MÓDULO 2: LISTADO DE MATERIALES (AUDITORES)
+                 MÓDULO 2: LISTADO INSPECCIÓN (COLA Y ESTACIÓN FÍSICA AQL C=0)
                  ------------------------------------------------------------ -->
-            <div class="module-card">
+            <div class="module-card module-card-featured {% if not permisos.listado %}module-restricted{% endif %}">
                 <div class="module-top">
                     <div class="module-icon-wrap icon-listado">📋</div>
-                    <span class="module-stage-badge badge-etapa-2">Etapa 2 &bull; Asignación</span>
+                    {% if permisos.listado %}
+                    <span class="module-stage-badge badge-etapa-2">Núcleo AQL &bull; Auditoría</span>
+                    {% else %}
+                    <span class="badge-locked">🔒 Restringido</span>
+                    {% endif %}
                 </div>
 
                 <div class="module-content">
-                    <h3 class="module-title">Listado de Materiales</h3>
+                    <h3 class="module-title">LISTADO INSPECCIÓN</h3>
                     <p class="module-desc">
-                        Cola de materiales disponibles en almacén. Permite al auditor seleccionar el lote e ingresar la fecha de inspección y cantidad para iniciar la verificación.
-                    </p>
-                </div>
-
-                <a href="{% url 'listado:inicio' %}" class="btn-module-action">
-                    Abrir Cola de Materiales
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                        <line x1="5" y1="12" x2="19" y2="12"></line>
-                        <polyline points="12 5 19 12 12 19"></polyline>
-                    </svg>
-                </a>
-            </div>
-
-            <!-- ------------------------------------------------------------
-                 MÓDULO 3: MÓDULO PRINCIPAL AQL & ESTACIÓN FÍSICA (DESTACADO)
-                 ------------------------------------------------------------ -->
-            <div class="module-card module-card-featured">
-                <div class="module-top">
-                    <div class="module-icon-wrap icon-principal">🔬</div>
-                    <span class="module-stage-badge badge-etapa-3">Etapa 3 &bull; Núcleo AQL</span>
-                </div>
-
-                <div class="module-content">
-                    <h3 class="module-title">Módulo Principal AQL</h3>
-                    <p class="module-desc">
-                        Estación central de auditoría física: cálculo dinámico según matriz C=0, mediciones en tiempo real, planos PDF y emisión de etiquetas Zebra.
+                        Cola de materiales disponibles en almacén, cálculo dinámico de muestras Militar C=0, captura dimensional, planos técnicos y dictamen final.
                     </p>
 
-                    <!-- Submódulos directos -->
+                    {% if permisos.listado %}
                     <div class="submodules-list">
-                        <a href="{% url 'modulo_principal:prioridades' %}" class="submodule-btn submodule-btn-primary">
-                            <span>▶ Inspeccionar Material (Prioridades)</span>
+                        <a href="{% url 'listado_inspeccion:listado' %}" class="submodule-btn submodule-btn-primary">
+                            <span>▶ Cola de Materiales (Ingreso Lote)</span>
                             <span class="submodule-arrow">&#8594;</span>
                         </a>
-                        <a href="{% url 'modulo_principal:adm_num_parte' %}" class="submodule-btn">
-                            <span>⚙ Administrar Números de Parte</span>
+                        {% if permisos.activar %}
+                        <a href="{% url 'listado_inspeccion:prioridades' %}" class="submodule-btn">
+                            <span>⚡ Prioridades Asignadas (Estación AQL)</span>
                             <span class="submodule-arrow">&#8594;</span>
                         </a>
-                        <a href="/modificaciones" class="submodule-btn">
-                            <span>📝 Modificaciones (ECOS, SKIP LOT, AQL)</span>
-                            <span class="submodule-arrow">&#8594;</span>
-                        </a>
-                        <a href="/proveedores" class="submodule-btn">
-                            <span>🏭 Proveedores Aprobados</span>
-                            <span class="submodule-arrow">&#8594;</span>
-                        </a>
+                        {% endif %}
                     </div>
+                    {% endif %}
                 </div>
 
-                <a href="{% url 'modulo_principal:prioridades' %}" class="btn-module-action">
-                    Ir a Inspección Física
+                {% if permisos.listado %}
+                <a href="{% url 'listado_inspeccion:listado' %}" class="btn-module-action">
+                    Abrir Listado Inspección
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                         <line x1="5" y1="12" x2="19" y2="12"></line>
                         <polyline points="12 5 19 12 12 19"></polyline>
                     </svg>
                 </a>
+                {% else %}
+                <button class="btn-module-action btn-module-disabled" disabled>
+                    Sin Autorización (acceso_listado)
+                </button>
+                {% endif %}
             </div>
 
             <!-- ------------------------------------------------------------
-                 MÓDULO 4: REPORTES DE INSPECCIÓN & TRAZABILIDAD
+                 MÓDULO 3: ADM. NÚMEROS (CATÁLOGO Y TOLERANCIAS)
                  ------------------------------------------------------------ -->
-            <div class="module-card">
+            <div class="module-card {% if not permisos.principal %}module-restricted{% endif %}">
+                <div class="module-top">
+                    <div class="module-icon-wrap icon-principal">🗃️</div>
+                    {% if permisos.principal %}
+                    <span class="module-stage-badge badge-etapa-3">Catálogo &bull; Especificaciones</span>
+                    {% else %}
+                    <span class="badge-locked">🔒 Restringido</span>
+                    {% endif %}
+                </div>
+
+                <div class="module-content">
+                    <h3 class="module-title">ADM. NÚMEROS</h3>
+                    <p class="module-desc">
+                        Administración central de Números de Parte, tolerancias dimensionales, especificaciones de muestreo AQL C=0, reglas de Skip Lot y catálogo de herramientas.
+                    </p>
+                </div>
+
+                {% if permisos.principal %}
+                <a href="{% url 'adm_numeros:adm_num_parte' %}" class="btn-module-action">
+                    Administrar Números
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                        <polyline points="12 5 19 12 12 19"></polyline>
+                    </svg>
+                </a>
+                {% else %}
+                <button class="btn-module-action btn-module-disabled" disabled>
+                    Sin Autorización (acceso_principal)
+                </button>
+                {% endif %}
+            </div>
+
+            <!-- ------------------------------------------------------------
+                 MÓDULO 4: REPORTES (HISTORIAL Y TRAZABILIDAD)
+                 ------------------------------------------------------------ -->
+            <div class="module-card {% if not permisos.reportes %}module-restricted{% endif %}">
                 <div class="module-top">
                     <div class="module-icon-wrap icon-reportes">📊</div>
-                    <span class="module-stage-badge badge-etapa-4">Etapa 4 &bull; Certificación</span>
+                    {% if permisos.reportes %}
+                    <span class="module-stage-badge badge-etapa-4">Historial &bull; Modificaciones</span>
+                    {% else %}
+                    <span class="badge-locked">🔒 Restringido</span>
+                    {% endif %}
                 </div>
 
                 <div class="module-content">
-                    <h3 class="module-title">Reportes y Modificación de Inspección</h3>
+                    <h3 class="module-title">REPORTES</h3>
                     <p class="module-desc">
-                        Consulta, trazabilidad histórica y modificación de dictamen (Aceptado/Rechazado) de lotes concluidos por errores o desviaciones: registro de auditor, OR y SCAR.
+                        Consulta histórica de lotes inspeccionados, trazabilidad, KPIs de calidad y modificación de dictámenes (Aceptado/Rechazado) con registro de OR y SCAR.
                     </p>
                 </div>
 
-                <a href="{% url 'registro_inspeccion:listado' %}" class="btn-module-action">
-                    Consultar e Inspeccionar Historial
+                {% if permisos.reportes %}
+                <a href="{% url 'reportes:listado' %}" class="btn-module-action">
+                    Consultar Reportes
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                         <line x1="5" y1="12" x2="19" y2="12"></line>
                         <polyline points="12 5 19 12 12 19"></polyline>
                     </svg>
                 </a>
+                {% else %}
+                <button class="btn-module-action btn-module-disabled" disabled>
+                    Sin Autorización (acceso_reportes)
+                </button>
+                {% endif %}
             </div>
 
             <!-- ------------------------------------------------------------
-                 MÓDULO 5: ACTIVAR Y PARÁMETROS
+                 MÓDULO 5: SEGURIDAD Y GESTIÓN DE CUENTAS (RBAC)
                  ------------------------------------------------------------ -->
-            <div class="module-card">
+            <div class="module-card {% if not permisos.gestionar_cuentas %}module-restricted{% endif %}">
                 <div class="module-top">
-                    <div class="module-icon-wrap icon-activar">⚡</div>
-                    <span class="module-stage-badge">Configuración</span>
+                    <div class="module-icon-wrap icon-admin">⚙️</div>
+                    {% if permisos.gestionar_cuentas %}
+                    <span class="module-stage-badge">Seguridad &bull; RBAC</span>
+                    {% else %}
+                    <span class="badge-locked">🔒 Administrador</span>
+                    {% endif %}
                 </div>
 
                 <div class="module-content">
-                    <h3 class="module-title">Activar y Parámetros</h3>
+                    <h3 class="module-title">GESTIÓN DE CUENTAS</h3>
                     <p class="module-desc">
-                        Gestión de estado de líneas de producción, activación y desactivación de números de parte en planta y configuración de parámetros operativos.
+                        Gestor de usuarios por NMC, plantilla de permisos por módulo (RBAC), control de roles en auth_group y registro de auditoría django_admin_log.
                     </p>
+
+                    {% if permisos.gestionar_cuentas %}
+                    <div class="submodules-list">
+                        <a href="{% url 'main:gestion_cuentas' %}" class="submodule-btn submodule-btn-primary">
+                            <span>🛡️ Gestor de Cuentas y Permisos</span>
+                            <span class="submodule-arrow">&#8594;</span>
+                        </a>
+                        {% if request.user.is_superuser %}
+                        <a href="/admin/" class="submodule-btn">
+                            <span>⚙️ Django Admin Nativo</span>
+                            <span class="submodule-arrow">&#8594;</span>
+                        </a>
+                        {% endif %}
+                    </div>
+                    {% endif %}
                 </div>
 
-                <a href="/activar" class="btn-module-action btn-module-neutral">
-                    Configurar Parámetros
+                {% if permisos.gestionar_cuentas %}
+                <a href="{% url 'main:gestion_cuentas' %}" class="btn-module-action">
+                    Administrar Cuentas
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                         <line x1="5" y1="12" x2="19" y2="12"></line>
                         <polyline points="12 5 19 12 12 19"></polyline>
                     </svg>
                 </a>
-            </div>
-
-            <!-- ------------------------------------------------------------
-                 MÓDULO 6: PANEL ADMINISTRATIVO DJANGO
-                 ------------------------------------------------------------ -->
-            <div class="module-card">
-                <div class="module-top">
-                    <div class="module-icon-wrap icon-admin">🛡️</div>
-                    <span class="module-stage-badge">Administración</span>
-                </div>
-
-                <div class="module-content">
-                    <h3 class="module-title">Panel Administrativo</h3>
-                    <p class="module-desc">
-                        Consola administrativa central de Django: gestión de usuarios, roles de auditores, permisos y exploración directa de modelos y tablas físicas.
-                    </p>
-                </div>
-
-                <a href="/admin/" class="btn-module-action btn-module-neutral">
-                    Acceder a Django Admin
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                        <line x1="5" y1="12" x2="19" y2="12"></line>
-                        <polyline points="12 5 19 12 12 19"></polyline>
-                    </svg>
-                </a>
+                {% else %}
+                <button class="btn-module-action btn-module-disabled" disabled>
+                    Solo Administradores
+                </button>
+                {% endif %}
             </div>
 
         </section>

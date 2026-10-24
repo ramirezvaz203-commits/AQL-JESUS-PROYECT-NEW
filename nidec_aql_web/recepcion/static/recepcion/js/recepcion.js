@@ -4,6 +4,8 @@
  * - Previene doble submit en subida de Excel.
  * - Manejo de Drag & Drop y previsualización de archivo.
  * - Edición Inline en tiempo real con Fetch AJAX (Enter o Blur).
+ * - Control interactivo de Prioridad (Urgente / Normal) y Tipo (Reynosa / Embraco).
+ * - Protección del número de Item (No editable).
  * - Notificaciones Toast dinámicas (Verde institucional Nidec).
  * ==============================================================================
  */
@@ -53,7 +55,7 @@ function initDobleSubmitPrevention() {
 
         // Bloqueo inmediato del botón
         btnImportar.disabled = true;
-        btnImportar.innerHTML = '<span class="spinner-btn"></span> Procesando archivo Excel...';
+        btnImportar.innerHTML = '<span class="spinner-btn"></span> Procesando archivo Excel e inyectando datos...';
         btnImportar.style.opacity = '0.75';
         btnImportar.style.cursor = 'not-allowed';
     });
@@ -103,7 +105,7 @@ function initFileSelectorFeedback() {
 /**
  * REQUISITO: CERO RECARGAS (INLINE EDITING VÍA AJAX)
  * Captura cambios en campos editables al presionar Enter o perder foco (blur),
- * y en el dropdown de Prioridad al cambiar su valor.
+ * y en los dropdowns de Prioridad y Tipo (Planta) al cambiar su valor.
  */
 function initInlineEditing() {
     const tabla = document.getElementById('tabla-materiales');
@@ -111,7 +113,7 @@ function initInlineEditing() {
 
     const apiUrl = tabla.dataset.apiUrl || '/recepcion/api/actualizar-material/';
 
-    // 1. Manejo de inputs de texto y cantidad (Item, qty, Supplier)
+    // 1. Manejo de inputs de texto y cantidad (qty, Supplier, s_transaction)
     const inputsEditables = tabla.querySelectorAll('.input-inline-editable');
     inputsEditables.forEach(input => {
         // Al entrar al input, guardamos el valor original de referencia
@@ -144,12 +146,25 @@ function initInlineEditing() {
         });
     });
 
-    // 2. Manejo de selects de Prioridad (URGENTE / NORMAL)
+    // 2. Manejo de selects de Prioridad (1 = URGENTE / 2 = NORMAL)
     const selectsPrioridad = tabla.querySelectorAll('.select-prioridad-inline');
     selectsPrioridad.forEach(select => {
+        select.dataset.original = select.value;
         select.addEventListener('change', function () {
             // Actualizar apariencia visual inmediata
             actualizarClasePrioridad(this);
+            // Enviar petición AJAX
+            enviarActualizacionAjax(this, apiUrl);
+        });
+    });
+
+    // 3. Manejo de selects de Tipo / Planta (10 = Reynosa / 20 = Embraco Monterrey)
+    const selectsTipo = tabla.querySelectorAll('.select-tipo-inline');
+    selectsTipo.forEach(select => {
+        select.dataset.original = select.value;
+        select.addEventListener('change', function () {
+            // Actualizar apariencia visual inmediata
+            actualizarClaseTipo(this);
             // Enviar petición AJAX
             enviarActualizacionAjax(this, apiUrl);
         });
@@ -166,6 +181,19 @@ function actualizarClasePrioridad(selectElement) {
     } else {
         selectElement.classList.remove('prioridad-urgente');
         selectElement.classList.add('prioridad-normal');
+    }
+}
+
+/**
+ * Ajusta los estilos visuales del select de Tipo / Planta (10 Reynosa / 20 Embraco).
+ */
+function actualizarClaseTipo(selectElement) {
+    if (selectElement.value === '20') {
+        selectElement.classList.remove('tipo-reynosa');
+        selectElement.classList.add('tipo-embraco');
+    } else {
+        selectElement.classList.remove('tipo-embraco');
+        selectElement.classList.add('tipo-reynosa');
     }
 }
 
@@ -248,7 +276,11 @@ function manejarErrorActualizacion(elemento, mensajeError, textoEstado) {
         elemento.value = elemento.dataset.original;
     }
     if (elemento.tagName.toLowerCase() === 'select') {
-        actualizarClasePrioridad(elemento);
+        if (elemento.dataset.campo === 'Prioridad') {
+            actualizarClasePrioridad(elemento);
+        } else if (elemento.dataset.campo === 'tipo') {
+            actualizarClaseTipo(elemento);
+        }
     }
 
     elemento.classList.add('guardado-error');
@@ -302,4 +334,3 @@ function descartarToast(toast) {
         }
     });
 }
-

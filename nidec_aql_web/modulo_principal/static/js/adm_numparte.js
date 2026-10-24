@@ -5,6 +5,10 @@
  * ==========================================================================
  */
 
+const API_BASE = (window.location.pathname.includes('/adm-numeros') || window.location.pathname.includes('/adm_numeros'))
+    ? '/adm-numeros/api/'
+    : '/modulo_principal/administrar-numeros-parte/api/';
+
 document.addEventListener('DOMContentLoaded', function () {
     // Inicializar componentes al cargar el DOM
     inicializarEventos();
@@ -83,7 +87,7 @@ function cargarDatosNP() {
         btnCargar.innerHTML = 'Cargando...';
     }
 
-    const url = `/modulo_principal/administrar-numeros-parte/api/detalles-np/?np=${encodeURIComponent(np)}&prov=${encodeURIComponent(prov)}`;
+    const url = `${API_BASE}detalles-np/?np=${encodeURIComponent(np)}&prov=${encodeURIComponent(prov)}`;
 
     fetch(url)
         .then(response => {
@@ -261,7 +265,7 @@ function guardarConfiguracion(event) {
     }
 
     // Petición fetch a la vista Django
-    fetch('/modulo_principal/administrar-numeros-parte/api/guardar-np/', {
+    fetch(`${API_BASE}guardar-np/`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -494,7 +498,7 @@ function toggleSkipLotCampos() {
  * Carga la lista global de Números de Parte en el Datalist para autocompletado
  */
 function cargarListaNPs() {
-    fetch('/modulo_principal/administrar-numeros-parte/api/nps/')
+    fetch(`${API_BASE}nps/`)
         .then(response => response.json())
         .then(data => {
             const dl = document.getElementById('dl_nps');
@@ -518,7 +522,7 @@ function cargarListaNPs() {
  * Carga la lista de herramientas de medición en el datalist para el método de inspección
  */
 function cargarListaHerramientas() {
-    fetch('/modulo_principal/administrar-numeros-parte/api/herramientas/')
+    fetch(`${API_BASE}herramientas/`)
         .then(response => response.json())
         .then(data => {
             const dl = document.getElementById('dl_herramientas');
@@ -543,7 +547,7 @@ function cargarProveedoresPorNP(np) {
     const selectProv = document.getElementById('buscar_proveedor');
     if (!selectProv || !np) return;
 
-    fetch(`/modulo_principal/administrar-numeros-parte/api/proveedores/?np=${encodeURIComponent(np)}`)
+    fetch(`${API_BASE}proveedores/?np=${encodeURIComponent(np)}`)
         .then(response => response.json())
         .then(data => {
             selectProv.innerHTML = '<option value="">-- Todos / Sin asignar --</option>';
@@ -634,7 +638,7 @@ function eliminarNP() {
         proveedor: prov
     };
 
-    fetch('/modulo_principal/administrar-numeros-parte/api/eliminar-np/', {
+    fetch(`${API_BASE}eliminar-np/`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',

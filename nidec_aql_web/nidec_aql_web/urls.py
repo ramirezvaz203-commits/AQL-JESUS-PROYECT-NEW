@@ -12,19 +12,18 @@ urlpatterns = [
     # Panel de administración de Django
     path('admin/', admin.site.urls),
 
-    # Menú Principal y Navegación Central
+    # Menú Principal, Autenticación y Navegación Central
     path('', include('main.urls')),
 
     # Módulo de Recepción e Importación de Almacén (Excel y Priorización)
     path('recepcion/', include('recepcion.urls')),
 
-    # Cola de Materiales para Inspección de Auditores
-    path('listado/', include('listado.urls')),
+    # Módulo de Listado e Inspección Física AQL C=0 (Cola, Prioridades y Medición)
+    path('listado-inspeccion/', include('listado_inspeccion.urls')),
 
-    # Módulo Principal: Muestreo AQL C=0, Medición, Planos PDF y Etiquetas
-    path('modulo_principal/', include('modulo_principal.urls')),
+    # Módulo de Administración de Números de Parte (Catálogo, ECO, AQL C=0, Skip Lot)
+    path('adm-numeros/', include('adm_numeros.urls')),
 
-    # Historial y Trazabilidad de Inspecciones Concluidas
-    path('registro_inspeccion/', include('registro_inspeccion.urls')),
+    # Módulo de Reportes, Historial y Trazabilidad de Inspecciones Concluidas
+    path('reportes/', include('reportes.urls')),
 ]
-
