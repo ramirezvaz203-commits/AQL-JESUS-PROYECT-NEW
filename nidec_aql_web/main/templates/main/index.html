@@ -169,10 +169,10 @@
             <!-- ------------------------------------------------------------
                  MÓDULO 1: RECEPCIÓN (ALMACÉN E IMPORTACIÓN)
                  ------------------------------------------------------------ -->
-            <div class="module-card {% if not permisos.listado %}module-restricted{% endif %}">
+            <div class="module-card {% if not permisos.recepcion %}module-restricted{% endif %}">
                 <div class="module-top">
                     <div class="module-icon-wrap icon-recepcion">📦</div>
-                    {% if permisos.listado %}
+                    {% if permisos.recepcion %}
                     <span class="module-stage-badge badge-etapa-1">Almacén &bull; Importación</span>
                     {% else %}
                     <span class="badge-locked">🔒 Restringido</span>
@@ -186,7 +186,7 @@
                     </p>
                 </div>
 
-                {% if permisos.listado %}
+                {% if permisos.recepcion %}
                 <a href="{% url 'recepcion:panel' %}" class="btn-module-action">
                     Abrir Recepción
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -196,7 +196,7 @@
                 </a>
                 {% else %}
                 <button class="btn-module-action btn-module-disabled" disabled>
-                    Sin Autorización (acceso_listado)
+                    Sin Autorización (acceso_recepcion)
                 </button>
                 {% endif %}
             </div>

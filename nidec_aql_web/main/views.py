@@ -23,14 +23,14 @@ from django.views.decorators.http import require_http_methods
 # -----------------------------------------------------------------------------
 ROLES_PREDEFINIDOS = {
     'Administrador': [
-        'acceso_listado', 'acceso_principal', 'acceso_activar',
+        'acceso_recepcion', 'acceso_listado', 'acceso_principal', 'acceso_activar',
         'acceso_reportes', 'gestionar_cuentas'
     ],
     'Supervisor_Calidad': [
-        'acceso_listado', 'acceso_principal', 'acceso_activar', 'acceso_reportes'
+        'acceso_recepcion', 'acceso_listado', 'acceso_principal', 'acceso_activar', 'acceso_reportes'
     ],
     'Auditor_Calidad': [
-        'acceso_listado', 'acceso_principal'
+        'acceso_listado', 'acceso_principal', 'acceso_activar'
     ],
     'Consulta_Reportes': [
         'acceso_reportes'
@@ -166,9 +166,10 @@ def index_view(request):
 
     # Verificación de permisos nativos (heredados por auth_group o auth_user_user_permissions)
     permisos_modulos = {
+        'recepcion': user.has_perm('main.acceso_recepcion') or user.is_superuser,
         'listado': user.has_perm('main.acceso_listado') or user.is_superuser,
         'principal': user.has_perm('main.acceso_principal') or user.is_superuser,
-        'activar': user.has_perm('main.acceso_activar') or user.is_superuser,
+        'activar': user.has_perm('main.acceso_activar') or user.has_perm('main.acceso_listado') or user.is_superuser,
         'reportes': user.has_perm('main.acceso_reportes') or user.is_superuser,
         'gestionar_cuentas': user.has_perm('main.gestionar_cuentas') or user.is_staff or user.is_superuser,
     }
@@ -218,9 +219,9 @@ def gestion_cuentas_view(request):
             rol_id = request.POST.get('rol_id')
 
             # Permisos de módulos vía Checkboxes
+            perm_recepcion = 'perm_recepcion' in request.POST
             perm_listado = 'perm_listado' in request.POST
             perm_principal = 'perm_principal' in request.POST
-            perm_activar = 'perm_activar' in request.POST
             perm_reportes = 'perm_reportes' in request.POST
             perm_admin = 'perm_admin' in request.POST
 
@@ -245,36 +246,41 @@ def gestion_cuentas_view(request):
                     is_staff=perm_admin  # Permite acceso al admin si tiene rol administrativo
                 )
 
-                # 2. Asignar Grupo en auth_group (si se seleccionó)
-                if rol_id:
-                    try:
-                        grupo = Group.objects.get(pk=rol_id)
-                        nuevo_usuario.groups.add(grupo)
-                    except Group.DoesNotExist:
-                        grupo = None
-                else:
-                    grupo = None
-
-                # 3. Asignar Permisos Directos en auth_user_user_permissions
+                # 2. Recolectar codenames seleccionados por casillas
                 codenames_seleccionados = []
+                if perm_recepcion:
+                    codenames_seleccionados.append('acceso_recepcion')
                 if perm_listado:
                     codenames_seleccionados.append('acceso_listado')
+                    codenames_seleccionados.append('acceso_activar')
                 if perm_principal:
                     codenames_seleccionados.append('acceso_principal')
-                if perm_activar:
-                    codenames_seleccionados.append('acceso_activar')
                 if perm_reportes:
                     codenames_seleccionados.append('acceso_reportes')
                 if perm_admin:
                     codenames_seleccionados.append('gestionar_cuentas')
 
+                # 3. Asignar Grupo en auth_group (solo si coincide con los accesos seleccionados)
+                grupo = None
+                if rol_id:
+                    try:
+                        cand_grupo = Group.objects.get(pk=rol_id)
+                        grupo_perms = set(cand_grupo.permissions.values_list('codename', flat=True))
+                        # Si no se omitió ningún permiso del grupo, se asocia el grupo
+                        if set(codenames_seleccionados).issuperset(grupo_perms):
+                            grupo = cand_grupo
+                            nuevo_usuario.groups.add(grupo)
+                    except Group.DoesNotExist:
+                        grupo = None
+
+                # 4. Asignar Permisos Directos en auth_user_user_permissions
                 permisos_qs = Permission.objects.filter(
                     codename__in=codenames_seleccionados,
                     content_type__app_label='main'
                 )
                 nuevo_usuario.user_permissions.set(permisos_qs)
 
-                # 4. Trazabilidad: Registrar en django_admin_log
+                # 5. Trazabilidad: Registrar en django_admin_log
                 modulos_str = ', '.join([c.replace('acceso_', '').capitalize() for c in codenames_seleccionados]) or 'Sin módulos'
                 rol_str = grupo.name if grupo else 'Personalizado'
                 mensaje_log = (
@@ -304,9 +310,9 @@ def gestion_cuentas_view(request):
             new_password = request.POST.get('new_password', '').strip()
             rol_id = request.POST.get('rol_id')
 
+            perm_recepcion = 'perm_recepcion' in request.POST
             perm_listado = 'perm_listado' in request.POST
             perm_principal = 'perm_principal' in request.POST
-            perm_activar = 'perm_activar' in request.POST
             perm_reportes = 'perm_reportes' in request.POST
             perm_admin = 'perm_admin' in request.POST
 
@@ -321,29 +327,32 @@ def gestion_cuentas_view(request):
 
                 target_user.save()
 
-                # Actualizar grupo
-                target_user.groups.clear()
-                if rol_id:
-                    try:
-                        grupo = Group.objects.get(pk=rol_id)
-                        target_user.groups.add(grupo)
-                    except Group.DoesNotExist:
-                        grupo = None
-                else:
-                    grupo = None
-
-                # Actualizar permisos específicos
+                # Preparar permisos específicos de casillas
                 codenames_seleccionados = []
+                if perm_recepcion:
+                    codenames_seleccionados.append('acceso_recepcion')
                 if perm_listado:
                     codenames_seleccionados.append('acceso_listado')
+                    codenames_seleccionados.append('acceso_activar')
                 if perm_principal:
                     codenames_seleccionados.append('acceso_principal')
-                if perm_activar:
-                    codenames_seleccionados.append('acceso_activar')
                 if perm_reportes:
                     codenames_seleccionados.append('acceso_reportes')
                 if perm_admin:
                     codenames_seleccionados.append('gestionar_cuentas')
+
+                # Actualizar grupo: solo asociar si se envió rol_id Y los permisos no omiten los del grupo
+                target_user.groups.clear()
+                grupo = None
+                if rol_id:
+                    try:
+                        cand_grupo = Group.objects.get(pk=rol_id)
+                        grupo_perms = set(cand_grupo.permissions.values_list('codename', flat=True))
+                        if set(codenames_seleccionados).issuperset(grupo_perms):
+                            grupo = cand_grupo
+                            target_user.groups.add(grupo)
+                    except Group.DoesNotExist:
+                        grupo = None
 
                 permisos_qs = Permission.objects.filter(
                     codename__in=codenames_seleccionados,
@@ -351,7 +360,7 @@ def gestion_cuentas_view(request):
                 )
                 target_user.user_permissions.set(permisos_qs)
 
-                modulos_str = ', '.join([c.replace('acceso_', '').capitalize() for c in codenames_seleccionados])
+                modulos_str = ', '.join([c.replace('acceso_', '').capitalize() for c in codenames_seleccionados]) or 'Sin módulos'
                 mensaje_log = (
                     f'Actualización de datos y permisos para NMC: {target_user.username}. '
                     f'Rol: {grupo.name if grupo else "Personalizado"}. Módulos: [{modulos_str}].'
@@ -377,12 +386,17 @@ def gestion_cuentas_view(request):
     usuarios_data = []
     for u in usuarios:
         user_all_perms = u.get_all_permissions()
+        grupo_obj = u.groups.first()
+        rol_id = grupo_obj.id if grupo_obj else ''
+        rol_nombre = grupo_obj.name if grupo_obj else 'Personalizado'
+
         usuarios_data.append({
             'obj': u,
-            'grupo_principal': u.groups.first().name if u.groups.exists() else 'Personalizado',
+            'rol_id': rol_id,
+            'grupo_principal': rol_nombre,
+            'has_recepcion': ('main.acceso_recepcion' in user_all_perms) or u.is_superuser,
             'has_listado': ('main.acceso_listado' in user_all_perms) or u.is_superuser,
             'has_principal': ('main.acceso_principal' in user_all_perms) or u.is_superuser,
-            'has_activar': ('main.acceso_activar' in user_all_perms) or u.is_superuser,
             'has_reportes': ('main.acceso_reportes' in user_all_perms) or u.is_superuser,
             'has_admin': ('main.gestionar_cuentas' in user_all_perms) or u.is_staff or u.is_superuser,
         })

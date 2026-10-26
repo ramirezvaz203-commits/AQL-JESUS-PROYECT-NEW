@@ -21,8 +21,9 @@ class ModuloPermisos(models.Model):
         verbose_name = 'Permiso de Módulo AQL'
         verbose_name_plural = 'Permisos de Módulos AQL'
         permissions = [
+            ('acceso_recepcion', 'Puede acceder al módulo de Recepción e Importación'),
             ('acceso_listado', 'Puede acceder al módulo de Listado de Inspección'),
-            ('acceso_principal', 'Puede acceder al módulo Principal de Inspección'),
+            ('acceso_principal', 'Puede acceder al módulo Principal / Adm. Números'),
             ('acceso_activar', 'Puede activar lotes y prioridades de inspección'),
             ('acceso_reportes', 'Puede acceder al módulo de Reportes e Historial'),
             ('gestionar_cuentas', 'Puede administrar usuarios y roles del sistema'),

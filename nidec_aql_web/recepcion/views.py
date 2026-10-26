@@ -102,7 +102,7 @@ def parse_seguro_str(val, max_length=255, default=""):
 # -----------------------------------------------------------------------------
 
 @login_required(login_url='main:login')
-@permiso_modulo_requerido('acceso_listado')
+@permiso_modulo_requerido('acceso_recepcion')
 @ensure_csrf_cookie
 def panel_recepcion_view(request):
     """

@@ -45,6 +45,18 @@ document.addEventListener('DOMContentLoaded', function() {
         .then(data => {
             if(data.status === 'success') {
                 // Si Django guardó todo bien, mostramos el modal de éxito
+                // Remover inmediatamente la fila del listado visual para que desaparezca
+                const idAuditado = data.item_id || (form.querySelector('[name=item_id]') ? form.querySelector('[name=item_id]').value : '');
+                if (idAuditado) {
+                    const filaItem = document.querySelector(`.fila-item[data-id="${idAuditado}"]`);
+                    if (filaItem) {
+                        filaItem.remove();
+                    }
+                    const tbody = document.querySelector('.tabla-listado tbody');
+                    if (tbody && tbody.querySelectorAll('.fila-item').length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="3" style="padding: 20px; color: #666;">No hay registros pendientes.</td></tr>';
+                    }
+                }
                 modal.style.display = 'flex';
             }
         })
@@ -70,6 +82,13 @@ document.addEventListener('DOMContentLoaded', function() {
         // Lee la URL del atributo data-url y redirige
         const urlInspecciones = this.getAttribute('data-url');
         window.location.href = urlInspecciones;
+    });
+
+    // 4. Si el navegador regresa mediante caché (botón Atrás), forzar recarga fresca
+    window.addEventListener('pageshow', function(event) {
+        if (event.persisted) {
+            window.location.reload();
+        }
     });
 
 

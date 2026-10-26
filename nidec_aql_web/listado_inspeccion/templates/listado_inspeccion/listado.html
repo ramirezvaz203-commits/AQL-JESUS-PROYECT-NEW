@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <title>Listado de Inspección - AQL</title>
     <!-- 1. Estilos separados -->
-    <link rel="stylesheet" href="{% static 'css/estilos_listado.css' %}">
+    <link rel="stylesheet" href="{% static 'listado_inspeccion/css/estilos_listado.css' %}">
     <!-- Modo Oscuro Global -->
     <link rel="stylesheet" href="{% static 'css/dark_mode.css' %}">
     <script src="{% static 'js/dark_mode.js' %}"></script>
@@ -39,7 +39,7 @@
             </thead>
             <tbody>
                 {% for item in registros %}
-                <tr class="fila-item" onclick="window.location='{% url 'listado_inspeccion:listado' %}?item_id={{ item.id }}'">
+                <tr class="fila-item" data-id="{{ item.id }}" onclick="window.location='{% url 'listado_inspeccion:listado' %}?item_id={{ item.id }}'">
                     <td style="color: #006600; font-weight: bold;">{{ item.Item }}</td>
                     <td>
                         {% if item.Prioridad == 1 %}
@@ -121,7 +121,7 @@
                 
                 <!-- URL placeholder para el submodulo "Inspecciones" que aún no creas -->
                 <button type="button" id="btn-inspecciones" class="btn-modal btn-verde" data-url="{% url 'listado_inspeccion:prioridades' %}">
-                    Ir a Inspecciones
+                    Ir a Inspección de Materiales
                 </button>
             </div>
         </div>
@@ -145,7 +145,7 @@
     </div>
 
     <!-- 3. Scripts separados -->
-    <script src="{% static 'js/scripts_listado.js' %}"></script>
+    <script src="{% static 'listado_inspeccion/js/scripts_listado.js' %}"></script>
 
 </body>
 </html>

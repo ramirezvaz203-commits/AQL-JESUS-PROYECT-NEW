@@ -8,6 +8,7 @@ Consulta histórica de lotes inspeccionados y modificación de dictámenes
 
 import re
 from datetime import datetime
+from django.conf import settings
 from django.shortcuts import render, get_object_or_404
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
@@ -18,6 +19,7 @@ from django.contrib.admin.models import LogEntry, CHANGE
 from django.contrib.contenttypes.models import ContentType
 from main.decorators import permiso_modulo_requerido
 from reportes.models import RegistroInspeccion
+from listado_inspeccion.views_impresion import imprimir_etiqueta_ajax as imprimir_etiqueta_servicio
 
 
 def parse_int_or_none(val):
@@ -113,6 +115,8 @@ def listado_registros_view(request):
         registros_paginados = paginator.page(paginator.num_pages)
 
     usuario_actual = obtener_usuario_actual(request)
+    ip_impresora = getattr(settings, 'IP_IMPRESORA_ZEBRA', '10.112.137.70')
+    puerto_impresora = getattr(settings, 'PUERTO_IMPRESORA_ZEBRA', 9100)
 
     context = {
         'registros': registros_paginados,
@@ -126,6 +130,8 @@ def listado_registros_view(request):
         'f_or': f_or,
         'f_estado': f_estado,
         'usuario_actual': usuario_actual,
+        'ip_impresora': ip_impresora,
+        'puerto_impresora': puerto_impresora,
     }
 
     return render(request, 'reportes/listado_registros.html', context)
@@ -242,3 +248,39 @@ def modificar_estado_ajax(request):
             'autorizado_por': autorizado_por
         }
     })
+
+
+@login_required(login_url='main:login')
+@permiso_modulo_requerido('acceso_reportes')
+@require_POST
+def imprimir_etiqueta_reportes_ajax(request):
+    """
+    Endpoint AJAX para reimpresión de etiquetas Zebra FIR-004 desde el módulo de Reportes.
+    Reutiliza la lógica de listado_inspeccion.views_impresion y audita en django_admin_log.
+    """
+    resp = imprimir_etiqueta_servicio(request)
+
+    # Si la impresión fue exitosa y el usuario está autenticado, registrar en trazabilidad
+    if request.user.is_authenticated and resp.status_code == 200:
+        try:
+            import json
+            data = json.loads(resp.content.decode('utf-8'))
+            if data.get('status') == 'success':
+                lote = request.POST.get('lote', '').strip()
+                cantidad = request.POST.get('cantidad', '1')
+                registro = RegistroInspeccion.objects.filter(lote=lote).first()
+                if registro:
+                    ct = ContentType.objects.get_for_model(registro)
+                    LogEntry.objects.log_action(
+                        user_id=request.user.id,
+                        content_type_id=ct.pk,
+                        object_id=str(registro.pk),
+                        object_repr=f"Lote {registro.lote} (Parte {registro.num_parte})",
+                        action_flag=CHANGE,
+                        change_message=f"Reimpresión de {cantidad} etiqueta(s) Zebra FIR-004 autorizada por {request.user.username}."
+                    )
+        except Exception:
+            pass
+
+    return resp
+

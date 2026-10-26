@@ -1,3 +1,5 @@
+from datetime import datetime
+from django.utils import timezone
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
 from main.decorators import permiso_modulo_requerido
@@ -15,22 +17,27 @@ def prioridades_asignadas_view(request):
         if not str(id_principal).isdigit():
             continue
             
-        original = MaterialInspec.objects.filter(pk=id_principal).first()
+        original = MaterialInspec.objects.filter(pk=id_principal, tipo=10).first()
 
         if original:
             # 3. Ensamblamos la fila combinando la Base de Datos y la Sesión
             inspecciones_pendientes.append({
                 'IdPrincipal': original.id,             # De la BD
-                'IdSubItem': datos_temp['IdSubItem'],   # De la sesión
-                'FM_LPN': datos_temp['FM_LPN'],         # De la sesión (Auditor)
+                'IdSubItem': datos_temp.get('IdSubItem', ''),   # De la sesión
+                'FM_LPN': datos_temp.get('FM_LPN', ''),         # De la sesión (Auditor)
                 'DateT': original.DateT,                # De la BD
                 'UOm': original.UOm,                    # Fijo o extraído de un campo UOM
                 'Item': original.Item,                  # De la BD
-                'SubT_Car': datos_temp['SubT_Car'],      # De la sesión (Auditor)
+                'SubT_Car': datos_temp.get('SubT_Car', 0),      # De la sesión (Auditor)
                 'Supplier': original.Supplier,
                 'Prioridad': original.Prioridad         # De la BD
             })
-    inspecciones_pendientes.reverse()  # Para mostrar primero las más recientes
+
+    # Urgentes (Prioridad = 1) primero en la cola, el resto ordenados por fecha
+    default_dt = timezone.now()
+    inspecciones_pendientes.sort(
+        key=lambda x: (0 if x.get('Prioridad') == 1 else 1, x.get('DateT') or default_dt)
+    )
     
     # Métricas para las tarjetas informativas superiores
     total_pendientes = len(inspecciones_pendientes)

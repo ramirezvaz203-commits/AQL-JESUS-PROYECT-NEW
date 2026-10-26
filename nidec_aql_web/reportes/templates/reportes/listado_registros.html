@@ -7,7 +7,7 @@
     <title>Historial y Modificación de Dictámenes &bull; Nidec AQL</title>
     <!-- Estilos Corporativos Nidec -->
     <link rel="stylesheet" href="{% static 'reportes/css/reportes.css' %}">
-    <link rel="stylesheet" href="{% static 'registro_inspeccion/css/registro_inspeccion.css' %}">
+    <link rel="stylesheet" href="{% static 'reportes/css/registro_inspeccion.css' %}">
     <!-- Modo Oscuro Global -->
     <link rel="stylesheet" href="{% static 'css/dark_mode.css' %}">
     <script src="{% static 'js/dark_mode.js' %}"></script>
@@ -194,7 +194,7 @@
                             <th>NÚM. OR</th>
                             <th>NÚM. SCAR</th>
                             <th>TRAZABILIDAD / NOTAS</th>
-                            <th style="text-align: center;">ACCIÓN</th>
+                            <th style="text-align: center; min-width: 175px;">ACCIÓN</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -241,26 +241,45 @@
                             <td class="td-desc-mod" title="{{ fila.descripcion|default:'' }}">
                                 {{ fila.descripcion|default:"---" }}
                             </td>
-                            <td style="text-align: center;">
-                                <button type="button" 
-                                        class="btn-modificar-dictamen"
-                                        title="Modificar dictamen o resolver error"
-                                        data-id="{{ fila.id_registro }}"
-                                        data-lote="{{ fila.lote }}"
-                                        data-parte="{{ fila.num_parte }}"
-                                        data-proveedor="{{ fila.proveedor|default:'N/A' }}"
-                                        data-inspector="{{ fila.inspector }}"
-                                        data-estado="{{ fila.estado }}"
-                                        data-desviacion="{{ fila.num_desviacion|default:'' }}"
-                                        data-or="{{ fila.num_or|default:'' }}"
-                                        data-scar="{{ fila.num_scar|default:'' }}"
-                                        onclick="abrirModalModificacion(this)">
-                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-                                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-                                    </svg>
-                                    Modificar
-                                </button>
+                            <td style="text-align: center; white-space: nowrap;">
+                                <div class="acciones-celda-wrap" style="display: inline-flex; gap: 6px; align-items: center; justify-content: center;">
+                                    {% if fila.estado|upper == 'ACEPTADO' or fila.estado|upper == 'APROBADO' %}
+                                    <button type="button" 
+                                            class="btn-imprimir-etiqueta-reporte"
+                                            title="Imprimir etiquetas Zebra de liberación FIR-004"
+                                            data-id="{{ fila.id_registro }}"
+                                            data-lote="{{ fila.lote }}"
+                                            data-parte="{{ fila.num_parte }}"
+                                            data-proveedor="{{ fila.proveedor|default:'N/A' }}"
+                                            onclick="abrirModalImpresion(this)">
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                            <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                                            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                                            <rect x="6" y="14" width="12" height="8"></rect>
+                                        </svg>
+                                        Imprimir
+                                    </button>
+                                    {% endif %}
+                                    <button type="button" 
+                                            class="btn-modificar-dictamen"
+                                            title="Modificar dictamen o resolver error"
+                                            data-id="{{ fila.id_registro }}"
+                                            data-lote="{{ fila.lote }}"
+                                            data-parte="{{ fila.num_parte }}"
+                                            data-proveedor="{{ fila.proveedor|default:'N/A' }}"
+                                            data-inspector="{{ fila.inspector }}"
+                                            data-estado="{{ fila.estado }}"
+                                            data-desviacion="{{ fila.num_desviacion|default:'' }}"
+                                            data-or="{{ fila.num_or|default:'' }}"
+                                            data-scar="{{ fila.num_scar|default:'' }}"
+                                            onclick="abrirModalModificacion(this)">
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                                        </svg>
+                                        Modificar
+                                    </button>
+                                </div>
                             </td>
                         </tr>
                         {% empty %}
@@ -436,6 +455,97 @@
         </div>
     </div>
 
+    <!-- ====================================================================
+         6.B. MODAL INTERACTIVO: IMPRESIÓN DE ETIQUETAS ZEBRA FIR-004
+         ==================================================================== -->
+    <div class="modal-overlay" id="modalImpresionZebra" role="dialog" aria-modal="true">
+        <div class="modal-dialog">
+            <!-- HEADER -->
+            <div class="modal-header modal-header-impresion">
+                <div class="modal-header-titles">
+                    <h3>
+                        <span>🖨️</span>
+                        <span>Impresión de Etiquetas Zebra ZPL</span>
+                    </h3>
+                    <p>Formato Oficial FIR-004 &bull; Aprobación para Producción</p>
+                </div>
+                <button type="button" class="btn-modal-close" onclick="cerrarModalImpresion()" title="Cerrar">&times;</button>
+            </div>
+
+            <!-- BODY -->
+            <div class="modal-body">
+                <input type="hidden" id="printIdRegistro" value="">
+                <input type="hidden" id="printLoteVal" value="">
+
+                <!-- TARJETA RESUMEN DEL LOTE ACEPTADO -->
+                <div class="modal-info-summary">
+                    <div class="summary-header">
+                        <span>Lote Aceptado para Liberación</span>
+                        <span class="badge-status badge-aceptado">✔ ACEPTADO</span>
+                    </div>
+                    <div class="summary-grid">
+                        <div class="summary-item">
+                            <span class="label">No. Lote Físico:</span>
+                            <strong class="value" id="printSummaryLote" style="color: #0284c7; font-size: 15px;">---</strong>
+                        </div>
+                        <div class="summary-item">
+                            <span class="label">Número de Parte:</span>
+                            <span class="value" id="printSummaryParte">---</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="label">Proveedor:</span>
+                            <span class="value" id="printSummaryProveedor">---</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="label">ID Registro:</span>
+                            <span class="value" id="printSummaryId">---</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ESTADO DE LA IMPRESORA EN RED -->
+                <div class="seccion-impresora-box">
+                    <div class="seccion-impresora-izq">
+                        <span class="icono">🖨️</span>
+                        <div>
+                            <div class="seccion-impresora-titulo">Estación de Impresión Zebra ZPL</div>
+                            <div class="seccion-impresora-sub">Conectada a Red TCP/IP ({{ ip_impresora|default:"10.112.137.70" }}:{{ puerto_impresora|default:9100 }})</div>
+                        </div>
+                    </div>
+                    <span class="badge-formato-ok">✔ Formato Oficial</span>
+                </div>
+
+                <!-- STEPPER DE CANTIDAD DE ETIQUETAS -->
+                <div class="stepper-row">
+                    <label for="printCantidadEtiquetas" class="stepper-label">
+                        Cantidad de Etiquetas a Imprimir (1 - 99):
+                    </label>
+                    <div class="stepper-controls">
+                        <button type="button" class="btn-stepper-reporte" id="btnRestarEtiquetaReporte" title="Disminuir">-</button>
+                        <input type="number" id="printCantidadEtiquetas" class="input-stepper-reporte" value="1" min="1" max="99">
+                        <button type="button" class="btn-stepper-reporte" id="btnSumarEtiquetaReporte" title="Aumentar">+</button>
+                    </div>
+                </div>
+
+                <!-- ALERTA DE RESULTADO DE IMPRESIÓN -->
+                <div id="alertaImpresionReporte" class="alerta-impresion-reporte"></div>
+            </div>
+
+            <!-- FOOTER -->
+            <div class="modal-footer">
+                <button type="button" class="btn-modal-cancel" onclick="cerrarModalImpresion()">Cerrar</button>
+                <button type="button" class="btn-modal-print" id="btnEjecutarImpresionReporte" onclick="ejecutarImpresionReporte()">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                        <rect x="6" y="14" width="12" height="8"></rect>
+                    </svg>
+                    <span>Enviar a Impresora</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- CONTENEDOR DE TOASTS -->
     <div class="toast-container" id="toastContainer"></div>
 
@@ -491,7 +601,6 @@
             // Generar badge de estado actual
             if (estado === 'ACEPTADO' || estado === 'APROBADO') {
                 modalSummaryEstadoBadge.innerHTML = '<span class="badge-status badge-aceptado">ACEPTADO</span>';
-                // Sugerir el estado contrario o mantener
                 modalNuevoEstado.value = 'RECHAZADO';
             } else {
                 modalSummaryEstadoBadge.innerHTML = '<span class="badge-status badge-rechazado">RECHAZADO</span>';
@@ -519,8 +628,9 @@
 
         // Cerrar con tecla Escape o clic fuera
         window.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape' && modal.classList.contains('active')) {
-                cerrarModal();
+            if (e.key === 'Escape') {
+                if (modal.classList.contains('active')) cerrarModal();
+                if (modalPrint.classList.contains('active')) cerrarModalImpresion();
             }
         });
 
@@ -569,7 +679,7 @@
         }
 
         /**
-         * Envía los cambios al servidor vía AJAX (Fetch)
+         * Envía los cambios de modificación de dictamen al servidor vía AJAX
          */
         function guardarModificacionEstado() {
             const id = modalIdRegistro.value;
@@ -631,6 +741,7 @@
                         const celdaScar = fila.querySelector('.td-scar');
                         const celdaDesc = fila.querySelector('.td-desc-mod');
                         const btnMod = fila.querySelector('.btn-modificar-dictamen');
+                        const wrapAcciones = fila.querySelector('.acciones-celda-wrap');
 
                         // Actualizar celda de estado
                         if (nuevoEstado === 'ACEPTADO') {
@@ -642,6 +753,29 @@
                                     ACEPTADO
                                 </span>
                             `;
+
+                            // Si se vuelve ACEPTADO, agregar botón de Imprimir si no existía
+                            let btnPrintExistente = fila.querySelector('.btn-imprimir-etiqueta-reporte');
+                            if (!btnPrintExistente && wrapAcciones) {
+                                const btnPrint = document.createElement('button');
+                                btnPrint.type = 'button';
+                                btnPrint.className = 'btn-imprimir-etiqueta-reporte';
+                                btnPrint.title = 'Imprimir etiquetas Zebra de liberación FIR-004';
+                                btnPrint.setAttribute('data-id', data.registro.id_registro);
+                                btnPrint.setAttribute('data-lote', data.registro.lote);
+                                btnPrint.setAttribute('data-parte', data.registro.num_parte);
+                                btnPrint.setAttribute('data-proveedor', btnMod.getAttribute('data-proveedor') || 'N/A');
+                                btnPrint.onclick = function() { abrirModalImpresion(this); };
+                                btnPrint.innerHTML = `
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                        <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                                        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                                        <rect x="6" y="14" width="12" height="8"></rect>
+                                    </svg>
+                                    Imprimir
+                                `;
+                                wrapAcciones.insertBefore(btnPrint, btnMod);
+                            }
                         } else {
                             celdaEstado.innerHTML = `
                                 <span class="badge-status badge-rechazado">
@@ -652,6 +786,12 @@
                                     RECHAZADO
                                 </span>
                             `;
+
+                            // Si se cambia a RECHAZADO, quitar el botón de Imprimir
+                            let btnPrintExistente = fila.querySelector('.btn-imprimir-etiqueta-reporte');
+                            if (btnPrintExistente) {
+                                btnPrintExistente.remove();
+                            }
                         }
 
                         // Actualizar desviación
@@ -687,6 +827,130 @@
                 btnGuardar.innerHTML = '<span>Guardar Cambios</span>';
                 console.error(err);
                 mostrarToast('Error de comunicación con el servidor: ' + err.message, 'error');
+            });
+        }
+
+        // ====================================================================
+        // CONTROL DEL MODAL DE IMPRESIÓN ZEBRA ZPL (FIR-004)
+        // ====================================================================
+        const modalPrint = document.getElementById('modalImpresionZebra');
+        const printIdRegistro = document.getElementById('printIdRegistro');
+        const printLoteVal = document.getElementById('printLoteVal');
+        const printSummaryLote = document.getElementById('printSummaryLote');
+        const printSummaryParte = document.getElementById('printSummaryParte');
+        const printSummaryProveedor = document.getElementById('printSummaryProveedor');
+        const printSummaryId = document.getElementById('printSummaryId');
+        const printCantidadInput = document.getElementById('printCantidadEtiquetas');
+        const btnRestarPrint = document.getElementById('btnRestarEtiquetaReporte');
+        const btnSumarPrint = document.getElementById('btnSumarEtiquetaReporte');
+        const alertaPrint = document.getElementById('alertaImpresionReporte');
+        const btnEjecutarPrint = document.getElementById('btnEjecutarImpresionReporte');
+
+        if (btnRestarPrint && printCantidadInput) {
+            btnRestarPrint.onclick = function () {
+                let v = parseInt(printCantidadInput.value, 10) || 1;
+                if (v > 1) printCantidadInput.value = v - 1;
+            };
+        }
+
+        if (btnSumarPrint && printCantidadInput) {
+            btnSumarPrint.onclick = function () {
+                let v = parseInt(printCantidadInput.value, 10) || 1;
+                if (v < 99) printCantidadInput.value = v + 1;
+            };
+        }
+
+        function abrirModalImpresion(btn) {
+            const id = btn.getAttribute('data-id');
+            const lote = btn.getAttribute('data-lote');
+            const parte = btn.getAttribute('data-parte');
+            const proveedor = btn.getAttribute('data-proveedor');
+
+            printIdRegistro.value = id || '';
+            printLoteVal.value = lote || '';
+            printSummaryId.innerText = `#${id}`;
+            printSummaryLote.innerText = lote || '---';
+            printSummaryParte.innerText = parte || '---';
+            printSummaryProveedor.innerText = proveedor || '---';
+            printCantidadInput.value = 1;
+
+            if (alertaPrint) {
+                alertaPrint.className = 'alerta-impresion-reporte';
+                alertaPrint.style.display = 'none';
+                alertaPrint.textContent = '';
+            }
+
+            modalPrint.classList.add('active');
+        }
+
+        function cerrarModalImpresion() {
+            modalPrint.classList.remove('active');
+        }
+
+        modalPrint.addEventListener('click', function(e) {
+            if (e.target === modalPrint) {
+                cerrarModalImpresion();
+            }
+        });
+
+        function ejecutarImpresionReporte() {
+            const lote = printLoteVal.value.trim();
+            const cantidad = parseInt(printCantidadInput.value, 10) || 1;
+            const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+            if (!lote) {
+                alert("No se encontró el número de lote para imprimir.");
+                return;
+            }
+
+            btnEjecutarPrint.disabled = true;
+            const textoOriginal = btnEjecutarPrint.innerHTML;
+            btnEjecutarPrint.innerHTML = '<span>⏳ Enviando a Zebra...</span>';
+
+            if (alertaPrint) {
+                alertaPrint.style.display = 'none';
+                alertaPrint.textContent = '';
+            }
+
+            const fd = new FormData();
+            fd.append('lote', lote);
+            fd.append('cantidad', cantidad);
+
+            fetch("{% url 'reportes:imprimir_etiqueta' %}", {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': csrfToken,
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: fd
+            })
+            .then(res => res.json())
+            .then(data => {
+                btnEjecutarPrint.disabled = false;
+                btnEjecutarPrint.innerHTML = textoOriginal;
+
+                if (alertaPrint) {
+                    alertaPrint.style.display = 'block';
+                    if (data.status === 'success') {
+                        alertaPrint.className = 'alerta-impresion-reporte exito';
+                        alertaPrint.textContent = `✔ ${data.message}`;
+                        mostrarToast(data.message, 'success');
+                    } else {
+                        alertaPrint.className = 'alerta-impresion-reporte error';
+                        alertaPrint.textContent = `✖ ${data.message}`;
+                        mostrarToast(data.message || 'Error de impresión', 'error');
+                    }
+                }
+            })
+            .catch(err => {
+                btnEjecutarPrint.disabled = false;
+                btnEjecutarPrint.innerHTML = textoOriginal;
+                if (alertaPrint) {
+                    alertaPrint.style.display = 'block';
+                    alertaPrint.className = 'alerta-impresion-reporte error';
+                    alertaPrint.textContent = '✖ Error de comunicación con la impresora Zebra.';
+                }
+                mostrarToast('Error de conexión con la impresora Zebra.', 'error');
             });
         }
     </script>

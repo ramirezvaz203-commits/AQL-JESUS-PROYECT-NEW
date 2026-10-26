@@ -417,6 +417,11 @@
             color: #64748b;
         }
 
+        .tag-perm.active-recepcion {
+            background: #ffedd5;
+            color: #c2410c;
+        }
+
         .tag-perm.active-listado {
             background: #dbeafe;
             color: #1e40af;
@@ -425,11 +430,6 @@
         .tag-perm.active-principal {
             background: #dcfce7;
             color: #166534;
-        }
-
-        .tag-perm.active-activar {
-            background: #fef3c7;
-            color: #92400e;
         }
 
         .tag-perm.active-reportes {
@@ -442,9 +442,9 @@
             color: #991b1b;
         }
 
+        body.dark-theme .tag-perm.active-recepcion { background: #431407; color: #fdba74; }
         body.dark-theme .tag-perm.active-listado { background: #172554; color: #93c5fd; }
         body.dark-theme .tag-perm.active-principal { background: #052e16; color: #86efac; }
-        body.dark-theme .tag-perm.active-activar { background: #451a03; color: #fde68a; }
         body.dark-theme .tag-perm.active-reportes { background: #3b0764; color: #d8b4fe; }
         body.dark-theme .tag-perm.active-admin { background: #450a0a; color: #fca5a5; }
 
@@ -697,7 +697,7 @@
                 </div>
 
                 <div class="panel-body">
-                    <form method="POST" action="{% url 'main:gestion_cuentas' %}">
+                    <form method="POST" action="{% url 'main:gestion_cuentas' %}" id="formCrearUsuario">
                         {% csrf_token %}
                         <input type="hidden" name="action" value="crear">
 
@@ -754,27 +754,27 @@
                                 <span>☑️</span> Módulos Habilitados (auth_permission)
                             </div>
 
+                            <label class="checkbox-item" for="chk_recepcion">
+                                <input type="checkbox" name="perm_recepcion" id="chk_recepcion">
+                                <div>
+                                    <span class="checkbox-label-title">Módulo 1: Recepción</span>
+                                    <span class="checkbox-label-desc">Carga masiva de archivos Excel, respaldo de lotes y asignación de prioridades de almacén.</span>
+                                </div>
+                            </label>
+
                             <label class="checkbox-item" for="chk_listado">
                                 <input type="checkbox" name="perm_listado" id="chk_listado" checked>
                                 <div>
-                                    <span class="checkbox-label-title">Módulo 1: Listado de Inspección</span>
-                                    <span class="checkbox-label-desc">Cola de materiales, estaciones de inspección AQL C=0 y mediciones físicas.</span>
+                                    <span class="checkbox-label-title">Módulo 2: Listado Inspección</span>
+                                    <span class="checkbox-label-desc">Cola de materiales disponibles en almacén, cálculo de muestras Militar C=0 y mediciones físicas.</span>
                                 </div>
                             </label>
 
                             <label class="checkbox-item" for="chk_principal">
                                 <input type="checkbox" name="perm_principal" id="chk_principal" checked>
                                 <div>
-                                    <span class="checkbox-label-title">Módulo 2: Principal / Adm. Números</span>
-                                    <span class="checkbox-label-desc">Catálogo de números de parte, planos técnicos PDF, tolerancias y Skip Lot.</span>
-                                </div>
-                            </label>
-
-                            <label class="checkbox-item" for="chk_activar">
-                                <input type="checkbox" name="perm_activar" id="chk_activar">
-                                <div>
-                                    <span class="checkbox-label-title">Módulo 3: Activar Lotes y Prioridades</span>
-                                    <span class="checkbox-label-desc">Activación de lotes urgentes de recibo y asignación de prioridades.</span>
+                                    <span class="checkbox-label-title">Módulo 3: Adm. Números</span>
+                                    <span class="checkbox-label-desc">Catálogo de números de parte, especificaciones AQL C=0, planos técnicos PDF y Skip Lot.</span>
                                 </div>
                             </label>
 
@@ -790,7 +790,7 @@
                                 <input type="checkbox" name="perm_admin" id="chk_admin">
                                 <div>
                                     <span class="checkbox-label-title">Módulo 5: Gestión de Cuentas y Seguridad</span>
-                                    <span class="checkbox-label-desc">Permite administrar usuarios, perfiles de auditores y control de acceso RBAC.</span>
+                                    <span class="checkbox-label-desc">Permite administrar usuarios por NMC, perfiles de auditores y control de acceso RBAC.</span>
                                 </div>
                             </label>
                         </div>
@@ -848,12 +848,12 @@
                                     </td>
                                     <td>
                                         <div class="module-tags">
+                                            {% if u.has_recepcion %}<span class="tag-perm active-recepcion" title="Recepción">Recepción</span>{% endif %}
                                             {% if u.has_listado %}<span class="tag-perm active-listado" title="Listado Inspección">Listado</span>{% endif %}
-                                            {% if u.has_principal %}<span class="tag-perm active-principal" title="Principal / Adm. Números">Principal</span>{% endif %}
-                                            {% if u.has_activar %}<span class="tag-perm active-activar" title="Activar / Prioridades">Activar</span>{% endif %}
+                                            {% if u.has_principal %}<span class="tag-perm active-principal" title="Adm. Números">Adm. Números</span>{% endif %}
                                             {% if u.has_reportes %}<span class="tag-perm active-reportes" title="Reportes / Historial">Reportes</span>{% endif %}
                                             {% if u.has_admin %}<span class="tag-perm active-admin" title="Gestión de Cuentas">Admin</span>{% endif %}
-                                            {% if not u.has_listado and not u.has_principal and not u.has_activar and not u.has_reportes and not u.has_admin %}
+                                            {% if not u.has_recepcion and not u.has_listado and not u.has_principal and not u.has_reportes and not u.has_admin %}
                                             <span style="font-size:11px; color:#94a3b8;">Sin módulos</span>
                                             {% endif %}
                                         </div>
@@ -877,10 +877,10 @@
                                                     '{{ u.obj.first_name }}', 
                                                     '{{ u.obj.last_name }}', 
                                                     '{{ u.obj.email }}', 
-                                                    '{{ u.obj.groups.first.id|default:'' }}', 
+                                                    '{{ u.rol_id|default:'' }}', 
+                                                    {{ u.has_recepcion|yesno:'true,false' }}, 
                                                     {{ u.has_listado|yesno:'true,false' }}, 
                                                     {{ u.has_principal|yesno:'true,false' }}, 
-                                                    {{ u.has_activar|yesno:'true,false' }}, 
                                                     {{ u.has_reportes|yesno:'true,false' }}, 
                                                     {{ u.has_admin|yesno:'true,false' }}
                                                 )"
@@ -987,7 +987,7 @@
             </div>
 
             <div class="panel-body">
-                <form method="POST" action="{% url 'main:gestion_cuentas' %}">
+                <form method="POST" action="{% url 'main:gestion_cuentas' %}" id="formEditarUsuario">
                     {% csrf_token %}
                     <input type="hidden" name="action" value="editar">
                     <input type="hidden" name="user_id" id="modal_user_id">
@@ -1016,7 +1016,7 @@
                     <div class="form-field">
                         <label for="modal_rol_id">Rol Predeterminado (auth_group)</label>
                         <select name="rol_id" id="modal_rol_id" class="select-control" onchange="actualizarCheckboxesModalPorRol(this.value)">
-                            <option value="">-- Personalizado --</option>
+                            <option value="">-- Personalizado (Checkboxes manuales) --</option>
                             {% for g in grupos %}
                             <option value="{{ g.id }}">{{ g.name }}</option>
                             {% endfor %}
@@ -1029,24 +1029,24 @@
                             <span>☑️</span> Módulos Habilitados (auth_permission)
                         </div>
 
+                        <label class="checkbox-item" for="modal_chk_recepcion">
+                            <input type="checkbox" name="perm_recepcion" id="modal_chk_recepcion">
+                            <div>
+                                <span class="checkbox-label-title">Módulo 1: Recepción</span>
+                            </div>
+                        </label>
+
                         <label class="checkbox-item" for="modal_chk_listado">
                             <input type="checkbox" name="perm_listado" id="modal_chk_listado">
                             <div>
-                                <span class="checkbox-label-title">Módulo 1: Listado de Inspección</span>
+                                <span class="checkbox-label-title">Módulo 2: Listado Inspección</span>
                             </div>
                         </label>
 
                         <label class="checkbox-item" for="modal_chk_principal">
                             <input type="checkbox" name="perm_principal" id="modal_chk_principal">
                             <div>
-                                <span class="checkbox-label-title">Módulo 2: Principal / Adm. Números</span>
-                            </div>
-                        </label>
-
-                        <label class="checkbox-item" for="modal_chk_activar">
-                            <input type="checkbox" name="perm_activar" id="modal_chk_activar">
-                            <div>
-                                <span class="checkbox-label-title">Módulo 3: Activar Lotes y Prioridades</span>
+                                <span class="checkbox-label-title">Módulo 3: Adm. Números</span>
                             </div>
                         </label>
 
@@ -1081,8 +1081,8 @@
     <!-- Scripts de Interacción RBAC -->
     <script>
         const ROLES_MAP = {
-            'Administrador': ['listado', 'principal', 'activar', 'reportes', 'admin'],
-            'Supervisor_Calidad': ['listado', 'principal', 'activar', 'reportes'],
+            'Administrador': ['recepcion', 'listado', 'principal', 'reportes', 'admin'],
+            'Supervisor_Calidad': ['recepcion', 'listado', 'principal', 'reportes'],
             'Auditor_Calidad': ['listado', 'principal'],
             'Consulta_Reportes': ['reportes']
         };
@@ -1093,9 +1093,9 @@
 
             if (rolNombre && ROLES_MAP[rolNombre]) {
                 const perms = ROLES_MAP[rolNombre];
+                document.getElementById('chk_recepcion').checked = perms.includes('recepcion');
                 document.getElementById('chk_listado').checked = perms.includes('listado');
                 document.getElementById('chk_principal').checked = perms.includes('principal');
-                document.getElementById('chk_activar').checked = perms.includes('activar');
                 document.getElementById('chk_reportes').checked = perms.includes('reportes');
                 document.getElementById('chk_admin').checked = perms.includes('admin');
             }
@@ -1107,15 +1107,28 @@
 
             if (rolNombre && ROLES_MAP[rolNombre]) {
                 const perms = ROLES_MAP[rolNombre];
+                document.getElementById('modal_chk_recepcion').checked = perms.includes('recepcion');
                 document.getElementById('modal_chk_listado').checked = perms.includes('listado');
                 document.getElementById('modal_chk_principal').checked = perms.includes('principal');
-                document.getElementById('modal_chk_activar').checked = perms.includes('activar');
                 document.getElementById('modal_chk_reportes').checked = perms.includes('reportes');
                 document.getElementById('modal_chk_admin').checked = perms.includes('admin');
             }
         }
 
-        function abrirModalEditar(id, nmc, firstName, lastName, email, rolId, hasListado, hasPrincipal, hasActivar, hasReportes, hasAdmin) {
+        // Listener: al modificar cualquier casilla manual, el selector pasa automáticamente a 'Personalizado'
+        document.querySelectorAll('#formCrearUsuario .permissions-box input[type="checkbox"]').forEach(chk => {
+            chk.addEventListener('change', function() {
+                document.getElementById('id_crear_rol').value = '';
+            });
+        });
+
+        document.querySelectorAll('#formEditarUsuario .permissions-box input[type="checkbox"]').forEach(chk => {
+            chk.addEventListener('change', function() {
+                document.getElementById('modal_rol_id').value = '';
+            });
+        });
+
+        function abrirModalEditar(id, nmc, firstName, lastName, email, rolId, hasRecepcion, hasListado, hasPrincipal, hasReportes, hasAdmin) {
             document.getElementById('modal_user_id').value = id;
             document.getElementById('modal_display_nmc').innerText = nmc;
             document.getElementById('modal_first_name').value = firstName;
@@ -1123,13 +1136,13 @@
             document.getElementById('modal_email').value = email;
             document.getElementById('modal_new_password').value = '';
 
-            document.getElementById('modal_rol_id').value = rolId || '';
-
+            document.getElementById('modal_chk_recepcion').checked = hasRecepcion;
             document.getElementById('modal_chk_listado').checked = hasListado;
             document.getElementById('modal_chk_principal').checked = hasPrincipal;
-            document.getElementById('modal_chk_activar').checked = hasActivar;
             document.getElementById('modal_chk_reportes').checked = hasReportes;
             document.getElementById('modal_chk_admin').checked = hasAdmin;
+
+            document.getElementById('modal_rol_id').value = rolId || '';
 
             document.getElementById('modalEditarUsuario').classList.add('active');
         }

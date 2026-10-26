@@ -80,7 +80,29 @@ def inspeccion_view(request, id_principal):
     # 6. Obtener características normalizadas del Número de Parte (tblrec_caracteristicas)
     caracteristicas_lista = tblrec_caracteristicas.objects.filter(num_parte=num_parte).order_by('id_caracteristica')
 
-    # 7. Preparar contexto para la plantilla
+    # 7. Recuperar estado de sesión si la inspección ya estaba en proceso o concluida
+    inspecciones_proceso = request.session.get('inspecciones_proceso', {})
+    str_id = str(id_principal)
+    datos_proceso = inspecciones_proceso.get(str_id, {})
+
+    malos_medibles_previos = datos_proceso.get('malos_medibles', 0)
+    malos_visuales_previos = datos_proceso.get('malos_visuales', 0)
+    caracteristicas_evaluadas = [str(x) for x in datos_proceso.get('caracteristicas_evaluadas', [])]
+    dictamen_concluido = datos_proceso.get('dictamen_concluido', False)
+
+    dictamen_previo = None
+    if dictamen_concluido:
+        dictamen_previo = {
+            'concluido': True,
+            'veredicto': datos_proceso.get('veredicto', 'ACEPTADO'),
+            'malos_medibles': malos_medibles_previos,
+            'malos_visuales': malos_visuales_previos,
+            'total_defectos': datos_proceso.get('total_defectos', malos_medibles_previos + malos_visuales_previos),
+            'lote': datos_proceso.get('lote', ''),
+            'uom': datos_proceso.get('uom', '')
+        }
+
+    # 8. Preparar contexto para la plantilla
     context = {
         'id_principal': id_principal,
         'auditor': request.user.username if request.user.is_authenticated else 'Auditor',
@@ -100,9 +122,13 @@ def inspeccion_view(request, id_principal):
         # Matriz de características
         'caracteristicas': caracteristicas_lista,
         
-        # Contadores de defectos
-        'malos_medibles': 0,
-        'malos_visuales': 0
+        # Contadores de defectos y persistencia ante recarga (F5)
+        'malos_medibles': malos_medibles_previos,
+        'malos_visuales': malos_visuales_previos,
+        'lote_guardado': datos_proceso.get('lote', ''),
+        'uom_guardado': datos_proceso.get('uom', ''),
+        'caracteristicas_evaluadas': caracteristicas_evaluadas,
+        'dictamen_previo': dictamen_previo
     }
     
     return render(request, 'listado_inspeccion/inspeccion.html', context)
@@ -205,28 +231,123 @@ def panel_visual_frame_view(request):
     return render(request, 'listado_inspeccion/visuales.html', context)
 
 
-def dictamen_final_ajax(request):
+def registrar_caracteristica_ajax(request):
     """
-    Evalúa el total de componentes malos en la sesión y emite el veredicto definitivo del lote (C=0).
+    Registra en sesión que una característica fue evaluada con éxito,
+    junto con el No. de Lote y UOM capturados por el auditor,
+    para persistir el avance si se recarga la pantalla.
     """
     if request.method != 'POST':
         return JsonResponse({'status': 'error', 'message': 'Método no permitido'}, status=405)
 
     id_principal = request.POST.get('id_principal')
+    caracteristica_id = request.POST.get('caracteristica_id')
+    lote = request.POST.get('lote', '').strip()
+    uom = request.POST.get('uom', '').strip()
+
+    if not id_principal:
+        return JsonResponse({'status': 'error', 'message': 'ID principal requerido'}, status=400)
+
+    session = getattr(request, 'session', None)
+    if not session:
+        return JsonResponse({'status': 'error', 'message': 'Sesión no disponible'}, status=500)
+
+    if 'inspecciones_proceso' not in session:
+        session['inspecciones_proceso'] = {}
+
+    str_id = str(id_principal)
+    if str_id not in session['inspecciones_proceso']:
+        session['inspecciones_proceso'][str_id] = {
+            'malos_medibles': 0,
+            'malos_visuales': 0,
+            'caracteristicas_evaluadas': []
+        }
+
+    datos = session['inspecciones_proceso'][str_id]
+    evaluadas = datos.setdefault('caracteristicas_evaluadas', [])
+    if caracteristica_id and str(caracteristica_id) not in [str(x) for x in evaluadas]:
+        evaluadas.append(str(caracteristica_id))
+
+    if lote:
+        datos['lote'] = lote
+    if uom:
+        datos['uom'] = uom
+
+    session.modified = True
+    return JsonResponse({'status': 'success', 'evaluadas': evaluadas})
+
+
+def reiniciar_inspeccion_ajax(request):
+    """
+    Descarta la inspección en curso y borra los defectos y lecturas
+    guardadas en la sesión para reiniciar el proceso limpiamente a 0.
+    """
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'message': 'Método no permitido'}, status=405)
+
+    id_principal = request.POST.get('id_principal')
+    if not id_principal:
+        return JsonResponse({'status': 'error', 'message': 'ID principal requerido'}, status=400)
+
+    session = getattr(request, 'session', None)
+    if session and 'inspecciones_proceso' in session:
+        str_id = str(id_principal)
+        if str_id in session['inspecciones_proceso']:
+            del session['inspecciones_proceso'][str_id]
+            session.modified = True
+
+    return JsonResponse({'status': 'success', 'message': 'Inspección reiniciada correctamente a 0 defectos.'})
+
+
+def dictamen_final_ajax(request):
+    """
+    Evalúa el total de componentes malos en la sesión y emite el veredicto definitivo del lote (C=0).
+    Registra el estado concluido en sesión para prevenir conteos dobles o pérdida al recargar.
+    """
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'message': 'Método no permitido'}, status=405)
+
+    id_principal = request.POST.get('id_principal')
+    lote = request.POST.get('lote', '').strip()
+    uom = request.POST.get('uom', '').strip()
+
     inspecciones = request.session.get('inspecciones_proceso', {})
-    datos_lote = inspecciones.get(str(id_principal), {'malos_medibles': 0, 'malos_visuales': 0})
-    
-    total_malos = datos_lote['malos_medibles'] + datos_lote['malos_visuales']
+    str_id = str(id_principal)
+    if str_id not in inspecciones:
+        inspecciones[str_id] = {
+            'malos_medibles': 0,
+            'malos_visuales': 0,
+            'caracteristicas_evaluadas': []
+        }
+
+    datos_lote = inspecciones[str_id]
+    malos_med = datos_lote.get('malos_medibles', 0)
+    malos_vis = datos_lote.get('malos_visuales', 0)
+    total_malos = malos_med + malos_vis
     
     # REGLA DE NEGOCIO C=0: 1 defecto o más = RECHAZADO
     estado = "RECHAZADO" if total_malos > 0 else "ACEPTADO"
+    
+    # Persistir candado de dictamen final en sesión
+    datos_lote['dictamen_concluido'] = True
+    datos_lote['veredicto'] = estado
+    datos_lote['total_defectos'] = total_malos
+    if lote:
+        datos_lote['lote'] = lote
+    if uom:
+        datos_lote['uom'] = uom
+
+    request.session['inspecciones_proceso'] = inspecciones
+    request.session.modified = True
     
     return JsonResponse({
         'status': 'success', 
         'veredicto': estado, 
         'total_defectos': total_malos,
-        'malos_medibles': datos_lote['malos_medibles'],
-        'malos_visuales': datos_lote['malos_visuales']
+        'malos_medibles': malos_med,
+        'malos_visuales': malos_vis,
+        'lote': datos_lote.get('lote', ''),
+        'uom': datos_lote.get('uom', '')
     })
 
 
@@ -263,6 +384,7 @@ def guardar_cierre_lote_ajax(request):
     num_or = request.POST.get('num_or', '')
     num_scar = request.POST.get('num_scar', '')
     num_desviacion = request.POST.get('num_desviacion', '')
+    comentarios = request.POST.get('comentarios', '').strip()
 
     registro_base = MaterialInspec.objects.filter(pk=id_principal).first()
     proveedor_item = (registro_base.Supplier or "N/A").strip() if registro_base else 'N/A'
@@ -279,7 +401,10 @@ def guardar_cierre_lote_ajax(request):
     if not partprov:
         partprov = tblrec_partprov.objects.filter(num_parte=numero_parte_inspeccionado).first()
 
-    descripcion_lote = "SKIPLOT" if (partprov and partprov.skiplot_habilitado) else ""
+    if comentarios:
+        descripcion_final = comentarios[:50]
+    else:
+        descripcion_final = "SKIPLOT" if (partprov and partprov.skiplot_habilitado) else ""
 
     # Identificar inspector en turno
     user = getattr(request, 'user', None)
@@ -299,7 +424,7 @@ def guardar_cierre_lote_ajax(request):
             num_or=parse_int_or_none(num_or),
             num_desviacion=parse_int_or_none(num_desviacion),
             num_scar=parse_int_or_none(num_scar),
-            descripcion=descripcion_lote[:50],
+            descripcion=descripcion_final[:50],
             inspector=inspector_nombre[:50],
             lote=str(parse_int_or_none(lote) or lote or '0')[:50],
             proveedor=proveedor_item[:50],
@@ -311,6 +436,10 @@ def guardar_cierre_lote_ajax(request):
         # Trazabilidad nativa en django_admin_log
         if user and getattr(user, 'is_authenticated', False):
             try:
+                change_log_msg = f"Inspección concluida. Dictamen: {nuevo_registro.estado}. Auditor NMC: {inspector_nombre}."
+                if comentarios:
+                    change_log_msg += f" Motivo/Comentarios: {comentarios}"
+
                 ct = ContentType.objects.get_for_model(nuevo_registro)
                 LogEntry.objects.log_action(
                     user_id=user.id,
@@ -318,7 +447,7 @@ def guardar_cierre_lote_ajax(request):
                     object_id=str(nuevo_registro.pk),
                     object_repr=f"Lote {nuevo_registro.lote} (Parte {nuevo_registro.num_parte})",
                     action_flag=ADDITION,
-                    change_message=f"Inspección concluida. Dictamen: {nuevo_registro.estado}. Auditor NMC: {inspector_nombre}."
+                    change_message=change_log_msg
                 )
             except Exception:
                 pass
@@ -337,6 +466,12 @@ def guardar_cierre_lote_ajax(request):
             del session['inspecciones_proceso'][str(id_principal)]
             
         session.modified = True
+
+    # Eliminar de tblrec_materialinspeccion para que desaparezca definitivamente de la cola de listado
+    if registro_base:
+        registro_base.delete()
+    elif id_principal:
+        MaterialInspec.objects.filter(pk=id_principal).delete()
 
     url_nueva_pagina = reverse('reportes:listado')
 

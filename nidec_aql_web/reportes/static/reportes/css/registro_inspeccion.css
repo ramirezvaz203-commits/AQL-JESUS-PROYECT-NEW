@@ -851,3 +851,235 @@ body {
     }
 }
 
+/* =============================================================================
+   8. ESTILOS DE IMPRESIÓN ZEBRA EN REPORTES
+   ============================================================================= */
+.btn-imprimir-etiqueta-reporte {
+    background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+    color: #ffffff;
+    border: none;
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+    box-shadow: 0 1px 3px rgba(2, 132, 199, 0.25);
+}
+
+.btn-imprimir-etiqueta-reporte:hover {
+    background: linear-gradient(135deg, #0369a1 0%, #075985 100%);
+    box-shadow: 0 3px 6px rgba(2, 132, 199, 0.35);
+    transform: translateY(-1px);
+}
+
+.modal-header-impresion {
+    background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+}
+
+.seccion-impresora-box {
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-radius: var(--radius-md);
+    padding: 12px 16px;
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.seccion-impresora-izq {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.seccion-impresora-izq .icono {
+    font-size: 24px;
+}
+
+.seccion-impresora-titulo {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: #14532d;
+}
+
+.seccion-impresora-sub {
+    font-size: 12px;
+    color: #15803d;
+}
+
+.badge-formato-ok {
+    background: #dcfce7;
+    color: #15803d;
+    border: 1px solid #86efac;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.stepper-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: var(--radius-md);
+    padding: 14px 18px;
+    margin-bottom: 16px;
+}
+
+.stepper-label {
+    font-size: 13px;
+    font-weight: 700;
+    color: #334155;
+}
+
+.stepper-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.btn-stepper-reporte {
+    width: 36px;
+    height: 36px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: var(--radius-sm);
+    font-size: 18px;
+    font-weight: 800;
+    color: #0f172a;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s;
+}
+
+.btn-stepper-reporte:hover {
+    background: #f1f5f9;
+}
+
+.input-stepper-reporte {
+    width: 55px;
+    height: 36px;
+    text-align: center;
+    font-size: 16px;
+    font-weight: 800;
+    border: 1px solid #cbd5e1;
+    border-radius: var(--radius-sm);
+    outline: none;
+    color: #0f172a;
+}
+
+.alerta-impresion-reporte {
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    font-size: 12.5px;
+    font-weight: 700;
+    text-align: center;
+    margin-top: 10px;
+    display: none;
+}
+
+.alerta-impresion-reporte.exito {
+    display: block;
+    background-color: #dcfce7;
+    color: #15803d;
+    border: 1px solid #86efac;
+}
+
+.alerta-impresion-reporte.error {
+    display: block;
+    background-color: #fee2e2;
+    color: #b91c1c;
+    border: 1px solid #fca5a5;
+}
+
+.btn-modal-print {
+    background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+    color: white;
+    border: none;
+    border-radius: var(--radius-md);
+    padding: 10px 22px;
+    font-size: 13.5px;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 2px 6px rgba(2, 132, 199, 0.3);
+    transition: all 0.2s ease;
+}
+
+.btn-modal-print:hover:not(:disabled) {
+    background: linear-gradient(135deg, #0369a1 0%, #075985 100%);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(2, 132, 199, 0.4);
+}
+
+.btn-modal-print:disabled {
+    background: #94a3b8;
+    cursor: not-allowed;
+    opacity: 0.8;
+}
+
+/* Modo oscuro para módulo de impresión */
+[data-theme="dark"] .btn-imprimir-etiqueta-reporte {
+    background: linear-gradient(135deg, #0369a1 0%, #075985 100%);
+    color: #ffffff;
+}
+
+[data-theme="dark"] .btn-imprimir-etiqueta-reporte:hover {
+    background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+}
+
+[data-theme="dark"] .modal-header-impresion {
+    background: linear-gradient(135deg, #0369a1 0%, #075985 100%);
+}
+
+[data-theme="dark"] .seccion-impresora-box {
+    background: #064e3b;
+    border-color: #047857;
+}
+
+[data-theme="dark"] .seccion-impresora-titulo {
+    color: #a7f3d0;
+}
+
+[data-theme="dark"] .seccion-impresora-sub {
+    color: #6ee7b7;
+}
+
+[data-theme="dark"] .stepper-row {
+    background: #1e293b;
+    border-color: #334155;
+}
+
+[data-theme="dark"] .stepper-label {
+    color: #f8fafc;
+}
+
+[data-theme="dark"] .btn-stepper-reporte {
+    background: #334155;
+    border-color: #475569;
+    color: #f8fafc;
+}
+
+[data-theme="dark"] .btn-stepper-reporte:hover {
+    background: #475569;
+}
+
+[data-theme="dark"] .input-stepper-reporte {
+    background: #0f172a;
+    border-color: #475569;
+    color: #f8fafc;
+}
+
+
