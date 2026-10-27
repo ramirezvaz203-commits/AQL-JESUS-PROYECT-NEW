@@ -65,14 +65,14 @@ document.addEventListener('DOMContentLoaded', function () {
                         if (window.parent.cerrarPanel) window.parent.cerrarPanel();
                     }
                 } else {
-                    alert("Error del servidor al evaluar la pieza.");
+                    alert("No fue posible evaluar la pieza. Intente nuevamente.");
                 }
             })
             .catch(error => {
                 document.getElementById('btn-go').disabled = false;
                 document.getElementById('btn-nogo').disabled = false;
                 console.error('Error:', error);
-                alert("Error de conexión al guardar.");
+                alert("No se pudo registrar la evaluación. Intente nuevamente.");
             });
     }
 

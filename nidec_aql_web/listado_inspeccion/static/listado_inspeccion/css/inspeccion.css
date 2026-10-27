@@ -1,13 +1,15 @@
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap');
+
 /* =============================================================================
    NIDEC MOTORES REYNOSA - ESTACIÓN DE INSPECCIÓN AQL
-   Estilos de Estación de Trabajo y Modales de Veredicto
+   Estilos de Estación de Trabajo y Modales de Veredicto - Space Grotesk & #009b4a
    ============================================================================= */
 
 :root {
-    --nidec-green: #008000;
-    --nidec-green-dark: #005500;
+    --nidec-green: #009B4A;
+    --nidec-green-dark: #00823e;
     --nidec-green-light: #f0fdf4;
-    --nidec-green-hover: #007000;
+    --nidec-green-hover: #00b858;
     --urgent-red: #dc2626;
     --urgent-red-dark: #b91c1c;
     --urgent-bg: #fef2f2;
@@ -32,29 +34,32 @@
 
 * {
     box-sizing: border-box;
+    font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
 body {
     margin: 0;
     padding: 0;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 15px;
     background-color: var(--bg-canvas);
     color: var(--text-primary);
-    line-height: 1.45;
+    line-height: 1.5;
     -webkit-font-smoothing: antialiased;
 }
 
 /* =============================================================================
-   1. BARRA SUPERIOR DE LA ESTACIÓN (TOPBAR)
+   1. BARRA SUPERIOR DE LA ESTACIÓN (TOPBAR ESTANDARIZADA #009b4a)
    ============================================================================= */
 .nidec-inspeccion-topbar {
-    background: linear-gradient(135deg, #005500 0%, #008000 100%);
+    background-color: #009b4a;
+    background: #009b4a;
     color: white;
     padding: 12px 24px;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+    box-shadow: 0 2px 10px rgba(0, 155, 74, 0.25);
     position: sticky;
     top: 0;
     z-index: 40;
@@ -623,16 +628,20 @@ body {
 }
 
 .btn-primario.activo {
-    background: linear-gradient(135deg, #008000 0%, #006000 100%);
+    background: #009b4a;
     color: white;
     cursor: pointer;
-    box-shadow: 0 4px 12px rgba(0, 128, 0, 0.35);
+    box-shadow: 0 4px 12px rgba(0, 155, 74, 0.35);
 }
 
 .btn-primario.activo:hover {
+    background: #00823e;
     transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(0, 155, 74, 0.45);
     box-shadow: 0 6px 16px rgba(0, 128, 0, 0.45);
 }
+
+  
 
 /* Iframes Embebidos */
 .iframe-panel {
@@ -690,7 +699,8 @@ body {
 }
 
 .encabezado-reporte {
-    background: linear-gradient(135deg, #005500 0%, #007000 100%);
+    background-color: #009b4a;
+    background: #009b4a;
     color: white;
     padding: 16px 24px;
     display: flex;
@@ -1181,26 +1191,27 @@ body.dark-theme .campo-rechazo textarea {
 }
 
 .btn-accion-final {
-    background: linear-gradient(135deg, #008000 0%, #006000 100%);
+    background: #009b4a;
     color: white;
     border: none;
     border-radius: var(--radius-md);
     padding: 14px 32px;
-    font-size: 15px;
+    font-size: 15.5px;
     font-weight: 800;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     gap: 10px;
-    box-shadow: 0 4px 14px rgba(0, 128, 0, 0.35);
+    box-shadow: 0 4px 14px rgba(0, 155, 74, 0.35);
     transition: all 0.2s ease;
     width: 100%;
     justify-content: center;
 }
 
 .btn-accion-final:hover {
+    background: #00823e;
     transform: translateY(-2px);
-    box-shadow: 0 6px 18px rgba(0, 128, 0, 0.45);
+    box-shadow: 0 6px 18px rgba(0, 155, 74, 0.45);
 }
 
 .btn-accion-final:disabled {

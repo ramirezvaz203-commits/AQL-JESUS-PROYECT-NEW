@@ -1,13 +1,15 @@
 /* ==========================================================================
    NIDEC AQL - ESTILOS DEL MÓDULO DE RECEPCIÓN E IMPORTACIONES DE ALMACÉN
-   Diseño corporativo con paleta Verde Nidec (#008000), edición inline y Toasts
+   Estandarizado Verde Nidec (#009b4a) y Fuente Space Grotesk
    ========================================================================== */
 
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap');
+
 :root {
-    --nidec-green: #008000;
-    --nidec-green-dark: #006600;
-    --nidec-green-hover: #009900;
-    --nidec-green-light: #e6ffe6;
+    --nidec-green: #009B4A;
+    --nidec-green-dark: #00823e;
+    --nidec-green-hover: #00b858;
+    --nidec-green-light: #f0fdf4;
     --nidec-green-border: #86efac;
     --urgent-red: #dc2626;
     --urgent-bg: #fee2e2;
@@ -17,7 +19,7 @@
     --text-primary: #1e293b;
     --text-secondary: #64748b;
     --border-subtle: #e2e8f0;
-    --border-focus: #008000;
+    --border-focus: #009B4A;
     --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
     --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
     --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
@@ -28,25 +30,28 @@
 
 * {
     box-sizing: border-box;
+    font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 15px;
     background-color: var(--bg-body);
     color: var(--text-primary);
     margin: 0;
     padding: 0;
-    line-height: 1.5;
+    line-height: 1.55;
 }
 
 /* ==========================================================================
-   BARRA SUPERIOR CORPORATIVA
+   BARRA SUPERIOR CORPORATIVA ESTANDARIZADA #009b4a
    ========================================================================== */
 .nidec-topbar {
-    background: linear-gradient(135deg, var(--nidec-green-dark) 0%, var(--nidec-green) 100%);
+    background-color: #009b4a;
+    background: #009b4a;
     color: #ffffff;
     padding: 16px 28px;
-    box-shadow: var(--shadow-md);
+    box-shadow: 0 2px 10px rgba(0, 155, 74, 0.25);
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -63,15 +68,15 @@ body {
 
 .topbar-title {
     margin: 0;
-    font-size: 20px;
+    font-size: 21px;
     font-weight: 700;
     letter-spacing: 0.3px;
 }
 
 .topbar-subtitle {
     margin: 2px 0 0 0;
-    font-size: 13px;
-    opacity: 0.9;
+    font-size: 14px;
+    opacity: 0.92;
     font-weight: 400;
 }
 
@@ -365,8 +370,8 @@ body {
 }
 
 .btn-importar-excel:hover:not(:disabled) {
-    background-color: var(--nidec-green-dark);
-    box-shadow: 0 4px 8px rgba(0, 128, 0, 0.35);
+    background-color: #00823e;
+    box-shadow: 0 4px 12px rgba(0, 155, 74, 0.35);
 }
 
 .btn-importar-excel:disabled {
@@ -584,13 +589,13 @@ body {
 }
 
 .btn-filtrar-submit {
-    height: 30px;
-    padding: 0 12px;
+    height: 32px;
+    padding: 0 14px;
     background-color: var(--nidec-green);
     color: #ffffff;
     border: none;
     border-radius: var(--radius-sm);
-    font-size: 12px;
+    font-size: 13.5px;
     font-weight: 700;
     cursor: pointer;
     display: inline-flex;
@@ -598,11 +603,11 @@ body {
     gap: 5px;
     white-space: nowrap;
     transition: background-color 0.2s ease;
-    box-shadow: 0 1px 2px rgba(0, 128, 0, 0.2);
+    box-shadow: 0 1px 2px rgba(0, 155, 74, 0.2);
 }
 
 .btn-filtrar-submit:hover {
-    background-color: var(--nidec-green-dark);
+    background-color: #00823e;
 }
 
 .btn-limpiar-filtros {

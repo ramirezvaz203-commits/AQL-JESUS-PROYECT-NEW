@@ -1,3 +1,11 @@
 from django.contrib import admin
-# Modelos registrados en sus respectivas aplicaciones
+from listado_inspeccion.models import ColaInspeccion
+
+
+@admin.register(ColaInspeccion)
+class ColaInspeccionAdmin(admin.ModelAdmin):
+    list_display = ('id_cola', 'num_parte', 'cantidad_confirmada', 'fecha_auditor', 'auditor', 'estado', 'fecha_registro')
+    list_filter = ('estado', 'auditor')
+    search_fields = ('num_parte', 'auditor', 'fecha_auditor')
+
 

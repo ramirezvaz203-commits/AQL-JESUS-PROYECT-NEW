@@ -56,7 +56,7 @@ def imprimir_etiqueta_ajax(request):
     tamano_etiqueta = getattr(settings, 'TAMANO_ETIQUETA_ZEBRA', '80x54')
 
     ahora = datetime.now()
-    fecha_formateada = f"{ahora.month}/{ahora.strftime('%d/%y')}"
+    fecha_formateada = f"{ahora.month}/{ahora.day}/{ahora.year}"
 
     # Generar etiquetas individuales con conteo "n  de n"
     zpl_etiquetas = []
@@ -68,45 +68,57 @@ def imprimir_etiqueta_ajax(request):
             zpl_individual = f"""^XA
 ^PW600
 ^LL375
-^FO20,15^GB560,345,3^FS
-^FO0,35^A0N,38,34^FB600,1,0,C^FDMOTORES REYNOSA^FS
-^FO0,80^A0N,26,22^FB600,1,0,C^FDCONTROL DE CALIDAD^FS
-^FO0,120^A0N,40,36^FB600,1,0,C^FDAPROBADO PARA^FS
-^FO0,165^A0N,42,38^FB600,1,0,C^FDPRODUCCION^FS
-^FO35,260^A0N,28,26^FDLOTE: {lote}^FS
-^FO330,260^A0N,28,26^FB230,1,0,R^FDFECHA {fecha_formateada}^FS
-^FO0,315^A0N,30,28^FB600,1,0,C^FD{conteo}^FS
-^FO330,320^A0N,24,22^FB230,1,0,R^FDFIR-004^FS
+^FO0,30^A0N,42,34^FB600,1,0,C^FDMOTORES REYNOSA^FS
+^FO0,80^A0N,30,24^FB600,1,0,C^FDCONTROL DE CALIDAD^FS
+^FO0,120^A0N,42,34^FB600,1,0,C^FDAPROBADO PARA^FS
+^FO80,165^GB440,3,3^FS
+^FO0,175^A0N,42,34^FB600,1,0,C^FDPRODUCCION^FS
+^FO130,220^GB340,3,3^FS
+^FO40,250^GB520,2,2^FS
+^FO40,270^A0N,30,24^FDLOTE: {lote}^FS
+^FO40,315^A0N,30,24^FD{conteo}^FS
+^FO280,270^A0N,30,24^FB280,1,0,R^FDFECHA {fecha_formateada}^FS
+^FO280,315^A0N,30,24^FB280,1,0,R^FDFIR-004^FS
 ^XZ"""
         elif tamano_etiqueta == '2.5x1.5':
             # Tamaño 2.5" x 1.5" (750 x 450 dots @ 300 DPI)
             zpl_individual = f"""^XA
 ^PW750
 ^LL450
-^FO25,20^GB700,410,3^FS
-^FO0,45^A0N,46,42^FB750,1,0,C^FDMOTORES REYNOSA^FS
-^FO0,100^A0N,32,28^FB750,1,0,C^FDCONTROL DE CALIDAD^FS
-^FO0,150^A0N,48,44^FB750,1,0,C^FDAPROBADO PARA^FS
-^FO0,205^A0N,50,46^FB750,1,0,C^FDPRODUCCION^FS
-^FO50,305^A0N,34,32^FDLOTE: {lote}^FS
-^FO420,305^A0N,34,32^FB280,1,0,R^FDFECHA {fecha_formateada}^FS
-^FO0,380^A0N,36,34^FB750,1,0,C^FD{conteo}^FS
-^FO420,385^A0N,28,26^FB280,1,0,R^FDFIR-004^FS
+^FO0,40^A0N,52,42^FB750,1,0,C^FDMOTORES REYNOSA^FS
+^FO0,100^A0N,36,28^FB750,1,0,C^FDCONTROL DE CALIDAD^FS
+^FO0,150^A0N,52,42^FB750,1,0,C^FDAPROBADO PARA^FS
+^FO100,205^GB550,3,3^FS
+^FO0,215^A0N,52,42^FB750,1,0,C^FDPRODUCCION^FS
+^FO160,270^GB430,3,3^FS
+^FO50,300^GB650,2,2^FS
+^FO50,325^A0N,36,28^FDLOTE: {lote}^FS
+^FO50,380^A0N,36,28^FD{conteo}^FS
+^FO360,325^A0N,36,28^FB340,1,0,R^FDFECHA {fecha_formateada}^FS
+^FO360,380^A0N,36,28^FB340,1,0,R^FDFIR-004^FS
 ^XZ"""
         else:
             # Tamaño 80.10 mm de largo x 53.64 mm de ancho (946 x 634 dots @ 300 DPI)
+            # Estilo fiel a etiqueta física FIR-004:
+            # - Centrado simétrico horizontal y vertical sin marco perimetral
+            # - Tamaño 16 pt (^A0N,66,52) en MOTORES REYNOSA y APROBADO PARA PRODUCCION
+            # - Tamaño 11 pt (^A0N,46,36) en CONTROL DE CALIDAD, LOTE, FECHA, Conteo y FIR-004
+            # - Subrayados en APROBADO PARA y PRODUCCION
+            # - Línea divisoria y distribución: LOTE y conteo a la izquierda, FECHA y FIR-004 a la derecha
             zpl_individual = f"""^XA
 ^PW946
 ^LL634
-^FO30,25^GB886,584,4^FS
-^FO0,65^A0N,56,52^FB946,1,0,C^FDMOTORES REYNOSA^FS
-^FO0,145^A0N,38,34^FB946,1,0,C^FDCONTROL DE CALIDAD^FS
-^FO0,215^A0N,58,54^FB946,1,0,C^FDAPROBADO PARA^FS
-^FO0,290^A0N,62,58^FB946,1,0,C^FDPRODUCCION^FS
-^FO60,410^A0N,44,40^FDLOTE: {lote}^FS
-^FO520,410^A0N,44,40^FB366,1,0,R^FDFECHA {fecha_formateada}^FS
-^FO0,510^A0N,46,42^FB946,1,0,C^FD{conteo}^FS
-^FO520,515^A0N,34,30^FB366,1,0,R^FDFIR-004^FS
+^FO0,55^A0N,66,52^FB946,1,0,C^FDMOTORES REYNOSA^FS
+^FO0,135^A0N,46,36^FB946,1,0,C^FDCONTROL DE CALIDAD^FS
+^FO0,205^A0N,66,54^FB946,1,0,C^FDAPROBADO PARA^FS
+^FO125,276^GB696,4,4^FS
+^FO0,295^A0N,66,54^FB946,1,0,C^FDPRODUCCION^FS
+^FO200,366^GB546,4,4^FS
+^FO60,415^GB826,3,3^FS
+^FO60,450^A0N,46,36^FDLOTE: {lote}^FS
+^FO60,525^A0N,46,36^FD{conteo}^FS
+^FO450,450^A0N,46,36^FB436,1,0,R^FDFECHA {fecha_formateada}^FS
+^FO450,525^A0N,46,36^FB436,1,0,R^FDFIR-004^FS
 ^XZ"""
 
         zpl_etiquetas.append(zpl_individual)

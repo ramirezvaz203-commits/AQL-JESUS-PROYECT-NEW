@@ -5,6 +5,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cola de Inspección y Prioridades - Nidec AQL</title>
+    <!-- Fuente Corporativa Space Grotesk -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- Estilos corporativos Nidec -->
     <link rel="stylesheet" href="{% static 'listado_inspeccion/css/prioridades.css' %}">
     <!-- Modo Oscuro Global -->
@@ -18,7 +22,9 @@
          ==================================================================== -->
     <header class="nidec-topbar">
         <div class="topbar-brand">
-            <div class="brand-logo">Nidec <span>All for dreams</span></div>
+            <div class="brand-logo-wrap" title="Nidec Motors">
+                <img src="{% static 'main/img/nidec_header_logo.png' %}" alt="Nidec" class="header-nidec-logo">
+            </div>
             <div class="brand-divider"></div>
             <div>
                 <h1 class="brand-title">MOTORES REYNOSA &bull; Control Calidad AQL</h1>

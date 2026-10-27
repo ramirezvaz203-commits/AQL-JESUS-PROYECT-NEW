@@ -4,8 +4,8 @@
    ============================================================================= */
 
 :root {
-    --nidec-green: #008000;
-    --nidec-green-dark: #005500;
+    --nidec-green: #009B4A;
+    --nidec-green-dark: #193527;
     --nidec-green-light: #f0fdf4;
     --nidec-green-hover: #007000;
     --urgent-red: #dc2626;
@@ -48,7 +48,7 @@ body {
    1. BARRA SUPERIOR DE LA ESTACIÓN (TOPBAR)
    ============================================================================= */
 .nidec-inspeccion-topbar {
-    background: linear-gradient(135deg, #005500 0%, #008000 100%);
+    background: linear-gradient(135deg, #193527 0%, #009B4A 100%);
     color: white;
     padding: 12px 24px;
     display: flex;
@@ -623,7 +623,7 @@ body {
 }
 
 .btn-primario.activo {
-    background: linear-gradient(135deg, #008000 0%, #006000 100%);
+    background: linear-gradient(135deg, #009B4A 0%, #193527 100%);
     color: white;
     cursor: pointer;
     box-shadow: 0 4px 12px rgba(0, 128, 0, 0.35);
@@ -690,7 +690,7 @@ body {
 }
 
 .encabezado-reporte {
-    background: linear-gradient(135deg, #005500 0%, #007000 100%);
+    background: linear-gradient(135deg, #193527 0%, #007000 100%);
     color: white;
     padding: 16px 24px;
     display: flex;
@@ -1080,7 +1080,7 @@ body {
 }
 
 .btn-accion-final {
-    background: linear-gradient(135deg, #008000 0%, #006000 100%);
+    background: linear-gradient(135deg, #009B4A 0%, #193527 100%);
     color: white;
     border: none;
     border-radius: var(--radius-md);

@@ -21,4 +21,5 @@ urlpatterns = [
     # Gestión de Cuentas, Roles y Permisos RBAC
     path('gestion-cuentas/', views.gestion_cuentas_view, name='gestion_cuentas'),
     path('gestion-cuentas/<int:user_id>/toggle-status/', views.toggle_usuario_status_view, name='toggle_usuario_status'),
+    path('gestion-cuentas/<int:user_id>/eliminar/', views.eliminar_usuario_view, name='eliminar_usuario'),
 ]

@@ -86,13 +86,13 @@ document.addEventListener('DOMContentLoaded', function () {
                         if (window.parent.cerrarPanel) window.parent.cerrarPanel();
                     }
                 } else {
-                    alert("Error del servidor al evaluar la medición.");
+                    alert("No fue posible evaluar la medición. Verifique los datos o intente nuevamente.");
                 }
             })
             .catch(error => {
                 btnContinuar.disabled = false;
                 console.error('Error:', error);
-                alert("Hubo un problema de conexión al guardar.");
+                alert("No se pudo registrar la lectura. Intente nuevamente.");
             });
     }
 

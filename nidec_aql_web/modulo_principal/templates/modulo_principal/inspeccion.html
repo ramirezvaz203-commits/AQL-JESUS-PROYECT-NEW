@@ -28,7 +28,10 @@
          ==================================================================== -->
     <header class="nidec-inspeccion-topbar">
         <div class="topbar-left">
-            <div class="brand-badge">NIDEC</div>
+            <div class="brand-logo-wrap" title="Nidec Motors">
+                <img src="{% static 'main/img/nidec_header_logo.png' %}" alt="Nidec" class="header-nidec-logo">
+            </div>
+            <div class="brand-divider" style="width: 1px; height: 32px; background-color: rgba(255, 255, 255, 0.3); margin: 0 4px;"></div>
             <div class="topbar-titulo-wrap">
                 <h1 class="topbar-titulo">ESTACIÓN DE INSPECCIÓN FÍSICA AQL C=0</h1>
                 <span class="topbar-lote-tag">Material en Proceso &bull; ID #{{ id_principal }}</span>
@@ -392,8 +395,8 @@
                     <div class="etiquetas-header-izq">
                         <span class="icono-impresora">🖨️</span>
                         <div>
-                            <strong>Estación de Impresión Zebra ZPL</strong>
-                            <span class="impresora-ip">Conectada a Red TCP/IP (10.112.137.70:9100)</span>
+                            <strong>Estación de Impresión de Etiquetas</strong>
+                            <span class="impresora-ip">Impresora en línea y lista para imprimir</span>
                         </div>
                     </div>
                     <span class="badge-zpl-ok">✔ Formato Oficial</span>

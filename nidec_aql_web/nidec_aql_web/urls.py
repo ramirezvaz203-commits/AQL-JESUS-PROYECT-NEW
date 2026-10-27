@@ -7,8 +7,22 @@ Rutas Principales del Proyecto (Root URLconf)
 
 from django.contrib import admin
 from django.urls import include, path
+from django.views.generic.base import RedirectView
+from django.contrib.staticfiles.storage import staticfiles_storage
 
 urlpatterns = [
+    # Redirección global del Favicon para todo el sitio (todos los módulos)
+    path(
+        'favicon.ico',
+        RedirectView.as_view(url=staticfiles_storage.url('main/img/favicon.ico'), permanent=True),
+        name='favicon'
+    ),
+    path(
+        'favicon.png',
+        RedirectView.as_view(url=staticfiles_storage.url('main/img/favicon.png'), permanent=True),
+        name='favicon_png'
+    ),
+
     # Panel de administración de Django
     path('admin/', admin.site.urls),
 

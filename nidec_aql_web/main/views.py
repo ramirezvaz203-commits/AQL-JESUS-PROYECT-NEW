@@ -17,6 +17,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
+from main.models import PerfilUsuario
+
 
 # -----------------------------------------------------------------------------
 # HELPER: INICIALIZACIÓN DE ROLES (auth_group) Y PERMISOS (auth_permission)
@@ -174,12 +176,17 @@ def index_view(request):
         'gestionar_cuentas': user.has_perm('main.gestionar_cuentas') or user.is_staff or user.is_superuser,
     }
 
-    # Nombre para mostrar
+    # Nombre para mostrar y Planta asignada
     nombre_mostrar = user.get_full_name() or user.username
+    perfil = getattr(user, 'perfil', None)
+    planta_codigo = perfil.planta if perfil else 10
+    planta_nombre = 'Reynosa' if planta_codigo == 10 else 'Monterrey'
 
     context = {
         'auditor_nombre': nombre_mostrar,
         'auditor_nmc': user.username,
+        'auditor_planta': planta_nombre,
+        'auditor_planta_codigo': planta_codigo,
         'permisos': permisos_modulos,
         'user': user,
     }
@@ -194,7 +201,7 @@ def index_view(request):
 def gestion_cuentas_view(request):
     """
     Panel administrativo para crear y gestionar usuarios, asignando roles
-    en auth_group y permisos modulares mediante casillas de verificación en auth_permission.
+    en auth_group, permisos modulares en auth_permission y planta asignada (PerfilUsuario).
     """
     # Restricción estricta de acceso al panel
     if not (request.user.has_perm('main.gestionar_cuentas') or request.user.is_staff or request.user.is_superuser):
@@ -217,6 +224,8 @@ def gestion_cuentas_view(request):
             email = request.POST.get('email', '').strip()
             password = request.POST.get('password', '').strip()
             rol_id = request.POST.get('rol_id')
+            planta_req = request.POST.get('planta', '10')
+            planta_val = int(planta_req) if str(planta_req) in ['10', '20'] else 10
 
             # Permisos de módulos vía Checkboxes
             perm_recepcion = 'perm_recepcion' in request.POST
@@ -246,7 +255,12 @@ def gestion_cuentas_view(request):
                     is_staff=perm_admin  # Permite acceso al admin si tiene rol administrativo
                 )
 
-                # 2. Recolectar codenames seleccionados por casillas
+                # 2. Vincular PerfilUsuario con Planta asignada (10 = Reynosa, 20 = Monterrey)
+                perfil_user, _ = PerfilUsuario.objects.get_or_create(user=nuevo_usuario)
+                perfil_user.planta = planta_val
+                perfil_user.save()
+
+                # 3. Recolectar codenames seleccionados por casillas
                 codenames_seleccionados = []
                 if perm_recepcion:
                     codenames_seleccionados.append('acceso_recepcion')
@@ -260,7 +274,7 @@ def gestion_cuentas_view(request):
                 if perm_admin:
                     codenames_seleccionados.append('gestionar_cuentas')
 
-                # 3. Asignar Grupo en auth_group (solo si coincide con los accesos seleccionados)
+                # 4. Asignar Grupo en auth_group (solo si coincide con los accesos seleccionados)
                 grupo = None
                 if rol_id:
                     try:
@@ -273,19 +287,20 @@ def gestion_cuentas_view(request):
                     except Group.DoesNotExist:
                         grupo = None
 
-                # 4. Asignar Permisos Directos en auth_user_user_permissions
+                # 5. Asignar Permisos Directos en auth_user_user_permissions
                 permisos_qs = Permission.objects.filter(
                     codename__in=codenames_seleccionados,
                     content_type__app_label='main'
                 )
                 nuevo_usuario.user_permissions.set(permisos_qs)
 
-                # 5. Trazabilidad: Registrar en django_admin_log
+                # 6. Trazabilidad: Registrar en django_admin_log
                 modulos_str = ', '.join([c.replace('acceso_', '').capitalize() for c in codenames_seleccionados]) or 'Sin módulos'
                 rol_str = grupo.name if grupo else 'Personalizado'
+                planta_str = "Reynosa (10)" if planta_val == 10 else "Monterrey (20)"
                 mensaje_log = (
                     f'Creación de usuario NMC: {nuevo_usuario.username} ({nuevo_usuario.get_full_name()}). '
-                    f'Rol: {rol_str}. Módulos asignados: [{modulos_str}].'
+                    f'Planta: {planta_str}. Rol: {rol_str}. Módulos asignados: [{modulos_str}].'
                 )
                 registrar_trazabilidad(
                     user=request.user,
@@ -294,7 +309,7 @@ def gestion_cuentas_view(request):
                     mensaje=mensaje_log
                 )
 
-            messages.success(request, f'Usuario NMC "{nuevo_usuario.username}" creado exitosamente.')
+            messages.success(request, f'Usuario NMC "{nuevo_usuario.username}" creado exitosamente (Planta: {planta_str}).')
             return redirect('main:gestion_cuentas')
 
         # -----------------------------------------------------------------
@@ -309,6 +324,8 @@ def gestion_cuentas_view(request):
             email = request.POST.get('email', '').strip()
             new_password = request.POST.get('new_password', '').strip()
             rol_id = request.POST.get('rol_id')
+            planta_req = request.POST.get('planta', '10')
+            planta_val = int(planta_req) if str(planta_req) in ['10', '20'] else 10
 
             perm_recepcion = 'perm_recepcion' in request.POST
             perm_listado = 'perm_listado' in request.POST
@@ -326,6 +343,11 @@ def gestion_cuentas_view(request):
                     target_user.set_password(new_password)
 
                 target_user.save()
+
+                # Actualizar Planta asignada en PerfilUsuario
+                perfil_user, _ = PerfilUsuario.objects.get_or_create(user=target_user)
+                perfil_user.planta = planta_val
+                perfil_user.save()
 
                 # Preparar permisos específicos de casillas
                 codenames_seleccionados = []
@@ -361,9 +383,10 @@ def gestion_cuentas_view(request):
                 target_user.user_permissions.set(permisos_qs)
 
                 modulos_str = ', '.join([c.replace('acceso_', '').capitalize() for c in codenames_seleccionados]) or 'Sin módulos'
+                planta_str = "Reynosa (10)" if planta_val == 10 else "Monterrey (20)"
                 mensaje_log = (
                     f'Actualización de datos y permisos para NMC: {target_user.username}. '
-                    f'Rol: {grupo.name if grupo else "Personalizado"}. Módulos: [{modulos_str}].'
+                    f'Planta: {planta_str}. Rol: {grupo.name if grupo else "Personalizado"}. Módulos: [{modulos_str}].'
                 )
                 if new_password:
                     mensaje_log += ' Contraseña restablecida.'
@@ -375,14 +398,21 @@ def gestion_cuentas_view(request):
                     mensaje=mensaje_log
                 )
 
-            messages.success(request, f'Usuario NMC "{target_user.username}" actualizado correctamente.')
+            messages.success(request, f'Usuario NMC "{target_user.username}" actualizado correctamente (Planta: {planta_str}).')
             return redirect('main:gestion_cuentas')
 
+        # -----------------------------------------------------------------
+        # C. ELIMINACIÓN DE USUARIO (VÍA POST EN GESTIÓN DE CUENTAS)
+        # -----------------------------------------------------------------
+        elif action == 'eliminar':
+            user_id = request.POST.get('user_id')
+            return eliminar_usuario_view(request, user_id)
+
     # Consulta de usuarios para el listado
-    usuarios = User.objects.all().prefetch_related('groups', 'user_permissions').order_by('-date_joined')
+    usuarios = User.objects.all().select_related('perfil').prefetch_related('groups', 'user_permissions').order_by('-date_joined')
     grupos = Group.objects.all().order_by('name')
 
-    # Preparar resumen de permisos activos por cada usuario para la tabla
+    # Preparar resumen de permisos y planta por cada usuario para la tabla
     usuarios_data = []
     for u in usuarios:
         user_all_perms = u.get_all_permissions()
@@ -390,10 +420,18 @@ def gestion_cuentas_view(request):
         rol_id = grupo_obj.id if grupo_obj else ''
         rol_nombre = grupo_obj.name if grupo_obj else 'Personalizado'
 
+        perfil = getattr(u, 'perfil', None)
+        planta_cod = perfil.planta if perfil else 10
+        planta_nom = 'Reynosa' if planta_cod == 10 else 'Monterrey'
+        planta_display = '10 - Reynosa' if planta_cod == 10 else '20 - Monterrey'
+
         usuarios_data.append({
             'obj': u,
             'rol_id': rol_id,
             'grupo_principal': rol_nombre,
+            'planta_codigo': planta_cod,
+            'planta_nombre': planta_nom,
+            'planta_display': planta_display,
             'has_recepcion': ('main.acceso_recepcion' in user_all_perms) or u.is_superuser,
             'has_listado': ('main.acceso_listado' in user_all_perms) or u.is_superuser,
             'has_principal': ('main.acceso_principal' in user_all_perms) or u.is_superuser,
@@ -404,12 +442,17 @@ def gestion_cuentas_view(request):
     # Consulta de Trazabilidad: últimas 20 entradas en django_admin_log
     logs_recientes = LogEntry.objects.select_related('user', 'content_type').order_by('-action_time')[:20]
 
+    total_reynosa = PerfilUsuario.objects.filter(planta=10).count()
+    total_monterrey = PerfilUsuario.objects.filter(planta=20).count()
+
     context = {
         'usuarios_data': usuarios_data,
         'grupos': grupos,
         'logs_recientes': logs_recientes,
         'total_usuarios': usuarios.count(),
         'usuarios_activos': usuarios.filter(is_active=True).count(),
+        'total_reynosa': total_reynosa,
+        'total_monterrey': total_monterrey,
     }
 
     return render(request, 'main/gestion_cuentas.html', context)
@@ -450,4 +493,52 @@ def toggle_usuario_status_view(request, user_id):
     )
 
     messages.success(request, f'La cuenta del NMC "{target_user.username}" ahora está {estado_str}.')
+    return redirect('main:gestion_cuentas')
+
+
+# -----------------------------------------------------------------------------
+# 6. ELIMINAR USUARIO PERMANENTEMENTE
+# -----------------------------------------------------------------------------
+@login_required(login_url='main:login')
+@require_http_methods(['POST'])
+def eliminar_usuario_view(request, user_id):
+    """
+    Elimina permanentemente una cuenta de usuario en auth_user y registra la auditoría.
+    Evita que el usuario actual se elimine a sí mismo y protege al único superadministrador.
+    """
+    if not (request.user.has_perm('main.gestionar_cuentas') or request.user.is_staff or request.user.is_superuser):
+        messages.error(request, 'No tiene autorización para eliminar cuentas de usuario.')
+        return redirect('main:index')
+
+    target_user = get_object_or_404(User, pk=user_id)
+
+    # Protección 1: Evitar que el usuario activo se elimine a sí mismo
+    if target_user.pk == request.user.pk:
+        messages.error(request, 'No puede eliminar su propia cuenta mientras tiene una sesión activa.')
+        return redirect('main:gestion_cuentas')
+
+    # Protección 2: Evitar eliminar al único superadministrador del sistema
+    if target_user.is_superuser and User.objects.filter(is_superuser=True).count() <= 1:
+        messages.error(request, 'Operación denegada: no es posible eliminar al único superadministrador del sistema.')
+        return redirect('main:gestion_cuentas')
+
+    username_eliminado = target_user.username
+    nombre_completo = target_user.get_full_name() or username_eliminado
+    perfil = getattr(target_user, 'perfil', None)
+    planta_str = perfil.get_planta_display() if perfil else 'Sin planta asignada'
+
+    with transaction.atomic():
+        # Registrar trazabilidad antes de eliminar
+        registrar_trazabilidad(
+            user=request.user,
+            target_object=target_user,
+            action_flag=DELETION,
+            mensaje=f'Baja permanente de cuenta de usuario NMC: {username_eliminado} ({nombre_completo}), {planta_str}. Ejecutado por: {request.user.username}.'
+        )
+        target_user.delete()
+
+    messages.success(
+        request,
+        f'La cuenta asociada al NMC "{username_eliminado}" ({nombre_completo}) ha sido eliminada permanentemente del sistema.'
+    )
     return redirect('main:gestion_cuentas')

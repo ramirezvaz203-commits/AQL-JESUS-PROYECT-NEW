@@ -5,6 +5,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Panel de Recepción e Importaciones - Nidec AQL</title>
+    <!-- Fuente Corporativa Space Grotesk -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- Estilos CSS separados e independientes -->
     <link rel="stylesheet" href="{% static 'recepcion/css/recepcion.css' %}">
     <!-- Modo Oscuro Global -->
@@ -17,9 +21,13 @@
          BARRA SUPERIOR CORPORATIVA NIDEC
          ==================================================================== -->
     <header class="nidec-topbar">
-        <div class="topbar-left">
+        <div class="topbar-left" style="display: flex; align-items: center; gap: 14px;">
+            <div class="brand-logo-wrap" title="Nidec Motors">
+                <img src="{% static 'main/img/nidec_header_logo.png' %}" alt="Nidec" class="header-nidec-logo">
+            </div>
+            <div class="brand-divider"></div>
             <div>
-                <h1 class="topbar-title">NIDEC MOTORES REYNOSA &bull; Control Calidad AQL</h1>
+                <h1 class="topbar-title">MOTORES REYNOSA &bull; Control Calidad AQL</h1>
                 <p class="topbar-subtitle">Panel de Gestión de Importaciones y Recepción de Almacén</p>
             </div>
         </div>
@@ -125,8 +133,8 @@
                                         Tipo / Planta Receptora:
                                     </label>
                                     <select name="tipo_carga" id="select-tipo-carga" class="select-opcion-carga">
-                                        <option value="10" selected>10 &bull; Nidec Reynosa</option>
-                                        <option value="20">20 &bull; Embraco Monterrey</option>
+                                        <option value="10" {% if planta_usuario == 10 or not planta_usuario %}selected{% endif %}>10 &bull; Nidec Reynosa</option>
+                                        <option value="20" {% if planta_usuario == 20 %}selected{% endif %}>20 &bull; Embraco Monterrey</option>
                                     </select>
                                 </div>
                             </div>
@@ -204,8 +212,8 @@
                         </svg>
                         2. Verificación y Asignación de Prioridades (Antes de Inspección Física)
                     </h3>
-                    <p style="margin: 4px 0 0 0; font-size: 13px; color: var(--text-secondary);">
-                        Edite celdas operativas directamente. Al presionar <strong>Enter</strong> o salir de la celda, los cambios se guardan vía <strong>AJAX</strong>. El <strong>Número de Item</strong> está estrictamente protegido y no es modificable.
+                    <p style="margin: 4px 0 0 0; font-size: 13.5px; color: var(--text-secondary);">
+                        Edite celdas operativas directamente. Al presionar <strong>Enter</strong> o hacer clic fuera de la celda, los cambios se guardan automáticamente. El <strong>Número de Item</strong> es un identificador protegido de almacén y no es modificable.
                     </p>
                 </div>
             </div>
@@ -366,7 +374,7 @@
                                 <select class="select-tipo-inline {% if reg.tipo == 20 %}tipo-embraco{% else %}tipo-reynosa{% endif %}"
                                         data-id="{{ reg.id }}"
                                         data-campo="tipo"
-                                        title="Cambiar Planta / Tipo en tiempo real vía AJAX">
+                                        title="Cambiar Planta / Tipo en tiempo real">
                                     <option value="10" {% if reg.tipo != 20 %}selected{% endif %}>10 - Reynosa</option>
                                     <option value="20" {% if reg.tipo == 20 %}selected{% endif %}>20 - Embraco Mty</option>
                                 </select>

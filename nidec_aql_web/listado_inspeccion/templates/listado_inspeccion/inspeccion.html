@@ -5,6 +5,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Estación de Inspección AQL - Nidec Motores</title>
+    <!-- Fuente Corporativa Space Grotesk -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- Estilos de la Estación de Trabajo e Inspección -->
     <link rel="stylesheet" href="{% static 'listado_inspeccion/css/inspeccion.css' %}">
     <!-- Modo Oscuro Global -->
@@ -34,7 +38,10 @@
          ==================================================================== -->
     <header class="nidec-inspeccion-topbar">
         <div class="topbar-left">
-            <div class="brand-badge">NIDEC</div>
+            <div class="brand-logo-wrap" title="Nidec Motors">
+                <img src="{% static 'main/img/nidec_header_logo.png' %}" alt="Nidec" class="header-nidec-logo">
+            </div>
+            <div class="brand-divider" style="width: 1px; height: 32px; background-color: rgba(255, 255, 255, 0.3); margin: 0 4px;"></div>
             <div class="topbar-titulo-wrap">
                 <h1 class="topbar-titulo">ESTACIÓN DE INSPECCIÓN FÍSICA AQL C=0</h1>
                 <span class="topbar-lote-tag">Material en Proceso &bull; ID #{{ id_principal }}</span>
@@ -424,8 +431,8 @@
                     <div class="etiquetas-header-izq">
                         <span class="icono-impresora">🖨️</span>
                         <div>
-                            <strong>Estación de Impresión Zebra ZPL</strong>
-                            <span class="impresora-ip">Conectada a Red TCP/IP (10.112.137.70:9100)</span>
+                            <strong>Estación de Impresión de Etiquetas</strong>
+                            <span class="impresora-ip">Impresora en línea y lista para imprimir</span>
                         </div>
                     </div>
                     <span class="badge-zpl-ok">✔ Formato Oficial</span>

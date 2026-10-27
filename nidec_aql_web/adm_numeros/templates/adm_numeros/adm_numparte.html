@@ -5,6 +5,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Administración de Números de Parte - Nidec AQL</title>
+    <!-- Fuente Corporativa Space Grotesk -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- Hoja de estilos principal corporativa -->
     <link rel="stylesheet" href="{% static 'adm_numeros/css/adm_numparte.css' %}">
     <!-- Hoja de estilos modular para la tabla interactiva de muestreo AQL (C=0) -->
@@ -19,7 +23,10 @@
     <header class="header-corporativo">
         <div class="header-contenido">
             <div class="header-titulo">
-                <span class="nidec-tag">Nidec</span>
+                <div class="brand-logo-wrap" title="Nidec Motors">
+                    <img src="{% static 'main/img/nidec_header_logo.png' %}" alt="Nidec" class="header-nidec-logo">
+                </div>
+                <div class="brand-divider" style="width: 1px; height: 32px; background-color: rgba(255, 255, 255, 0.3); margin: 0 4px;"></div>
                 <h1>Administración de Números de Parte</h1>
             </div>
             <div class="header-info" style="display: flex; align-items: center; gap: 12px;">
@@ -185,7 +192,7 @@
                                     <line x1="3" y1="12" x2="3.01" y2="12"></line>
                                     <line x1="3" y1="18" x2="3.01" y2="18"></line>
                                 </svg>
-                                Tarjeta 4: Características del Componente
+                                Características del Componente
                             </legend>
                             <button type="button" id="btn-agregar-caracteristica" class="btn-agregar" onclick="agregarFilaCaracteristica()">
                                 <svg class="icono" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">

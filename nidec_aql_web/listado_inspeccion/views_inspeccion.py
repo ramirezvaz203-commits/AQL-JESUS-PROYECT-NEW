@@ -12,8 +12,10 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.urls import reverse
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 
+from django.db.models import Q
 from listado_inspeccion.models import (
     MaterialInspec,
+    ColaInspeccion,
     tblrec_catalogonp,
     tblrec_partprov,
     tblrec_caracteristicas,
@@ -40,14 +42,25 @@ def inspeccion_view(request, id_principal):
     num_parte = (registro_base.Item or "Desconocido").strip()
     proveedor_actual = (registro_base.Supplier or "N/A").strip()
 
-    # 2. Obtener la cantidad confirmada previamente por el auditor en sesión o en la base
-    items_sesion = request.session.get('items_auditados', {})
-    datos_temporales = items_sesion.get(str(id_principal), {})
-    cantidad_lote_raw = datos_temporales.get('SubT_Car', registro_base.qty or 0)
-    try:
-        cantidad_lote_confirmada = int(float(cantidad_lote_raw))
-    except (ValueError, TypeError):
-        cantidad_lote_confirmada = 0
+    # 2. Obtener la cantidad confirmada previamente por el auditor en BD (ColaInspeccion) o en sesión
+    item_cola = ColaInspeccion.objects.filter(
+        Q(material_id=id_principal) | Q(material_id_orig=id_principal),
+        estado__in=['PENDIENTE', 'EN_PROCESO']
+    ).first()
+
+    if item_cola:
+        cantidad_lote_confirmada = item_cola.cantidad_confirmada or (registro_base.qty if registro_base else 0)
+        if item_cola.estado == 'PENDIENTE':
+            item_cola.estado = 'EN_PROCESO'
+            item_cola.save(update_fields=['estado'])
+    else:
+        items_sesion = request.session.get('items_auditados', {})
+        datos_temporales = items_sesion.get(str(id_principal), {})
+        cantidad_lote_raw = datos_temporales.get('SubT_Car', registro_base.qty or 0)
+        try:
+            cantidad_lote_confirmada = int(float(cantidad_lote_raw))
+        except (ValueError, TypeError):
+            cantidad_lote_confirmada = 0
 
     # 3. Consultar datos de Catálogo normalizado (tblrec_catalogonp)
     catalogo = tblrec_catalogonp.objects.filter(num_parte=num_parte).first()
@@ -80,26 +93,39 @@ def inspeccion_view(request, id_principal):
     # 6. Obtener características normalizadas del Número de Parte (tblrec_caracteristicas)
     caracteristicas_lista = tblrec_caracteristicas.objects.filter(num_parte=num_parte).order_by('id_caracteristica')
 
-    # 7. Recuperar estado de sesión si la inspección ya estaba en proceso o concluida
-    inspecciones_proceso = request.session.get('inspecciones_proceso', {})
-    str_id = str(id_principal)
-    datos_proceso = inspecciones_proceso.get(str_id, {})
-
-    malos_medibles_previos = datos_proceso.get('malos_medibles', 0)
-    malos_visuales_previos = datos_proceso.get('malos_visuales', 0)
-    caracteristicas_evaluadas = [str(x) for x in datos_proceso.get('caracteristicas_evaluadas', [])]
-    dictamen_concluido = datos_proceso.get('dictamen_concluido', False)
+    # 7. Recuperar estado de la inspección en curso o concluida desde ColaInspeccion (o sesión)
+    if item_cola:
+        malos_medibles_previos = item_cola.malos_medibles
+        malos_visuales_previos = item_cola.malos_visuales
+        caracteristicas_evaluadas = [str(x) for x in (item_cola.caracteristicas_evaluadas or [])]
+        dictamen_concluido = item_cola.dictamen_concluido
+        lote_guardado = item_cola.lote_capturado or item_cola.fecha_auditor or ''
+        uom_guardado = item_cola.uom_capturado or (registro_base.UOm if registro_base else '') or 'Each'
+        veredicto_previo = item_cola.veredicto or 'ACEPTADO'
+        total_defectos_previo = item_cola.total_defectos or (malos_medibles_previos + malos_visuales_previos)
+    else:
+        inspecciones_proceso = request.session.get('inspecciones_proceso', {})
+        str_id = str(id_principal)
+        datos_proceso = inspecciones_proceso.get(str_id, {})
+        malos_medibles_previos = datos_proceso.get('malos_medibles', 0)
+        malos_visuales_previos = datos_proceso.get('malos_visuales', 0)
+        caracteristicas_evaluadas = [str(x) for x in datos_proceso.get('caracteristicas_evaluadas', [])]
+        dictamen_concluido = datos_proceso.get('dictamen_concluido', False)
+        lote_guardado = datos_proceso.get('lote', '')
+        uom_guardado = datos_proceso.get('uom', '')
+        veredicto_previo = datos_proceso.get('veredicto', 'ACEPTADO')
+        total_defectos_previo = datos_proceso.get('total_defectos', malos_medibles_previos + malos_visuales_previos)
 
     dictamen_previo = None
     if dictamen_concluido:
         dictamen_previo = {
             'concluido': True,
-            'veredicto': datos_proceso.get('veredicto', 'ACEPTADO'),
+            'veredicto': veredicto_previo,
             'malos_medibles': malos_medibles_previos,
             'malos_visuales': malos_visuales_previos,
-            'total_defectos': datos_proceso.get('total_defectos', malos_medibles_previos + malos_visuales_previos),
-            'lote': datos_proceso.get('lote', ''),
-            'uom': datos_proceso.get('uom', '')
+            'total_defectos': total_defectos_previo,
+            'lote': lote_guardado,
+            'uom': uom_guardado
         }
 
     # 8. Preparar contexto para la plantilla
@@ -125,8 +151,8 @@ def inspeccion_view(request, id_principal):
         # Contadores de defectos y persistencia ante recarga (F5)
         'malos_medibles': malos_medibles_previos,
         'malos_visuales': malos_visuales_previos,
-        'lote_guardado': datos_proceso.get('lote', ''),
-        'uom_guardado': datos_proceso.get('uom', ''),
+        'lote_guardado': lote_guardado,
+        'uom_guardado': uom_guardado,
         'caracteristicas_evaluadas': caracteristicas_evaluadas,
         'dictamen_previo': dictamen_previo
     }
@@ -172,31 +198,52 @@ def evaluar_medicion_ajax(request):
         if str(valor_capturado).strip().lower() == 'malo':
             resultado = "rechazada"
 
-    # 3. Actualizar contadores de componentes malos en la sesión temporal
+    # 3. Actualizar contadores de componentes malos en BD (ColaInspeccion) y sesión
+    item_cola = ColaInspeccion.objects.filter(
+        Q(material_id=id_principal) | Q(material_id_orig=id_principal)
+    ).first()
+
+    if resultado == "rechazada":
+        if item_cola:
+            if es_medible:
+                item_cola.malos_medibles += 1
+            else:
+                item_cola.malos_visuales += 1
+            item_cola.total_defectos = item_cola.malos_medibles + item_cola.malos_visuales
+            item_cola.estado = 'EN_PROCESO'
+            item_cola.save()
+
+    # Soporte para sesión en caso de pruebas locales o fallback
     if 'inspecciones_proceso' not in request.session:
         request.session['inspecciones_proceso'] = {}
     
     str_id = str(id_principal)
     if str_id not in request.session['inspecciones_proceso']:
         request.session['inspecciones_proceso'][str_id] = {
-            'malos_medibles': 0,
-            'malos_visuales': 0
+            'malos_medibles': item_cola.malos_medibles if item_cola else 0,
+            'malos_visuales': item_cola.malos_visuales if item_cola else 0
         }
 
     if resultado == "rechazada":
         if es_medible:
-            request.session['inspecciones_proceso'][str_id]['malos_medibles'] += 1
+            request.session['inspecciones_proceso'][str_id]['malos_medibles'] = (
+                item_cola.malos_medibles if item_cola else request.session['inspecciones_proceso'][str_id]['malos_medibles'] + 1
+            )
         else:
-            request.session['inspecciones_proceso'][str_id]['malos_visuales'] += 1
-        
+            request.session['inspecciones_proceso'][str_id]['malos_visuales'] = (
+                item_cola.malos_visuales if item_cola else request.session['inspecciones_proceso'][str_id]['malos_visuales'] + 1
+            )
         request.session.modified = True
+
+    resp_med = item_cola.malos_medibles if item_cola else request.session['inspecciones_proceso'][str_id]['malos_medibles']
+    resp_vis = item_cola.malos_visuales if item_cola else request.session['inspecciones_proceso'][str_id]['malos_visuales']
 
     return JsonResponse({
         'status': 'success',
         'categoria': 'MEDIBLE' if es_medible else 'VISUAL',
         'resultado': resultado,
-        'malos_medibles': request.session['inspecciones_proceso'][str_id]['malos_medibles'],
-        'malos_visuales': request.session['inspecciones_proceso'][str_id]['malos_visuales']
+        'malos_medibles': resp_med,
+        'malos_visuales': resp_vis
     })
 
 
@@ -248,39 +295,57 @@ def registrar_caracteristica_ajax(request):
     if not id_principal:
         return JsonResponse({'status': 'error', 'message': 'ID principal requerido'}, status=400)
 
+    item_cola = ColaInspeccion.objects.filter(
+        Q(material_id=id_principal) | Q(material_id_orig=id_principal)
+    ).first()
+
+    evaluadas = []
+    if item_cola:
+        evaluadas = list(item_cola.caracteristicas_evaluadas or [])
+        if caracteristica_id and str(caracteristica_id) not in [str(x) for x in evaluadas]:
+            evaluadas.append(str(caracteristica_id))
+            item_cola.caracteristicas_evaluadas = evaluadas
+        if lote:
+            item_cola.lote_capturado = lote
+        if uom:
+            item_cola.uom_capturado = uom
+        item_cola.estado = 'EN_PROCESO'
+        item_cola.save()
+
     session = getattr(request, 'session', None)
-    if not session:
-        return JsonResponse({'status': 'error', 'message': 'Sesión no disponible'}, status=500)
+    if session:
+        if 'inspecciones_proceso' not in session:
+            session['inspecciones_proceso'] = {}
 
-    if 'inspecciones_proceso' not in session:
-        session['inspecciones_proceso'] = {}
+        str_id = str(id_principal)
+        if str_id not in session['inspecciones_proceso']:
+            session['inspecciones_proceso'][str_id] = {
+                'malos_medibles': item_cola.malos_medibles if item_cola else 0,
+                'malos_visuales': item_cola.malos_visuales if item_cola else 0,
+                'caracteristicas_evaluadas': []
+            }
 
-    str_id = str(id_principal)
-    if str_id not in session['inspecciones_proceso']:
-        session['inspecciones_proceso'][str_id] = {
-            'malos_medibles': 0,
-            'malos_visuales': 0,
-            'caracteristicas_evaluadas': []
-        }
+        datos = session['inspecciones_proceso'][str_id]
+        evaluadas_sesion = datos.setdefault('caracteristicas_evaluadas', [])
+        if caracteristica_id and str(caracteristica_id) not in [str(x) for x in evaluadas_sesion]:
+            evaluadas_sesion.append(str(caracteristica_id))
 
-    datos = session['inspecciones_proceso'][str_id]
-    evaluadas = datos.setdefault('caracteristicas_evaluadas', [])
-    if caracteristica_id and str(caracteristica_id) not in [str(x) for x in evaluadas]:
-        evaluadas.append(str(caracteristica_id))
+        if lote:
+            datos['lote'] = lote
+        if uom:
+            datos['uom'] = uom
 
-    if lote:
-        datos['lote'] = lote
-    if uom:
-        datos['uom'] = uom
+        session.modified = True
+        if not evaluadas:
+            evaluadas = evaluadas_sesion
 
-    session.modified = True
     return JsonResponse({'status': 'success', 'evaluadas': evaluadas})
 
 
 def reiniciar_inspeccion_ajax(request):
     """
     Descarta la inspección en curso y borra los defectos y lecturas
-    guardadas en la sesión para reiniciar el proceso limpiamente a 0.
+    guardadas en la base de datos (ColaInspeccion) y sesión para reiniciar el proceso limpiamente a 0.
     """
     if request.method != 'POST':
         return JsonResponse({'status': 'error', 'message': 'Método no permitido'}, status=405)
@@ -288,6 +353,22 @@ def reiniciar_inspeccion_ajax(request):
     id_principal = request.POST.get('id_principal')
     if not id_principal:
         return JsonResponse({'status': 'error', 'message': 'ID principal requerido'}, status=400)
+
+    item_cola = ColaInspeccion.objects.filter(
+        Q(material_id=id_principal) | Q(material_id_orig=id_principal)
+    ).first()
+
+    if item_cola:
+        item_cola.malos_medibles = 0
+        item_cola.malos_visuales = 0
+        item_cola.total_defectos = 0
+        item_cola.caracteristicas_evaluadas = []
+        item_cola.lote_capturado = ''
+        item_cola.uom_capturado = ''
+        item_cola.dictamen_concluido = False
+        item_cola.veredicto = ''
+        item_cola.estado = 'PENDIENTE'
+        item_cola.save()
 
     session = getattr(request, 'session', None)
     if session and 'inspecciones_proceso' in session:
@@ -301,8 +382,8 @@ def reiniciar_inspeccion_ajax(request):
 
 def dictamen_final_ajax(request):
     """
-    Evalúa el total de componentes malos en la sesión y emite el veredicto definitivo del lote (C=0).
-    Registra el estado concluido en sesión para prevenir conteos dobles o pérdida al recargar.
+    Evalúa el total de componentes malos en BD/sesión y emite el veredicto definitivo del lote (C=0).
+    Registra el estado concluido para prevenir conteos dobles o pérdida al recargar.
     """
     if request.method != 'POST':
         return JsonResponse({'status': 'error', 'message': 'Método no permitido'}, status=405)
@@ -311,24 +392,38 @@ def dictamen_final_ajax(request):
     lote = request.POST.get('lote', '').strip()
     uom = request.POST.get('uom', '').strip()
 
+    item_cola = ColaInspeccion.objects.filter(
+        Q(material_id=id_principal) | Q(material_id_orig=id_principal),
+        estado__in=['PENDIENTE', 'EN_PROCESO']
+    ).first()
+
     inspecciones = request.session.get('inspecciones_proceso', {})
     str_id = str(id_principal)
     if str_id not in inspecciones:
         inspecciones[str_id] = {
-            'malos_medibles': 0,
-            'malos_visuales': 0,
-            'caracteristicas_evaluadas': []
+            'malos_medibles': item_cola.malos_medibles if item_cola else 0,
+            'malos_visuales': item_cola.malos_visuales if item_cola else 0,
+            'caracteristicas_evaluadas': item_cola.caracteristicas_evaluadas if item_cola else []
         }
 
     datos_lote = inspecciones[str_id]
-    malos_med = datos_lote.get('malos_medibles', 0)
-    malos_vis = datos_lote.get('malos_visuales', 0)
+    malos_med = item_cola.malos_medibles if item_cola else datos_lote.get('malos_medibles', 0)
+    malos_vis = item_cola.malos_visuales if item_cola else datos_lote.get('malos_visuales', 0)
     total_malos = malos_med + malos_vis
     
     # REGLA DE NEGOCIO C=0: 1 defecto o más = RECHAZADO
     estado = "RECHAZADO" if total_malos > 0 else "ACEPTADO"
     
-    # Persistir candado de dictamen final en sesión
+    if item_cola:
+        item_cola.dictamen_concluido = True
+        item_cola.veredicto = estado
+        item_cola.total_defectos = total_malos
+        if lote:
+            item_cola.lote_capturado = lote
+        if uom:
+            item_cola.uom_capturado = uom
+        item_cola.save()
+
     datos_lote['dictamen_concluido'] = True
     datos_lote['veredicto'] = estado
     datos_lote['total_defectos'] = total_malos
@@ -346,8 +441,8 @@ def dictamen_final_ajax(request):
         'total_defectos': total_malos,
         'malos_medibles': malos_med,
         'malos_visuales': malos_vis,
-        'lote': datos_lote.get('lote', ''),
-        'uom': datos_lote.get('uom', '')
+        'lote': (item_cola.lote_capturado if item_cola else '') or datos_lote.get('lote', ''),
+        'uom': (item_cola.uom_capturado if item_cola else '') or datos_lote.get('uom', '')
     })
 
 
@@ -457,7 +552,12 @@ def guardar_cierre_lote_ajax(request):
             'message': f'Error al guardar en base de datos: {str(e)}'
         }, status=500)
 
-    # Eliminar de las estructuras de sesión temporal
+    # 1. Eliminar de ColaInspeccion en BD (garantiza que desaparezca para todos los usuarios)
+    ColaInspeccion.objects.filter(
+        Q(material_id=id_principal) | Q(material_id_orig=id_principal)
+    ).delete()
+
+    # 2. Eliminar de las estructuras de sesión temporal
     if session and hasattr(session, '__contains__'):
         if 'items_auditados' in session and str(id_principal) in session['items_auditados']:
             del session['items_auditados'][str(id_principal)]
@@ -467,7 +567,7 @@ def guardar_cierre_lote_ajax(request):
             
         session.modified = True
 
-    # Eliminar de tblrec_materialinspeccion para que desaparezca definitivamente de la cola de listado
+    # 3. Eliminar de tblrec_materialinspeccion para que desaparezca definitivamente de la cola de listado
     if registro_base:
         registro_base.delete()
     elif id_principal:

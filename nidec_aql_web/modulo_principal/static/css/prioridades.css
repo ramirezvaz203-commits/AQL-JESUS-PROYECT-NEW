@@ -4,8 +4,8 @@
    ============================================================================= */
 
 :root {
-    --nidec-green: #008000;
-    --nidec-green-dark: #006000;
+    --nidec-green: #009B4A;
+    --nidec-green-dark: #193527;
     --nidec-green-light: #e8f5e9;
     --nidec-green-hover: #007000;
     --urgent-red: #dc2626;
@@ -46,7 +46,7 @@ body {
    1. BARRA SUPERIOR (TOPBAR CORPORATIVA)
    ============================================================================= */
 .nidec-topbar {
-    background: linear-gradient(135deg, #006000 0%, #008000 100%);
+    background: linear-gradient(135deg, #193527 0%, #009B4A 100%);
     color: white;
     padding: 12px 28px;
     display: flex;
@@ -361,7 +361,7 @@ body {
 }
 
 .btn-inspeccionar {
-    background: linear-gradient(135deg, #008000 0%, #006000 100%);
+    background: linear-gradient(135deg, #009B4A 0%, #193527 100%);
     color: white;
     border: none;
     border-radius: var(--radius-md);

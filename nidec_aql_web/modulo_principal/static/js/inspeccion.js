@@ -351,7 +351,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     // 5. Botón de Guardado Definitivo en Base de Datos
                     btnFinal.onclick = function () {
                         btnFinal.disabled = true;
-                        btnFinal.innerHTML = `<span>⏳</span> Guardando en base de datos...`;
+                        btnFinal.innerHTML = `<span>⏳</span> Guardando resultado de inspección...`;
 
                         const formDataCierre = new FormData();
                         formDataCierre.append('id_principal', idPrincipal);

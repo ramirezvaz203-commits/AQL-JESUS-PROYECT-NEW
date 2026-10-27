@@ -5,6 +5,7 @@ from django.urls import reverse
 from django.utils import timezone
 from listado_inspeccion.models import (
     MaterialInspec,
+    ColaInspeccion,
     tblrec_catalogonp,
     tblrec_partprov
 )
@@ -16,7 +17,7 @@ class ListadoInspeccionTestCase(TestCase):
     def setUpClass(cls):
         from django.db import connection
         with connection.schema_editor() as editor:
-            for modelo in [tblrec_catalogonp, tblrec_partprov, MaterialInspec, RegistroInspeccion]:
+            for modelo in [tblrec_catalogonp, tblrec_partprov, MaterialInspec, RegistroInspeccion, ColaInspeccion]:
                 try:
                     editor.create_model(modelo)
                 except Exception:
@@ -27,7 +28,7 @@ class ListadoInspeccionTestCase(TestCase):
     def tearDownClass(cls):
         from django.db import connection
         with connection.schema_editor() as editor:
-            for modelo in [RegistroInspeccion, MaterialInspec, tblrec_partprov, tblrec_catalogonp]:
+            for modelo in [RegistroInspeccion, ColaInspeccion, MaterialInspec, tblrec_partprov, tblrec_catalogonp]:
                 try:
                     editor.delete_model(modelo)
                 except Exception:
@@ -204,3 +205,90 @@ class ListadoInspeccionTestCase(TestCase):
 
         # 4. Verificar que se haya eliminado de MaterialInspec
         self.assertFalse(MaterialInspec.objects.filter(pk=102).exists())
+
+    def test_05_independencia_total_de_sesion_multiusuario(self):
+        """
+        Verifica la independencia total de sesiones entre diferentes auditores / terminales:
+        1. Auditor A confirma un material (id=101, PARTE-REY-NORM-1) en el listado.
+        2. Auditor B (otra sesión y otro navegador) accede al listado: el ítem NO aparece.
+        3. Auditor B accede a prioridades: el ítem SÍ aparece en la cola compartida.
+        4. Auditor B concluye la inspección y guarda el cierre.
+        5. Ni Auditor A ni Auditor B ven el ítem en el listado ni en prioridades.
+        """
+        # Crear segundo usuario (Auditor B)
+        user_b = User.objects.create_user(username='auditor_b', password='password123')
+        perm_listado = Permission.objects.filter(codename='acceso_listado').first()
+        perm_activar = Permission.objects.filter(codename='acceso_activar').first()
+        if perm_listado:
+            user_b.user_permissions.add(perm_listado)
+        if perm_activar:
+            user_b.user_permissions.add(perm_activar)
+        user_b.is_superuser = True
+        user_b.save()
+
+        # Cliente B (sesión HTTP totalmente independiente de self.client)
+        client_b = Client()
+        client_b.force_login(user_b)
+
+        # 1. Auditor A confirma material 101 en el listado
+        post_data = {
+            'item_id': '101',
+            'fecha_auditor': '102726',
+            'cantidad_auditor': '100',
+        }
+        res_a = self.client.post(
+            reverse('listado_inspeccion:listado'),
+            post_data,
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest'
+        )
+        self.assertEqual(res_a.status_code, 200)
+
+        # Verificar que se persistió en la tabla compartida ColaInspeccion
+        cola_obj = ColaInspeccion.objects.filter(material_id=101).first()
+        self.assertIsNotNone(cola_obj)
+        self.assertEqual(cola_obj.num_parte, 'PARTE-REY-NORM-1')
+        self.assertEqual(cola_obj.cantidad_confirmada, 100)
+
+        # 2. Auditor B consulta el listado: NO debe aparecer el material 101
+        res_listado_b = client_b.get(reverse('listado_inspeccion:listado'))
+        self.assertEqual(res_listado_b.status_code, 200)
+        items_listado_b = [r.Item for r in res_listado_b.context['registros']]
+        self.assertNotIn('PARTE-REY-NORM-1', items_listado_b)
+
+        # 3. Auditor B consulta prioridades: SÍ debe aparecer en su cola de trabajo
+        res_prio_b = client_b.get(reverse('listado_inspeccion:prioridades'))
+        self.assertEqual(res_prio_b.status_code, 200)
+        items_prio_b = [p['Item'] for p in res_prio_b.context['inspecciones_pendientes']]
+        self.assertIn('PARTE-REY-NORM-1', items_prio_b)
+
+        # 4. Auditor B concluye y registra la inspección
+        cierre_data = {
+            'id_principal': '101',
+            'lote': '102726',
+            'estado': 'ACEPTADO',
+            'comentarios': 'Inspección completada por Auditor B'
+        }
+        res_cierre_b = client_b.post(
+            reverse('listado_inspeccion:guardar_cierre'),
+            cierre_data
+        )
+        self.assertEqual(res_cierre_b.status_code, 200)
+
+        # 5. Verificación de eliminación completa en cola y base operativa
+        self.assertFalse(MaterialInspec.objects.filter(pk=101).exists())
+        self.assertFalse(ColaInspeccion.objects.filter(material_id=101).exists())
+        self.assertTrue(RegistroInspeccion.objects.filter(num_parte='PARTE-REY-NORM-1').exists())
+
+        # 6. Comprobar que NINGUNO de los dos auditores ve el ítem ni en listado ni en prioridades
+        # Auditor A:
+        res_listado_final_a = self.client.get(reverse('listado_inspeccion:listado'))
+        self.assertNotIn('PARTE-REY-NORM-1', [r.Item for r in res_listado_final_a.context['registros']])
+        res_prio_final_a = self.client.get(reverse('listado_inspeccion:prioridades'))
+        self.assertNotIn('PARTE-REY-NORM-1', [p['Item'] for p in res_prio_final_a.context['inspecciones_pendientes']])
+
+        # Auditor B:
+        res_listado_final_b = client_b.get(reverse('listado_inspeccion:listado'))
+        self.assertNotIn('PARTE-REY-NORM-1', [r.Item for r in res_listado_final_b.context['registros']])
+        res_prio_final_b = client_b.get(reverse('listado_inspeccion:prioridades'))
+        self.assertNotIn('PARTE-REY-NORM-1', [p['Item'] for p in res_prio_final_b.context['inspecciones_pendientes']])
+

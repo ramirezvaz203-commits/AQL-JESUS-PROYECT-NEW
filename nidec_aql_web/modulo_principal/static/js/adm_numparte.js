@@ -165,7 +165,7 @@ function cargarDatosNP() {
                 } else {
                     lblEstado.textContent = `Modo: Nuevo Registro [${np}]`;
                     lblEstado.classList.remove('activo');
-                    mostrarNotificacion(`N.P. no encontrado en base de datos. Puede capturarlo como nuevo.`, 'info');
+                    mostrarNotificacion(`N.P. no encontrado en el sistema. Puede capturarlo como nuevo.`, 'info');
                 }
             }
         })
@@ -288,7 +288,7 @@ function guardarConfiguracion(event) {
         }
 
         if (result.success) {
-            mostrarNotificacion('¡Configuración guardada exitosamente en la base de datos!', 'success');
+            mostrarNotificacion('¡Configuración guardada exitosamente!', 'success');
             // Actualizar lista de autocompletado y estado
             cargarListaNPs();
             cargarListaHerramientas();

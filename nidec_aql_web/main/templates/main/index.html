@@ -5,6 +5,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Menú Principal &bull; Nidec Motores Reynosa AQL</title>
+    <!-- Fuente Corporativa Space Grotesk -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- Estilos Corporativos del Menú Principal -->
     <link rel="stylesheet" href="{% static 'main/css/main.css' %}">
     <!-- Modo Oscuro Global -->
@@ -35,11 +39,11 @@
             display: inline-flex;
             align-items: center;
             gap: 4px;
-            font-size: 11px;
+            font-size: 12.5px;
             font-weight: 700;
             color: #dc2626;
             background: #fee2e2;
-            padding: 2px 8px;
+            padding: 3px 10px;
             border-radius: 9999px;
         }
         body.dark-theme .badge-locked {
@@ -50,8 +54,8 @@
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            padding: 6px 12px;
-            font-size: 12px;
+            padding: 7px 14px;
+            font-size: 13.5px;
             font-weight: 700;
             background: rgba(239, 68, 68, 0.15);
             border: 1px solid rgba(239, 68, 68, 0.4);
@@ -74,7 +78,9 @@
          ==================================================================== -->
     <header class="main-topbar">
         <div class="topbar-brand">
-            <div class="brand-logo-text">Nidec <span>All for dreams</span></div>
+            <div class="brand-logo-wrap" title="Nidec Motors">
+                <img src="{% static 'main/img/nidec_header_logo.png' %}" alt="Nidec" class="header-nidec-logo">
+            </div>
             <div class="brand-divider"></div>
             <div class="brand-titles">
                 <span class="brand-plant">MOTORES REYNOSA &bull; Control Calidad AQL</span>
@@ -83,17 +89,17 @@
         </div>
 
         <div class="topbar-status">
-            <div class="status-pill" title="Servidor de Base de Datos MySQL (programa_aql)">
+            <div class="status-pill" title="Estado de la Conexión del Sistema">
                 <span class="dot-green"></span>
-                <span>MySQL: Conectado</span>
+                <span>Sistema: En línea</span>
             </div>
-            <div class="status-pill" title="Impresora Industrial Zebra ZPL">
+            <div class="status-pill" title="Estado de la Impresora de Etiquetas">
                 <span class="dot-green"></span>
-                <span>Zebra ZPL: Conectada</span>
+                <span>Impresora de Etiquetas: Lista</span>
             </div>
             <div class="status-pill status-pill-user" title="Auditor de Calidad en sesión">
                 <span class="user-pill-icon">👤</span>
-                <span>NMC: <strong>{{ auditor_nmc|default:request.user.username }}</strong> &bull; {{ auditor_nombre }}</span>
+                <span>NMC: <strong>{{ auditor_nmc|default:request.user.username }}</strong> &bull; {{ auditor_nombre }} &bull; 🏭 Planta {{ auditor_planta|default:'Reynosa' }} ({{ auditor_planta_codigo|default:'10' }})</span>
             </div>
             <!-- Switch Modo Oscuro / Claro -->
             <div class="theme-switch-wrapper" title="Alternar Modo Oscuro / Modo Claro">
@@ -182,7 +188,7 @@
                 <div class="module-content">
                     <h3 class="module-title">RECEPCIÓN</h3>
                     <p class="module-desc">
-                        Carga masiva de archivos de Excel (.xlsx / .xls), respaldo automático en base de datos y asignación de prioridades operativas de almacén.
+                        Carga de archivos de Excel (.xlsx / .xls), registro automático de materiales y asignación de prioridades operativas de almacén.
                     </p>
                 </div>
 
@@ -196,7 +202,7 @@
                 </a>
                 {% else %}
                 <button class="btn-module-action btn-module-disabled" disabled>
-                    Sin Autorización (acceso_recepcion)
+                    Acceso Restringido
                 </button>
                 {% endif %}
             </div>
@@ -246,7 +252,7 @@
                 </a>
                 {% else %}
                 <button class="btn-module-action btn-module-disabled" disabled>
-                    Sin Autorización (acceso_listado)
+                    Acceso Restringido
                 </button>
                 {% endif %}
             </div>
@@ -281,7 +287,7 @@
                 </a>
                 {% else %}
                 <button class="btn-module-action btn-module-disabled" disabled>
-                    Sin Autorización (acceso_principal)
+                    Acceso Restringido
                 </button>
                 {% endif %}
             </div>
@@ -302,7 +308,7 @@
                 <div class="module-content">
                     <h3 class="module-title">REPORTES</h3>
                     <p class="module-desc">
-                        Consulta histórica de lotes inspeccionados, trazabilidad, KPIs de calidad y modificación de dictámenes (Aceptado/Rechazado) con registro de OR y SCAR.
+                        Consulta histórica de lotes inspeccionados, trazabilidad, indicadores de calidad y actualización de dictámenes (Aceptado/Rechazado) con registro de OR y SCAR.
                     </p>
                 </div>
 
@@ -316,39 +322,39 @@
                 </a>
                 {% else %}
                 <button class="btn-module-action btn-module-disabled" disabled>
-                    Sin Autorización (acceso_reportes)
+                    Acceso Restringido
                 </button>
                 {% endif %}
             </div>
 
             <!-- ------------------------------------------------------------
-                 MÓDULO 5: SEGURIDAD Y GESTIÓN DE CUENTAS (RBAC)
+                 MÓDULO 5: SEGURIDAD Y CONTROL DE USUARIOS
                  ------------------------------------------------------------ -->
             <div class="module-card {% if not permisos.gestionar_cuentas %}module-restricted{% endif %}">
                 <div class="module-top">
                     <div class="module-icon-wrap icon-admin">⚙️</div>
                     {% if permisos.gestionar_cuentas %}
-                    <span class="module-stage-badge">Seguridad &bull; RBAC</span>
+                    <span class="module-stage-badge">Control de Accesos</span>
                     {% else %}
                     <span class="badge-locked">🔒 Administrador</span>
                     {% endif %}
                 </div>
 
                 <div class="module-content">
-                    <h3 class="module-title">GESTIÓN DE CUENTAS</h3>
+                    <h3 class="module-title">GESTIÓN DE USUARIOS</h3>
                     <p class="module-desc">
-                        Gestor de usuarios por NMC, plantilla de permisos por módulo (RBAC), control de roles en auth_group y registro de auditoría django_admin_log.
+                        Gestión de cuentas por número de nómina (NMC), asignación de perfiles, permisos por módulo operativo y registro de auditoría.
                     </p>
 
                     {% if permisos.gestionar_cuentas %}
                     <div class="submodules-list">
                         <a href="{% url 'main:gestion_cuentas' %}" class="submodule-btn submodule-btn-primary">
-                            <span>🛡️ Gestor de Cuentas y Permisos</span>
+                            <span>🛡️ Gestor de Usuarios y Permisos</span>
                             <span class="submodule-arrow">&#8594;</span>
                         </a>
                         {% if request.user.is_superuser %}
                         <a href="/admin/" class="submodule-btn">
-                            <span>⚙️ Django Admin Nativo</span>
+                            <span>⚙️ Configuración Avanzada</span>
                             <span class="submodule-arrow">&#8594;</span>
                         </a>
                         {% endif %}
@@ -358,7 +364,7 @@
 
                 {% if permisos.gestionar_cuentas %}
                 <a href="{% url 'main:gestion_cuentas' %}" class="btn-module-action">
-                    Administrar Cuentas
+                    Administrar Usuarios
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                         <line x1="5" y1="12" x2="19" y2="12"></line>
                         <polyline points="12 5 19 12 12 19"></polyline>

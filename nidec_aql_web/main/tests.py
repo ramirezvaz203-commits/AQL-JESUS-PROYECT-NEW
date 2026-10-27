@@ -1,14 +1,15 @@
 from django.test import TestCase, RequestFactory
 from django.urls import reverse
 from django.contrib.auth.models import User, Group, Permission
-from django.contrib.admin.models import LogEntry
+from django.contrib.admin.models import LogEntry, DELETION
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.auth.middleware import AuthenticationMiddleware
 from main.views import (
     asegurar_roles_y_permisos, login_view, logout_view,
-    gestion_cuentas_view, toggle_usuario_status_view, index_view
+    gestion_cuentas_view, toggle_usuario_status_view, eliminar_usuario_view, index_view
 )
+from main.models import PerfilUsuario
 
 
 class SecurityAndRBACTestCase(TestCase):
@@ -78,6 +79,7 @@ class SecurityAndRBACTestCase(TestCase):
             'email': 'roberto@nidec.com',
             'password': 'SecuredPwd2026*',
             'rol_id': Group.objects.get(name='Supervisor_Calidad').id,
+            'perm_recepcion': 'on',
             'perm_listado': 'on',
             'perm_principal': 'on',
             'perm_reportes': 'on',
@@ -125,3 +127,117 @@ class SecurityAndRBACTestCase(TestCase):
         response = logout_view(request)
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, reverse('main:login'))
+
+    def test_06_crear_usuario_con_planta_reynosa_y_monterrey(self):
+        """Verifica que la asignación de planta (10=Reynosa, 20=Monterrey) se guarde en PerfilUsuario."""
+        # 1. Crear usuario Reynosa (10)
+        request_rey = self.rf.post(reverse('main:gestion_cuentas'), {
+            'action': 'crear',
+            'nmc': 'NMC_REY1',
+            'first_name': 'Auditor',
+            'last_name': 'Reynosa',
+            'email': 'rey@nidec.com',
+            'password': 'Password123*',
+            'planta': '10',
+            'perm_listado': 'on',
+        })
+        request_rey = self._prepare_request(request_rey, user=self.admin)
+        resp_rey = gestion_cuentas_view(request_rey)
+        self.assertEqual(resp_rey.status_code, 302)
+
+        user_rey = User.objects.get(username='NMC_REY1')
+        self.assertEqual(user_rey.perfil.planta, 10)
+        self.assertEqual(user_rey.perfil.nombre_planta, 'Reynosa')
+
+        # 2. Crear usuario Monterrey (20)
+        request_mty = self.rf.post(reverse('main:gestion_cuentas'), {
+            'action': 'crear',
+            'nmc': 'NMC_MTY1',
+            'first_name': 'Auditor',
+            'last_name': 'Monterrey',
+            'email': 'mty@nidec.com',
+            'password': 'Password123*',
+            'planta': '20',
+            'perm_recepcion': 'on',
+        })
+        request_mty = self._prepare_request(request_mty, user=self.admin)
+        resp_mty = gestion_cuentas_view(request_mty)
+        self.assertEqual(resp_mty.status_code, 302)
+
+        user_mty = User.objects.get(username='NMC_MTY1')
+        self.assertEqual(user_mty.perfil.planta, 20)
+        self.assertEqual(user_mty.perfil.nombre_planta, 'Monterrey')
+
+    def test_07_editar_usuario_modifica_planta(self):
+        """Verifica que la edición de usuario permita cambiar la planta asignada."""
+        # Inicialmente auditor tiene default o 10
+        perfil, _ = PerfilUsuario.objects.get_or_create(user=self.auditor, defaults={'planta': 10})
+        self.assertEqual(perfil.planta, 10)
+
+        # Editar cambiando a planta Monterrey (20)
+        request_edit = self.rf.post(reverse('main:gestion_cuentas'), {
+            'action': 'editar',
+            'user_id': self.auditor.id,
+            'first_name': 'Carlos Modificado',
+            'last_name': 'Auditor',
+            'email': 'carlos.mty@nidec.com',
+            'new_password': '',
+            'planta': '20',
+            'perm_listado': 'on',
+        })
+        request_edit = self._prepare_request(request_edit, user=self.admin)
+        resp = gestion_cuentas_view(request_edit)
+        self.assertEqual(resp.status_code, 302)
+
+        self.auditor.refresh_from_db()
+        self.assertEqual(self.auditor.perfil.planta, 20)
+        self.assertEqual(self.auditor.first_name, 'Carlos Modificado')
+
+    def test_08_eliminar_usuario_exitoso(self):
+        """Verifica la eliminación permanente de una cuenta y su registro de auditoría."""
+        usuario_a_eliminar = User.objects.create_user(
+            username='NMC_DEL',
+            password='Password123*',
+            first_name='Temporal',
+            last_name='User'
+        )
+        user_id = usuario_a_eliminar.id
+
+        request_del = self.rf.post(reverse('main:eliminar_usuario', args=[user_id]))
+        request_del = self._prepare_request(request_del, user=self.admin)
+        resp = eliminar_usuario_view(request_del, user_id)
+        self.assertEqual(resp.status_code, 302)
+
+        # Confirmar que ya no existe en la base de datos
+        self.assertFalse(User.objects.filter(id=user_id).exists())
+
+        # Validar trazabilidad con flag DELETION (3)
+        log = LogEntry.objects.filter(object_id=str(user_id), action_flag=DELETION).first()
+        self.assertIsNotNone(log)
+        self.assertIn('NMC_DEL', log.change_message)
+
+    def test_09_eliminar_usuario_bloquea_auto_eliminacion(self):
+        """Verifica que un usuario no pueda eliminar su propia cuenta activa."""
+        request = self.rf.post(reverse('main:eliminar_usuario', args=[self.admin.id]))
+        request = self._prepare_request(request, user=self.admin)
+        resp = eliminar_usuario_view(request, self.admin.id)
+        self.assertEqual(resp.status_code, 302)
+
+        # El usuario sigue existiendo
+        self.assertTrue(User.objects.filter(id=self.admin.id).exists())
+
+    def test_10_eliminar_usuario_bloquea_ultimo_superusuario(self):
+        """Verifica que no se pueda eliminar al único superadministrador del sistema."""
+        # Admin es el único superusuario en la prueba
+        otro_admin = User.objects.create_user(username='NMC_ADMIN2', password='123', is_staff=True)
+        perm = Permission.objects.get(codename='gestionar_cuentas')
+        otro_admin.user_permissions.add(perm)
+
+        request = self.rf.post(reverse('main:eliminar_usuario', args=[self.admin.id]))
+        request = self._prepare_request(request, user=otro_admin)
+        resp = eliminar_usuario_view(request, self.admin.id)
+        self.assertEqual(resp.status_code, 302)
+
+        # El superusuario sigue existiendo
+        self.assertTrue(User.objects.filter(id=self.admin.id).exists())
+

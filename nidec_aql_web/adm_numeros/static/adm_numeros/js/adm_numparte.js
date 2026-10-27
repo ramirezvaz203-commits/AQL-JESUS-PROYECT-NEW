@@ -165,7 +165,7 @@ function cargarDatosNP() {
                 } else {
                     lblEstado.textContent = `Modo: Nuevo Registro [${np}]`;
                     lblEstado.classList.remove('activo');
-                    mostrarNotificacion(`N.P. no encontrado en base de datos. Puede capturarlo como nuevo.`, 'info');
+                    mostrarNotificacion(`Número de parte no registrado previamente. Puede capturarlo como nuevo.`, 'info');
                 }
             }
         })
@@ -175,7 +175,7 @@ function cargarDatosNP() {
                 btnCargar.disabled = false;
                 btnCargar.innerHTML = textoOriginalBtn;
             }
-            mostrarNotificacion('Error de comunicación al consultar el Número de Parte: ' + error.message, 'error');
+            mostrarNotificacion('No fue posible consultar el Número de Parte. Intente nuevamente.', 'error');
         });
 }
 
@@ -288,7 +288,7 @@ function guardarConfiguracion(event) {
         }
 
         if (result.success) {
-            mostrarNotificacion('¡Configuración guardada exitosamente en la base de datos!', 'success');
+            mostrarNotificacion('¡Configuración guardada exitosamente!', 'success');
             // Actualizar lista de autocompletado y estado
             cargarListaNPs();
             cargarListaHerramientas();
@@ -308,7 +308,7 @@ function guardarConfiguracion(event) {
             btnGuardar.disabled = false;
             btnGuardar.innerHTML = textoOriginal;
         }
-        mostrarNotificacion('Error al procesar la solicitud: ' + error.message, 'error');
+        mostrarNotificacion('No se pudo guardar la configuración. Verifique los datos o intente nuevamente.', 'error');
     });
 }
 

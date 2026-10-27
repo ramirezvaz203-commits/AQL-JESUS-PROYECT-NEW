@@ -4,7 +4,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gestión de Cuentas y Permisos RBAC &bull; Nidec Motores Reynosa</title>
+    <title>Gestión de Usuarios y Permisos &bull; Nidec Motores Reynosa</title>
+    <!-- Fuente Corporativa Space Grotesk -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- Estilos Corporativos y Modo Oscuro -->
     <link rel="stylesheet" href="{% static 'main/css/main.css' %}">
     <link rel="stylesheet" href="{% static 'css/dark_mode.css' %}">
@@ -316,12 +320,12 @@
 
         .btn-primary-action {
             width: 100%;
-            height: 42px;
-            background: linear-gradient(135deg, #008000 0%, #005200 100%);
+            height: 44px;
+            background: #009b4a;
             color: #ffffff;
             border: none;
             border-radius: 8px;
-            font-size: 14px;
+            font-size: 15px;
             font-weight: 700;
             cursor: pointer;
             display: flex;
@@ -332,8 +336,8 @@
         }
 
         .btn-primary-action:hover {
-            filter: brightness(1.1);
-            box-shadow: 0 4px 10px rgba(0, 128, 0, 0.3);
+            background: #00823e;
+            box-shadow: 0 4px 12px rgba(0, 155, 74, 0.35);
         }
 
         /* Tabla de Usuarios */
@@ -504,6 +508,65 @@
             border-color: #bbf7d0;
         }
 
+        .btn-action-delete {
+            color: #dc2626;
+            border-color: #fecaca;
+            background: #ffffff;
+        }
+
+        .btn-action-delete:hover {
+            background: #fef2f2;
+            border-color: #ef4444;
+            color: #991b1b;
+        }
+
+        body.dark-theme .btn-action-delete {
+            background: #1e293b;
+            border-color: #7f1d1d;
+            color: #fca5a5;
+        }
+
+        body.dark-theme .btn-action-delete:hover {
+            background: #450a0a;
+            color: #fee2e2;
+        }
+
+        /* Badges de Planta */
+        .planta-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 11.5px;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 6px;
+            white-space: nowrap;
+        }
+
+        .planta-badge-reynosa {
+            background: #ecfdf5;
+            color: #065f46;
+            border: 1px solid #a7f3d0;
+        }
+
+        .planta-badge-monterrey {
+            background: #eff6ff;
+            color: #1e40af;
+            border: 1px solid #bfdbfe;
+        }
+
+        body.dark-theme .planta-badge-reynosa {
+            background: #064e3b;
+            color: #a7f3d0;
+            border-color: #047857;
+        }
+
+        body.dark-theme .planta-badge-monterrey {
+            background: #1e3a8a;
+            color: #bfdbfe;
+            border-color: #1d4ed8;
+        }
+
         /* Tabla de Auditoría / Logs */
         .log-table {
             width: 100%;
@@ -589,11 +652,13 @@
          ==================================================================== -->
     <header class="main-topbar">
         <div class="topbar-brand">
-            <div class="brand-logo-text">Nidec <span>All for dreams</span></div>
+            <div class="brand-logo-wrap" title="Nidec Motors">
+                <img src="{% static 'main/img/nidec_header_logo.png' %}" alt="Nidec" class="header-nidec-logo">
+            </div>
             <div class="brand-divider"></div>
             <div class="brand-titles">
                 <span class="brand-plant">MOTORES REYNOSA &bull; Control Calidad AQL</span>
-                <span class="brand-system">Consola de Seguridad y Control de Cuentas (RBAC)</span>
+                <span class="brand-system">Consola de Seguridad y Control de Usuarios</span>
             </div>
         </div>
 
@@ -633,7 +698,7 @@
             <div>
                 <span class="security-badge">
                     <span>🛡️</span>
-                    <span>Tablas Nativas: auth_user &bull; auth_group &bull; auth_permission</span>
+                    <span>Gestión Integral de Usuarios, Roles y Accesos</span>
                 </span>
             </div>
         </div>
@@ -670,14 +735,21 @@
                 <div class="stat-icon" style="background:#eff6ff; color:#1d4ed8;">🏷️</div>
                 <div>
                     <div class="stat-val">{{ grupos.count }}</div>
-                    <div class="stat-lbl">Roles en auth_group</div>
+                    <div class="stat-lbl">Roles Definidos</div>
                 </div>
             </div>
             <div class="stat-card">
                 <div class="stat-icon" style="background:#fef3c7; color:#b45309;">📜</div>
                 <div>
                     <div class="stat-val">{{ logs_recientes|length }}</div>
-                    <div class="stat-lbl">Logs en django_admin_log</div>
+                    <div class="stat-lbl">Registros de Auditoría</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon" style="background:#ecfdf5; color:#065f46;">🏭</div>
+                <div>
+                    <div class="stat-val"><span style="color:#059669;">{{ total_reynosa }}</span> / <span style="color:#2563eb;">{{ total_monterrey }}</span></div>
+                    <div class="stat-lbl">Plantas: Rey (10) / Mty (20)</div>
                 </div>
             </div>
         </div>
@@ -693,7 +765,7 @@
                     <h3 class="panel-title">
                         <span>➕</span> Registrar Nuevo Usuario AQL
                     </h3>
-                    <span style="font-size: 11px; color:#64748b;">(auth_user)</span>
+                    <span style="font-size: 12px; color:#64748b;">(Nuevo Registro)</span>
                 </div>
 
                 <div class="panel-body">
@@ -703,7 +775,7 @@
 
                         <!-- Campo NMC -->
                         <div class="form-field">
-                            <label for="id_crear_nmc">NMC (Número de Empleado / uNum) *</label>
+                            <label for="id_crear_nmc">NMC (Número de Empleado / Nómina) *</label>
                             <input 
                                 type="text" 
                                 name="nmc" 
@@ -737,28 +809,40 @@
                             <input type="password" name="password" id="id_crear_password" class="input-control" placeholder="Mínimo 8 caracteres" required>
                         </div>
 
-                        <!-- Selector de Rol (auth_group) -->
+                        <!-- Selector de Rol -->
                         <div class="form-field">
-                            <label for="id_crear_rol">Rol Base Predeterminado (auth_group)</label>
+                            <label for="id_crear_rol">Rol Base Asignado</label>
                             <select name="rol_id" id="id_crear_rol" class="select-control" onchange="actualizarCheckboxesPorRol(this.value)">
-                                <option value="">-- Personalizado (Checkboxes manuales) --</option>
+                                <option value="">-- Personalizado (Selección manual) --</option>
                                 {% for g in grupos %}
                                 <option value="{{ g.id }}">{{ g.name }}</option>
                                 {% endfor %}
                             </select>
                         </div>
 
-                        <!-- Matriz de Permisos Modulares por Checkboxes (auth_permission) -->
+                        <!-- Selector de Planta (Reynosa o Monterrey) -->
+                        <div class="form-field">
+                            <label for="id_crear_planta">Planta Asignada (Relación Recepción / Almacén) *</label>
+                            <select name="planta" id="id_crear_planta" class="select-control" required>
+                                <option value="10" selected>🏭 Planta 10 &bull; Nidec Reynosa</option>
+                                <option value="20">🏭 Planta 20 &bull; Embraco Monterrey</option>
+                            </select>
+                            <span style="display:block; font-size:11px; color:#64748b; margin-top:4px;">
+                                Define la vinculación con los números de parte de recepción (10 = Reynosa, 20 = Monterrey).
+                            </span>
+                        </div>
+
+                        <!-- Matriz de Permisos Modulares por Checkboxes -->
                         <div class="permissions-box">
                             <div class="permissions-box-title">
-                                <span>☑️</span> Módulos Habilitados (auth_permission)
+                                <span>☑️</span> Permisos de Módulos
                             </div>
 
                             <label class="checkbox-item" for="chk_recepcion">
                                 <input type="checkbox" name="perm_recepcion" id="chk_recepcion">
                                 <div>
                                     <span class="checkbox-label-title">Módulo 1: Recepción</span>
-                                    <span class="checkbox-label-desc">Carga masiva de archivos Excel, respaldo de lotes y asignación de prioridades de almacén.</span>
+                                    <span class="checkbox-label-desc">Carga de archivos Excel, registro de lotes y asignación de prioridades de almacén.</span>
                                 </div>
                             </label>
 
@@ -774,7 +858,7 @@
                                 <input type="checkbox" name="perm_principal" id="chk_principal" checked>
                                 <div>
                                     <span class="checkbox-label-title">Módulo 3: Adm. Números</span>
-                                    <span class="checkbox-label-desc">Catálogo de números de parte, especificaciones AQL C=0, planos técnicos PDF y Skip Lot.</span>
+                                    <span class="checkbox-label-desc">Catálogo de números de parte, especificaciones AQL C=0, planos técnicos y Skip Lot.</span>
                                 </div>
                             </label>
 
@@ -789,8 +873,8 @@
                             <label class="checkbox-item" for="chk_admin">
                                 <input type="checkbox" name="perm_admin" id="chk_admin">
                                 <div>
-                                    <span class="checkbox-label-title">Módulo 5: Gestión de Cuentas y Seguridad</span>
-                                    <span class="checkbox-label-desc">Permite administrar usuarios por NMC, perfiles de auditores y control de acceso RBAC.</span>
+                                    <span class="checkbox-label-title">Módulo 5: Gestión de Usuarios y Seguridad</span>
+                                    <span class="checkbox-label-desc">Permite administrar usuarios por NMC, perfiles de auditores y control de accesos.</span>
                                 </div>
                             </label>
                         </div>
@@ -825,7 +909,8 @@
                                 <tr>
                                     <th>NMC</th>
                                     <th>Nombre del Auditor</th>
-                                    <th>Rol (auth_group)</th>
+                                    <th>Planta</th>
+                                    <th>Rol Asignado</th>
                                     <th>Módulos Autorizados</th>
                                     <th>Estado</th>
                                     <th>Acciones</th>
@@ -841,6 +926,17 @@
                                         <strong>{{ u.obj.get_full_name|default:u.obj.username }}</strong>
                                         {% if u.obj.email %}
                                         <div style="font-size: 11px; color: #64748b;">{{ u.obj.email }}</div>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if u.planta_codigo == 10 %}
+                                        <span class="planta-badge planta-badge-reynosa" title="Planta 10 - Nidec Reynosa">
+                                            🏭 10 &bull; Reynosa
+                                        </span>
+                                        {% else %}
+                                        <span class="planta-badge planta-badge-monterrey" title="Planta 20 - Embraco Monterrey">
+                                            🏭 20 &bull; Monterrey
+                                        </span>
                                         {% endif %}
                                     </td>
                                     <td>
@@ -866,7 +962,7 @@
                                         {% endif %}
                                     </td>
                                     <td>
-                                        <div style="display: flex; gap: 6px;">
+                                        <div style="display: flex; gap: 6px; align-items: center;">
                                             <!-- Botón Editar Modal -->
                                             <button 
                                                 type="button" 
@@ -874,17 +970,18 @@
                                                 onclick="abrirModalEditar(
                                                     '{{ u.obj.id }}', 
                                                     '{{ u.obj.username }}', 
-                                                    '{{ u.obj.first_name }}', 
-                                                    '{{ u.obj.last_name }}', 
-                                                    '{{ u.obj.email }}', 
+                                                    '{{ u.obj.first_name|escapejs }}', 
+                                                    '{{ u.obj.last_name|escapejs }}', 
+                                                    '{{ u.obj.email|escapejs }}', 
                                                     '{{ u.rol_id|default:'' }}', 
                                                     {{ u.has_recepcion|yesno:'true,false' }}, 
                                                     {{ u.has_listado|yesno:'true,false' }}, 
                                                     {{ u.has_principal|yesno:'true,false' }}, 
                                                     {{ u.has_reportes|yesno:'true,false' }}, 
-                                                    {{ u.has_admin|yesno:'true,false' }}
+                                                    {{ u.has_admin|yesno:'true,false' }},
+                                                    '{{ u.planta_codigo }}'
                                                 )"
-                                                title="Editar permisos y datos"
+                                                title="Editar permisos, planta y datos"
                                             >
                                                 ✏️ Editar
                                             </button>
@@ -903,13 +1000,21 @@
                                                 </button>
                                                 {% endif %}
                                             </form>
+
+                                            <!-- Botón Eliminar Cuenta -->
+                                            <form method="POST" action="{% url 'main:eliminar_usuario' u.obj.id %}" style="display:inline;" onsubmit="return confirm('⚠️ ¿Está completamente seguro de ELIMINAR permanentemente la cuenta NMC {{ u.obj.username }} ({{ u.obj.get_full_name|default:u.obj.username }})?\n\nEsta acción no se puede deshacer.');">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn-action-sm btn-action-delete" title="Eliminar cuenta permanentemente">
+                                                    🗑️ Eliminar
+                                                </button>
+                                            </form>
                                             {% endif %}
                                         </div>
                                     </td>
                                 </tr>
                                 {% empty %}
                                 <tr>
-                                    <td colspan="6" style="text-align: center; padding: 30px; color: #64748b;">
+                                    <td colspan="7" style="text-align: center; padding: 30px; color: #64748b;">
                                         No hay usuarios registrados aún. Utilice el formulario lateral para dar de alta al primer auditor.
                                     </td>
                                 </tr>
@@ -919,11 +1024,11 @@
                     </div>
                 </div>
 
-                <!-- Historial de Trazabilidad (django_admin_log) -->
+                <!-- Historial de Trazabilidad -->
                 <div class="panel-card">
                     <div class="panel-card-header">
                         <h3 class="panel-title">
-                            <span>📜</span> Registro de Auditoría y Trazabilidad (django_admin_log)
+                            <span>📜</span> Registro de Auditoría y Trazabilidad
                         </h3>
                         <span style="font-size: 11px; color:#64748b;">Últimas acciones registradas</span>
                     </div>
@@ -959,7 +1064,7 @@
                                 {% empty %}
                                 <tr>
                                     <td colspan="5" style="text-align: center; padding: 20px; color: #64748b;">
-                                        No hay registros de auditoría en django_admin_log hasta el momento.
+                                        No hay registros de auditoría hasta el momento.
                                     </td>
                                 </tr>
                                 {% endfor %}
@@ -1014,19 +1119,31 @@
                     </div>
 
                     <div class="form-field">
-                        <label for="modal_rol_id">Rol Predeterminado (auth_group)</label>
+                        <label for="modal_rol_id">Rol Base Asignado</label>
                         <select name="rol_id" id="modal_rol_id" class="select-control" onchange="actualizarCheckboxesModalPorRol(this.value)">
-                            <option value="">-- Personalizado (Checkboxes manuales) --</option>
+                            <option value="">-- Personalizado (Selección manual) --</option>
                             {% for g in grupos %}
                             <option value="{{ g.id }}">{{ g.name }}</option>
                             {% endfor %}
                         </select>
                     </div>
 
+                    <!-- Planta Asignada (Reynosa o Monterrey) -->
+                    <div class="form-field">
+                        <label for="modal_planta">Planta Asignada (Relación Recepción / Almacén) *</label>
+                        <select name="planta" id="modal_planta" class="select-control" required>
+                            <option value="10">🏭 Planta 10 &bull; Nidec Reynosa</option>
+                            <option value="20">🏭 Planta 20 &bull; Embraco Monterrey</option>
+                        </select>
+                        <span style="display:block; font-size:11px; color:#64748b; margin-top:4px;">
+                            Define la vinculación con los números de parte de recepción (10 = Reynosa, 20 = Monterrey).
+                        </span>
+                    </div>
+
                     <!-- Checkboxes de Módulos Modal -->
                     <div class="permissions-box">
                         <div class="permissions-box-title">
-                            <span>☑️</span> Módulos Habilitados (auth_permission)
+                            <span>☑️</span> Permisos de Módulos
                         </div>
 
                         <label class="checkbox-item" for="modal_chk_recepcion">
@@ -1128,13 +1245,15 @@
             });
         });
 
-        function abrirModalEditar(id, nmc, firstName, lastName, email, rolId, hasRecepcion, hasListado, hasPrincipal, hasReportes, hasAdmin) {
+        function abrirModalEditar(id, nmc, firstName, lastName, email, rolId, hasRecepcion, hasListado, hasPrincipal, hasReportes, hasAdmin, plantaCodigo) {
             document.getElementById('modal_user_id').value = id;
             document.getElementById('modal_display_nmc').innerText = nmc;
             document.getElementById('modal_first_name').value = firstName;
             document.getElementById('modal_last_name').value = lastName;
             document.getElementById('modal_email').value = email;
             document.getElementById('modal_new_password').value = '';
+
+            document.getElementById('modal_planta').value = plantaCodigo || '10';
 
             document.getElementById('modal_chk_recepcion').checked = hasRecepcion;
             document.getElementById('modal_chk_listado').checked = hasListado;

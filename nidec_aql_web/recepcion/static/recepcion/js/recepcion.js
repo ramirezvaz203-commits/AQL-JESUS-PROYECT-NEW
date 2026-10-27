@@ -263,8 +263,8 @@ function enviarActualizacionAjax(elemento, apiUrl) {
     .catch(error => {
         elemento.classList.remove('guardando');
         if (dot) dot.classList.remove('guardando');
-        manejarErrorActualizacion(elemento, 'Error de conexión con el servidor.', textoEstado);
-        console.error('Error AJAX:', error);
+        manejarErrorActualizacion(elemento, 'No se pudo conectar con el sistema. Intente nuevamente.', textoEstado);
+        console.error('Error de red:', error);
     });
 }
 

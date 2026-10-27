@@ -5,6 +5,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Historial y Modificación de Dictámenes &bull; Nidec AQL</title>
+    <!-- Google Font Space Grotesk -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- Estilos Corporativos Nidec -->
     <link rel="stylesheet" href="{% static 'reportes/css/reportes.css' %}">
     <link rel="stylesheet" href="{% static 'reportes/css/registro_inspeccion.css' %}">
@@ -19,7 +23,9 @@
          ==================================================================== -->
     <header class="nidec-topbar">
         <div class="topbar-brand">
-            <div class="brand-logo">Nidec <span>All for dreams</span></div>
+            <div class="brand-logo-wrap" title="Nidec Motors">
+                <img src="{% static 'main/img/nidec_header_logo.png' %}" alt="Nidec" class="header-nidec-logo">
+            </div>
             <div class="brand-divider"></div>
             <div>
                 <h1 class="brand-title">MOTORES REYNOSA &bull; Control Calidad AQL</h1>
@@ -81,7 +87,7 @@
                     <span>Historial de Lotes Inspeccionados</span>
                 </h2>
                 <p class="page-subtitle">
-                    Registro de dictámenes, trazabilidad y corrección de estado (Aceptado / Rechazado) en base de datos.
+                    Registro de dictámenes, trazabilidad y corrección de estado (Aceptado / Rechazado).
                 </p>
             </div>
         </div>
@@ -465,7 +471,7 @@
                 <div class="modal-header-titles">
                     <h3>
                         <span>🖨️</span>
-                        <span>Impresión de Etiquetas Zebra ZPL</span>
+                        <span>Impresión de Etiquetas de Calidad</span>
                     </h3>
                     <p>Formato Oficial FIR-004 &bull; Aprobación para Producción</p>
                 </div>
@@ -508,8 +514,8 @@
                     <div class="seccion-impresora-izq">
                         <span class="icono">🖨️</span>
                         <div>
-                            <div class="seccion-impresora-titulo">Estación de Impresión Zebra ZPL</div>
-                            <div class="seccion-impresora-sub">Conectada a Red TCP/IP ({{ ip_impresora|default:"10.112.137.70" }}:{{ puerto_impresora|default:9100 }})</div>
+                            <div class="seccion-impresora-titulo">Estación de Impresión de Etiquetas</div>
+                            <div class="seccion-impresora-sub">Impresora en línea y lista para imprimir</div>
                         </div>
                     </div>
                     <span class="badge-formato-ok">✔ Formato Oficial</span>
@@ -826,7 +832,7 @@
                 btnGuardar.disabled = false;
                 btnGuardar.innerHTML = '<span>Guardar Cambios</span>';
                 console.error(err);
-                mostrarToast('Error de comunicación con el servidor: ' + err.message, 'error');
+                mostrarToast('No se pudo guardar la información. Intente nuevamente.', 'error');
             });
         }
 
@@ -905,7 +911,7 @@
 
             btnEjecutarPrint.disabled = true;
             const textoOriginal = btnEjecutarPrint.innerHTML;
-            btnEjecutarPrint.innerHTML = '<span>⏳ Enviando a Zebra...</span>';
+            btnEjecutarPrint.innerHTML = '<span>⏳ Enviando a impresión...</span>';
 
             if (alertaPrint) {
                 alertaPrint.style.display = 'none';
@@ -948,9 +954,9 @@
                 if (alertaPrint) {
                     alertaPrint.style.display = 'block';
                     alertaPrint.className = 'alerta-impresion-reporte error';
-                    alertaPrint.textContent = '✖ Error de comunicación con la impresora Zebra.';
+                    alertaPrint.textContent = '✖ Error de comunicación con la impresora de etiquetas.';
                 }
-                mostrarToast('Error de conexión con la impresora Zebra.', 'error');
+                mostrarToast('Error de conexión con la impresora de etiquetas.', 'error');
             });
         }
     </script>

@@ -95,7 +95,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 })
                 .catch(err => {
                     console.error("Error al buscar el dibujo:", err);
-                    alert("Error de conexión al consultar el servidor de planos.");
+                    alert("No fue posible cargar el plano técnico. Intente nuevamente.");
                 })
                 .finally(() => {
                     btnDibujo.disabled = false;
@@ -397,16 +397,16 @@ document.addEventListener('DOMContentLoaded', function () {
                         if (alertaImpresion) {
                             alertaImpresion.classList.remove('oculto');
                             alertaImpresion.className = 'alerta-impresion error';
-                            alertaImpresion.textContent = '✖ Error de comunicación con la impresora Zebra.';
+                            alertaImpresion.textContent = '✖ Error de comunicación con la impresora de etiquetas.';
                         }
                     });
             };
         }
 
-        // 5. Botón de Guardado Definitivo en Base de Datos
+        // 5. Botón de Guardado Definitivo
         btnFinal.onclick = function () {
             btnFinal.disabled = true;
-            btnFinal.innerHTML = `<span>⏳</span> Guardando en base de datos...`;
+            btnFinal.innerHTML = `<span>⏳</span> Guardando resultado de inspección...`;
 
             const formDataCierre = new FormData();
             formDataCierre.append('id_principal', idPrincipal);
@@ -438,7 +438,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     }
                 })
                 .catch(err => {
-                    alert("Error de conexión al persistir el registro.");
+                    alert("No se pudo guardar el registro. Intente nuevamente.");
                     btnFinal.disabled = false;
                 });
         };

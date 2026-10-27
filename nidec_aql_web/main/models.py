@@ -6,6 +6,9 @@ Modelos Core y Permisos del Sistema (RBAC)
 """
 
 from django.db import models
+from django.contrib.auth.models import User
+from django.db.models.signals import post_save
+from django.dispatch import receiver
 
 
 class ModuloPermisos(models.Model):
@@ -28,3 +31,55 @@ class ModuloPermisos(models.Model):
             ('acceso_reportes', 'Puede acceder al módulo de Reportes e Historial'),
             ('gestionar_cuentas', 'Puede administrar usuarios y roles del sistema'),
         ]
+
+
+class PerfilUsuario(models.Model):
+    """
+    Extensión del modelo de usuario nativo auth_user para vincular
+    la Planta asignada al empleado (10 = Reynosa, 20 = Monterrey).
+    Permite asociar y filtrar la operación con los números de parte de recepción.
+    """
+    PLANTA_REYNOSA = 10
+    PLANTA_MONTERREY = 20
+
+    PLANTA_CHOICES = [
+        (PLANTA_REYNOSA, 'Planta Reynosa (10)'),
+        (PLANTA_MONTERREY, 'Planta Monterrey (20)'),
+    ]
+
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name='perfil',
+        verbose_name='Usuario'
+    )
+    planta = models.IntegerField(
+        choices=PLANTA_CHOICES,
+        default=PLANTA_REYNOSA,
+        verbose_name='Planta Asignada',
+        help_text='10 = Planta Reynosa, 20 = Planta Monterrey'
+    )
+
+    class Meta:
+        db_table = 'tbl_usuario_perfil'
+        verbose_name = 'Perfil de Usuario'
+        verbose_name_plural = 'Perfiles de Usuario'
+
+    def __str__(self):
+        return f"{self.user.username} - {self.get_planta_display()}"
+
+    @property
+    def nombre_planta(self):
+        return 'Reynosa' if self.planta == self.PLANTA_REYNOSA else 'Monterrey'
+
+    @property
+    def codigo_planta_str(self):
+        return str(self.planta)
+
+
+@receiver(post_save, sender=User)
+def asegurar_perfil_usuario(sender, instance, created, **kwargs):
+    """Garantiza la existencia automática de perfil de planta al crear un usuario."""
+    if created:
+        PerfilUsuario.objects.get_or_create(user=instance)
+

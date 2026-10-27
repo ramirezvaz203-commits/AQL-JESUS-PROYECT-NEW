@@ -319,6 +319,13 @@ def panel_recepcion_view(request):
         f_item or f_fecha or f_proveedor or f_transaction or f_prioridad or f_tipo or f_recientes or busqueda_general
     )
 
+    # Planta por defecto según el perfil del usuario autenticado (Reynosa=10, Monterrey=20)
+    planta_usuario = 10
+    if request.user.is_authenticated:
+        perfil = getattr(request.user, 'perfil', None)
+        if perfil:
+            planta_usuario = perfil.planta
+
     # Limitamos la consulta a los primeros 200 registros filtrados para máxima fluidez
     registros = list(registros_qs[:200])
 
@@ -329,6 +336,7 @@ def panel_recepcion_view(request):
         'total_normales': total_normales,
         'total_reynosa': total_reynosa,
         'total_embraco': total_embraco,
+        'planta_usuario': planta_usuario,
         'f_item': f_item,
         'f_fecha': f_fecha,
         'f_proveedor': f_proveedor,
