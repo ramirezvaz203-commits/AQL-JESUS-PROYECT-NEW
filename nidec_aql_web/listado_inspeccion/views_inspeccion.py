@@ -20,7 +20,12 @@ from listado_inspeccion.models import (
     tblrec_partprov,
     tblrec_caracteristicas,
 )
-from listado_inspeccion.utils import obtener_muestra_aql, buscar_archivo_dibujo
+from listado_inspeccion.utils import (
+    obtener_muestra_aql,
+    buscar_archivo_dibujo,
+    calcular_ppm_y_porcentaje,
+    calcular_metricas_rechazo,
+)
 from listado_inspeccion.views_impresion import enviar_etiqueta_zebra, imprimir_etiqueta_ajax
 from reportes.models import RegistroInspeccion
 
@@ -90,6 +95,12 @@ def inspeccion_view(request, id_principal):
     muestra_medible = obtener_muestra_aql(cantidad_lote_confirmada, aql_medible_nivel)
     muestra_visual = obtener_muestra_aql(cantidad_lote_confirmada, aql_visual_nivel)
 
+    # 5.1 Evaluación de Skip-Lot (ISO 2859-3)
+    resultado_skiplot = None
+    if partprov and partprov.skip_lot_habilitado:
+        from adm_numeros.services_skiplot import evaluar_lote_skiplot
+        resultado_skiplot = evaluar_lote_skiplot(partprov, cantidad_lote=cantidad_lote_confirmada)
+
     # 6. Obtener características normalizadas del Número de Parte (tblrec_caracteristicas)
     caracteristicas_lista = tblrec_caracteristicas.objects.filter(num_parte=num_parte).order_by('id_caracteristica')
 
@@ -118,15 +129,40 @@ def inspeccion_view(request, id_principal):
 
     dictamen_previo = None
     if dictamen_concluido:
+        metricas_ppm = calcular_metricas_rechazo(
+            malos_medibles=malos_medibles_previos,
+            muestra_medible=muestra_medible,
+            malos_visuales=malos_visuales_previos,
+            muestra_visual=muestra_visual,
+            decimales=2
+        )
         dictamen_previo = {
             'concluido': True,
             'veredicto': veredicto_previo,
             'malos_medibles': malos_medibles_previos,
             'malos_visuales': malos_visuales_previos,
             'total_defectos': total_defectos_previo,
+            'muestra_medible': muestra_medible,
+            'muestra_visual': muestra_visual,
             'lote': lote_guardado,
-            'uom': uom_guardado
+            'uom': uom_guardado,
+            **metricas_ppm
         }
+
+    # 7.1 Persistencia ante recarga (F5) para modal Skip-Lot si ya estaba en curso
+    if resultado_skiplot and resultado_skiplot.get('decision') == 'SALTAR':
+        str_id = str(id_principal)
+        inspecciones = request.session.get('inspecciones_proceso', {})
+        datos_sesion_sk = inspecciones.get(str_id, {})
+        skiplot_descartado = datos_sesion_sk.get('skiplot_descartado', False)
+        lote_cand = (item_cola.lote_capturado if item_cola else '') or datos_sesion_sk.get('lote', '') or lote_guardado
+        uom_cand = (item_cola.uom_capturado if item_cola else '') or datos_sesion_sk.get('uom', '') or uom_guardado
+
+        if not skiplot_descartado and not dictamen_concluido:
+            if lote_cand or datos_sesion_sk.get('skiplot_activo'):
+                resultado_skiplot['recuperado'] = True
+                resultado_skiplot['lote'] = lote_cand
+                resultado_skiplot['uom'] = uom_cand
 
     # 8. Preparar contexto para la plantilla
     context = {
@@ -154,7 +190,8 @@ def inspeccion_view(request, id_principal):
         'lote_guardado': lote_guardado,
         'uom_guardado': uom_guardado,
         'caracteristicas_evaluadas': caracteristicas_evaluadas,
-        'dictamen_previo': dictamen_previo
+        'dictamen_previo': dictamen_previo,
+        'resultado_skiplot': resultado_skiplot
     }
     
     return render(request, 'listado_inspeccion/inspeccion.html', context)
@@ -413,6 +450,41 @@ def dictamen_final_ajax(request):
     
     # REGLA DE NEGOCIO C=0: 1 defecto o más = RECHAZADO
     estado = "RECHAZADO" if total_malos > 0 else "ACEPTADO"
+
+    # Obtener tamaños de muestra AQL para cálculo de PPMs
+    try:
+        muestra_med = int(request.POST.get('muestra_medible', 0))
+    except (ValueError, TypeError):
+        muestra_med = 0
+
+    try:
+        muestra_vis = int(request.POST.get('muestra_visual', 0))
+    except (ValueError, TypeError):
+        muestra_vis = 0
+
+    # Fallback si no vinieron en POST
+    if muestra_med <= 0 or muestra_vis <= 0:
+        registro_base = MaterialInspec.objects.filter(id=id_principal).first()
+        if registro_base:
+            num_parte = (registro_base.Item or '').strip()
+            proveedor_actual = (registro_base.Supplier or '').strip()
+            partprov = tblrec_partprov.objects.filter(num_parte=num_parte, proveedor=proveedor_actual).first()
+            if not partprov:
+                partprov = tblrec_partprov.objects.filter(num_parte=num_parte).first()
+            cantidad_lote = (item_cola.cantidad_confirmada if item_cola else 0) or registro_base.qty or 0
+            if partprov:
+                if muestra_med <= 0 and partprov.aql_actual_medible is not None:
+                    muestra_med = obtener_muestra_aql(cantidad_lote, partprov.aql_actual_medible)
+                if muestra_vis <= 0 and partprov.aql_actual_visual is not None:
+                    muestra_vis = obtener_muestra_aql(cantidad_lote, partprov.aql_actual_visual)
+
+    metricas_ppm = calcular_metricas_rechazo(
+        malos_medibles=malos_med,
+        muestra_medible=muestra_med,
+        malos_visuales=malos_vis,
+        muestra_visual=muestra_vis,
+        decimales=2
+    )
     
     if item_cola:
         item_cola.dictamen_concluido = True
@@ -427,6 +499,9 @@ def dictamen_final_ajax(request):
     datos_lote['dictamen_concluido'] = True
     datos_lote['veredicto'] = estado
     datos_lote['total_defectos'] = total_malos
+    datos_lote['muestra_medible'] = muestra_med
+    datos_lote['muestra_visual'] = muestra_vis
+    datos_lote.update(metricas_ppm)
     if lote:
         datos_lote['lote'] = lote
     if uom:
@@ -441,8 +516,11 @@ def dictamen_final_ajax(request):
         'total_defectos': total_malos,
         'malos_medibles': malos_med,
         'malos_visuales': malos_vis,
+        'muestra_medible': muestra_med,
+        'muestra_visual': muestra_vis,
         'lote': (item_cola.lote_capturado if item_cola else '') or datos_lote.get('lote', ''),
-        'uom': (item_cola.uom_capturado if item_cola else '') or datos_lote.get('uom', '')
+        'uom': (item_cola.uom_capturado if item_cola else '') or datos_lote.get('uom', ''),
+        **metricas_ppm
     })
 
 
@@ -499,7 +577,8 @@ def guardar_cierre_lote_ajax(request):
     if comentarios:
         descripcion_final = comentarios[:50]
     else:
-        descripcion_final = "SKIPLOT" if (partprov and partprov.skiplot_habilitado) else ""
+        es_skip = bool(partprov and (partprov.skip_lot_habilitado or partprov.skiplot_habilitado))
+        descripcion_final = "SKIPLOT" if es_skip else ""
 
     # Identificar inspector en turno
     user = getattr(request, 'user', None)
@@ -511,11 +590,30 @@ def guardar_cierre_lote_ajax(request):
     else:
         inspector_nombre = 'Auditor'
 
-    # Insertar en tblrec_registros con campos numéricos sanitizados
+    # Recuperar datos acumulados de cola y sesión para persistir información íntegra
+    item_cola = ColaInspeccion.objects.filter(
+        Q(material_id=id_principal) | Q(material_id_orig=id_principal)
+    ).first()
+
+    str_id = str(id_principal)
+    datos_sesion = request.session.get('inspecciones_proceso', {}).get(str_id, {})
+
+    cant_lote_val = str((item_cola.cantidad_confirmada if item_cola and item_cola.cantidad_confirmada else 0) or (registro_base.qty if registro_base else 0) or 0)
+    uom_val = str((item_cola.uom_capturado if item_cola and item_cola.uom_capturado else '') or (registro_base.UOm if registro_base else '') or 'Each')
+    aql_med_val = str(partprov.aql_actual_medible if partprov and partprov.aql_actual_medible is not None else (partprov.aql_orig_medible if partprov else '1.0'))
+    aql_vis_val = str(partprov.aql_actual_visual if partprov and partprov.aql_actual_visual is not None else (partprov.aql_orig_visual if partprov else '1.0'))
+    ppm_med = str(datos_sesion.get('ppm_medibles_str') or datos_sesion.get('ppm_medibles') or '0.00 PPM')
+    ppm_tot = str(datos_sesion.get('ppm_totales_str') or datos_sesion.get('ppm_totales') or '0.00 PPM')
+    m_med = parse_int_or_none(request.POST.get('muestra_medible')) or datos_sesion.get('muestra_medible')
+    m_vis = parse_int_or_none(request.POST.get('muestra_visual')) or datos_sesion.get('muestra_visual')
+    f_manuf = getattr(registro_base, 'DateT', None) or getattr(registro_base, 'Fecha', None) or datetime.now()
+
+    # Insertar en tblrec_registros con campos numéricos sanitizados e información acumulada completa
     try:
         nuevo_registro = RegistroInspeccion.objects.create(
             fecha=datetime.now().strftime('%Y-%m-%d'),
             hora_inspeccion=datetime.now().strftime('%H:%M:%S'),
+            fecha_manufactura=f_manuf,
             num_or=parse_int_or_none(num_or),
             num_desviacion=parse_int_or_none(num_desviacion),
             num_scar=parse_int_or_none(num_scar),
@@ -525,8 +623,29 @@ def guardar_cierre_lote_ajax(request):
             proveedor=proveedor_item[:50],
             componente=componente_item[:255],
             estado=(estado or 'ACEPTADO')[:50],
-            num_parte=numero_parte_inspeccionado[:255]
+            num_parte=numero_parte_inspeccionado[:255],
+            cantidad_lote=cant_lote_val[:53],
+            tipo_lote=uom_val[:50],
+            aql_medible=aql_med_val[:53],
+            aql_visual=aql_vis_val[:53],
+            muestra_medible=m_med,
+            muestra_visual=m_vis,
+            ppms_medibles=ppm_med[:50],
+            ppms_totales=ppm_tot[:50],
         )
+
+        # Actualización del motor dinámico Skip-Lot (ISO 2859-3)
+        if partprov:
+            from adm_numeros.services_skiplot import procesar_resultado_inspeccion
+            cantidad_lote_total = (registro_base.qty if registro_base else 0)
+            aql_evaluado = partprov.aql_actual_visual or partprov.aql_actual_medible or 1.0
+            muestra_piezas_n = obtener_muestra_aql(cantidad_lote_total, aql_evaluado)
+            es_aprobado = (nuevo_registro.estado or '').strip().upper() == 'ACEPTADO'
+            procesar_resultado_inspeccion(
+                partprov=partprov,
+                aprobado=es_aprobado,
+                piezas_auditadas=muestra_piezas_n
+            )
 
         # Trazabilidad nativa en django_admin_log
         if user and getattr(user, 'is_authenticated', False):
@@ -627,4 +746,210 @@ def ver_dibujo_pdf_view(request):
         return response
     except Exception as e:
         raise Http404(f"Error al abrir el archivo de dibujo: {e}")
+
+
+@login_required(login_url='main:login')
+@permiso_modulo_requerido('acceso_listado')
+def evaluar_skiplot_lote_ajax(request):
+    """
+    Evalúa en tiempo real si el lote ingresado con su UOM califica para salteo
+    probabilístico Skip-Lot (ISO 2859-3) o si debe continuar a inspección física C=0.
+    """
+    id_principal = request.POST.get('id_principal') or request.GET.get('id_principal')
+    lote = (request.POST.get('lote') or request.GET.get('lote') or '').strip()
+    uom = (request.POST.get('uom') or request.GET.get('uom') or '').strip()
+
+    registro_base = MaterialInspec.objects.filter(id=id_principal).first()
+    item_cola = ColaInspeccion.objects.filter(
+        Q(material_id=id_principal) | Q(material_id_orig=id_principal)
+    ).first()
+
+    if not registro_base and item_cola:
+        registro_base = item_cola.material or MaterialInspec.objects.filter(id=item_cola.material_id_orig).first()
+
+    if not registro_base and not item_cola:
+        return JsonResponse({'status': 'error', 'message': 'Material no encontrado'}, status=404)
+
+    num_parte = ((registro_base.Item if registro_base else item_cola.num_parte) or '').strip()
+    proveedor = ((registro_base.Supplier if registro_base else '') or '').strip()
+    cantidad_lote = (item_cola.cantidad_confirmada if item_cola and item_cola.cantidad_confirmada else (registro_base.qty if registro_base else 0)) or 0
+
+    # Persistir preliminarmente lote y UOM en la cola y sesión si se suministraron
+    if item_cola and (lote or uom):
+        cambios = []
+        if lote and item_cola.lote_capturado != lote:
+            item_cola.lote_capturado = lote
+            cambios.append('lote_capturado')
+        if uom and item_cola.uom_capturado != uom:
+            item_cola.uom_capturado = uom
+            cambios.append('uom_capturado')
+        if cambios:
+            item_cola.save(update_fields=cambios)
+
+    session = getattr(request, 'session', None)
+    if session is not None and (lote or uom):
+        inspecciones = session.setdefault('inspecciones_proceso', {})
+        str_id = str(id_principal)
+        datos_lote = inspecciones.setdefault(str_id, {})
+        if lote:
+            datos_lote['lote'] = lote
+        if uom:
+            datos_lote['uom'] = uom
+        if hasattr(session, 'modified'):
+            session.modified = True
+
+    partprov = tblrec_partprov.objects.filter(num_parte=num_parte, proveedor=proveedor).first()
+    if not partprov:
+        partprov = tblrec_partprov.objects.filter(num_parte=num_parte, proveedor__iexact=proveedor).first()
+    if not partprov:
+        partprov = tblrec_partprov.objects.filter(num_parte=num_parte).first()
+
+    if not partprov or not partprov.skip_lot_habilitado:
+        return JsonResponse({
+            'status': 'success',
+            'es_skiplot': False,
+            'decision': 'INSPECCIONAR',
+            'auditoria_sorpresa': False,
+            'estado_skiplot': partprov.estado_skiplot if partprov else 'CALIFICANDO',
+            'motivo': 'Skip-Lot deshabilitado o no configurado para este material.'
+        })
+
+    from adm_numeros.services_skiplot import evaluar_lote_skiplot
+    resultado = evaluar_lote_skiplot(partprov, cantidad_lote=cantidad_lote)
+
+    # Persistir en sesión para recuperación ante recargas accidentales (F5)
+    if session is not None:
+        inspecciones = session.setdefault('inspecciones_proceso', {})
+        str_id = str(id_principal)
+        datos_lote = inspecciones.setdefault(str_id, {})
+        if lote:
+            datos_lote['lote'] = lote
+        if uom:
+            datos_lote['uom'] = uom
+        if resultado.get('decision') == 'SALTAR':
+            datos_lote['skiplot_activo'] = True
+            datos_lote['skiplot_descartado'] = False
+        if hasattr(session, 'modified'):
+            session.modified = True
+
+    return JsonResponse({
+        'status': 'success',
+        'es_skiplot': (resultado.get('decision') == 'SALTAR'),
+        'decision': resultado.get('decision'),
+        'auditoria_sorpresa': resultado.get('auditoria_sorpresa', False),
+        'estado_skiplot': resultado.get('estado_skiplot', 'CALIFICANDO'),
+        'motivo': resultado.get('motivo', ''),
+        'num_parte': num_parte,
+        'proveedor': proveedor or partprov.proveedor,
+        'cantidad_lote': cantidad_lote,
+        'lote': lote,
+        'uom': uom,
+    })
+
+
+@login_required(login_url='main:login')
+@permiso_modulo_requerido('acceso_listado')
+def descartar_skiplot_ajax(request):
+    """
+    Registra que el auditor decidió descartar el salteo Skip-Lot voluntariamente
+    para auditar de forma manual, evitando que el modal vuelva a reaparecer ante F5.
+    """
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'message': 'Método no permitido'}, status=405)
+
+    id_principal = request.POST.get('id_principal')
+    session = getattr(request, 'session', None)
+    if session is not None and id_principal:
+        inspecciones = session.setdefault('inspecciones_proceso', {})
+        str_id = str(id_principal)
+        datos_lote = inspecciones.setdefault(str_id, {})
+        datos_lote['skiplot_descartado'] = True
+        datos_lote['skiplot_activo'] = False
+        if hasattr(session, 'modified'):
+            session.modified = True
+
+    return JsonResponse({'status': 'success', 'descartado': True})
+
+
+@login_required(login_url='main:login')
+@permiso_modulo_requerido('acceso_listado')
+def aprobar_skiplot_lote_ajax(request):
+    """
+    Ejecuta la aprobación inmediata a inventario del lote que calificó como SALTAR
+    según la norma ISO 2859-3:
+    - Genera RegistroInspeccion como ACEPTADO con descripción SKIPLOT.
+    - Remueve el material de ColaInspeccion y MaterialInspec.
+    - Registra trazabilidad en django_admin_log.
+    - Redirige a la cola de prioridades.
+    """
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'message': 'Método no permitido'}, status=405)
+
+    id_principal = request.POST.get('id_principal')
+    lote = (request.POST.get('lote') or '').strip()
+    uom = (request.POST.get('uom') or '').strip()
+
+    registro_base = MaterialInspec.objects.filter(id=id_principal).first()
+    item_cola = ColaInspeccion.objects.filter(
+        Q(material_id=id_principal) | Q(material_id_orig=id_principal)
+    ).first()
+
+    if not registro_base and item_cola:
+        registro_base = item_cola.material or MaterialInspec.objects.filter(id=item_cola.material_id_orig).first()
+
+    if not registro_base and not item_cola:
+        return JsonResponse({'status': 'error', 'message': f'No se encontró el registro de material #{id_principal}.'}, status=404)
+
+    num_parte = ((registro_base.Item if registro_base else item_cola.num_parte) or '').strip()
+    proveedor = ((registro_base.Supplier if registro_base else '') or '').strip()
+
+    partprov = tblrec_partprov.objects.filter(num_parte=num_parte, proveedor=proveedor).first()
+    if not partprov:
+        partprov = tblrec_partprov.objects.filter(num_parte=num_parte, proveedor__iexact=proveedor).first()
+    if not partprov:
+        partprov = tblrec_partprov.objects.filter(num_parte=num_parte).first()
+
+    if not partprov:
+        return JsonResponse({'status': 'error', 'message': 'No se encontró relación parte-proveedor.'}, status=404)
+
+    from adm_numeros.services_skiplot import procesar_salteo_automatico
+    inspector_nombre = request.user.username if request.user.is_authenticated else 'Sistema Skip-Lot (ISO 2859-3)'
+
+    try:
+        nuevo_registro = procesar_salteo_automatico(
+            partprov=partprov,
+            material_inspec=registro_base or item_cola,
+            lote_str=lote or "0",
+            inspector_nombre=inspector_nombre,
+            usuario_django=request.user,
+            id_material=id_principal
+        )
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return JsonResponse({
+            'status': 'error',
+            'message': f'Error al registrar en base de datos: {str(e)}'
+        }, status=500)
+
+    # Limpiar sesiones temporales si existían
+    session = getattr(request, 'session', None)
+    if session and hasattr(session, '__contains__'):
+        if 'items_auditados' in session and str(id_principal) in session['items_auditados']:
+            del session['items_auditados'][str(id_principal)]
+        if 'inspecciones_proceso' in session and str(id_principal) in session['inspecciones_proceso']:
+            del session['inspecciones_proceso'][str(id_principal)]
+        session.modified = True
+
+    messages.success(
+        request,
+        f"Lote {lote} ({num_parte}) liberado y aprobado automáticamente a inventario disponible por regla Skip-Lot (ISO 2859-3)."
+    )
+
+    return JsonResponse({
+        'status': 'success',
+        'message': f'Lote {lote} aprobado y liberado exitosamente.',
+        'url_redireccion': reverse('listado_inspeccion:prioridades'),
+    })
+
 

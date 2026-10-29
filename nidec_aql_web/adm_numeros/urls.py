@@ -15,6 +15,7 @@ urlpatterns = [
     path('api/herramientas/', views.api_get_herramientas, name='api_get_herramientas'),
     path('api/guardar-np/', views.api_guardar_np, name='api_guardar_np'),
     path('api/eliminar-np/', views.api_eliminar_np, name='api_eliminar_np'),
+    path('api/evaluar-skiplot/', views.api_evaluar_lote_skiplot, name='api_evaluar_lote_skiplot'),
 
     # Aliases retrocompatibles con prefijo administrar-numeros-parte
     path('administrar-numeros-parte/api/nps/', views.api_get_nps),
@@ -23,5 +24,6 @@ urlpatterns = [
     path('administrar-numeros-parte/api/herramientas/', views.api_get_herramientas),
     path('administrar-numeros-parte/api/guardar-np/', views.api_guardar_np),
     path('administrar-numeros-parte/api/eliminar-np/', views.api_eliminar_np),
+    path('administrar-numeros-parte/api/evaluar-skiplot/', views.api_evaluar_lote_skiplot),
 ]
 

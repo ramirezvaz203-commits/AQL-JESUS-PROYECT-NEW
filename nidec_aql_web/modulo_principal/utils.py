@@ -135,3 +135,98 @@ def buscar_archivo_dibujo(num_parte, ruta_directorio):
     # Registrar fallo en caché y retornar de inmediato sin perder tiempo
     _CACHE_DIBUJOS[cache_key] = (None, ahora)
     return None
+
+
+# =========================================================================
+# CÁLCULO DE PARTES POR MILLÓN (PPM) Y PORCENTAJE DE RECHAZO AQL C=0
+# =========================================================================
+
+def calcular_ppm_y_porcentaje(defectos, tamano_muestra, decimales=2):
+    """
+    Calcula las Partes Por Millón (PPM) y el porcentaje de defectos encontrados
+    en una muestra AQL inspeccionada, proyectados a un volumen de un millón de unidades.
+
+    Paso 1: Se toma la cantidad de piezas defectuosas detectadas durante la inspección.
+    Paso 2: Se divide esta cantidad entre el tamaño de la muestra requerida por el AQL
+            (no entre la cantidad total del lote). Proporción = defectos / tamano_muestra.
+    Paso 3: Este valor se multiplica por 1,000,000 (PPM).
+    Paso 4: En paralelo, se calcula el porcentaje multiplicando la proporción por 100.
+    
+    Parámetros:
+        defectos (int|float): Cantidad de piezas defectuosas detectadas.
+        tamano_muestra (int|float): Tamaño de la muestra según tabla militar AQL C=0.
+        decimales (int): Cantidad de decimales a redondear (por defecto 2).
+
+    Retorna:
+        tuple (float, float): (ppm, porcentaje) redondeados.
+    """
+    try:
+        cant_defectos = float(defectos or 0)
+        muestra = float(tamano_muestra or 0)
+    except (ValueError, TypeError):
+        return 0.0, 0.0
+
+    if muestra <= 0 or cant_defectos <= 0:
+        return 0.0, 0.0
+
+    proporcion = cant_defectos / muestra
+    ppm = proporcion * 1_000_000.0
+    porcentaje = proporcion * 100.0
+
+    return round(ppm, decimales), round(porcentaje, decimales)
+
+
+def calcular_metricas_rechazo(malos_medibles, muestra_medible, malos_visuales, muestra_visual, decimales=2):
+    """
+    Calcula las métricas completas de Partes Por Millón (PPM) y porcentajes de
+    rechazo para el dictamen final de inspección:
+      - PPMs medibles y su porcentaje
+      - PPMs visuales y su porcentaje
+      - PPMs totales y su porcentaje acumulado
+      - Muestras y cantidades de defectos
+    
+    PPMs Totales se proyecta sumando las tasas de defectos encontradas en las muestras:
+    ppm_total = ppm_medible + ppm_visual (o cálculo proporcional según corresponda).
+    """
+    ppm_med, pct_med = calcular_ppm_y_porcentaje(malos_medibles, muestra_medible, decimales)
+    ppm_vis, pct_vis = calcular_ppm_y_porcentaje(malos_visuales, muestra_visual, decimales)
+
+    ppm_tot = round(ppm_med + ppm_vis, decimales)
+    pct_tot = round(pct_med + pct_vis, decimales)
+
+    try:
+        med_def = int(malos_medibles or 0)
+    except (ValueError, TypeError):
+        med_def = 0
+
+    try:
+        vis_def = int(malos_visuales or 0)
+    except (ValueError, TypeError):
+        vis_def = 0
+
+    try:
+        med_mue = int(muestra_medible or 0)
+    except (ValueError, TypeError):
+        med_mue = 0
+
+    try:
+        vis_mue = int(muestra_visual or 0)
+    except (ValueError, TypeError):
+        vis_mue = 0
+
+    return {
+        'ppm_medible': ppm_med,
+        'pct_medible': pct_med,
+        'porcentaje_medible': pct_med,
+        'ppm_visual': ppm_vis,
+        'pct_visual': pct_vis,
+        'porcentaje_visual': pct_vis,
+        'ppm_total': ppm_tot,
+        'pct_total': pct_tot,
+        'porcentaje_total': pct_tot,
+        'malos_medibles': med_def,
+        'malos_visuales': vis_def,
+        'total_defectos': med_def + vis_def,
+        'muestra_medible': med_mue,
+        'muestra_visual': vis_mue,
+    }

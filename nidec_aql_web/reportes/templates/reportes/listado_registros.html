@@ -29,7 +29,7 @@
             <div class="brand-divider"></div>
             <div>
                 <h1 class="brand-title">MOTORES REYNOSA &bull; Control Calidad AQL</h1>
-                <p class="brand-subtitle">Historial de Lotes Inspeccionados y Modificación de Dictámenes</p>
+                <p class="brand-subtitle">Historial de Lotes Inspeccionados y Trazabilidad Operativa</p>
             </div>
         </div>
 
@@ -100,7 +100,13 @@
                 <div class="kpi-info">
                     <span class="kpi-label">Total Inspecciones</span>
                     <span class="kpi-value">{{ total_registros }}</span>
-                    <span class="kpi-desc">Lotes concluidos en historial</span>
+                    <span class="kpi-desc">
+                        {% if hay_filtros_activos %}
+                            Filtrados: <strong>{{ total_filtrados }}</strong> registros
+                        {% else %}
+                            Lotes concluidos en historial
+                        {% endif %}
+                    </span>
                 </div>
                 <div class="kpi-icon">📋</div>
             </div>
@@ -134,49 +140,130 @@
         </section>
 
         <!-- ================================================================
-             4. FORMULARIO DE BÚSQUEDA Y FILTROS
+             4. FORMULARIO DE BÚSQUEDA Y FILTROS AVANZADOS
              ================================================================ -->
         <section class="card-filter">
-            <form method="GET" class="filter-grid" id="formFiltros">
-                <div class="filter-group">
-                    <label for="filtroLote">Lote:</label>
-                    <input type="text" id="filtroLote" name="lote" value="{{ f_lote }}" class="filter-control" placeholder="Ej. 012021">
+            <form method="GET" class="filter-form-wrap" id="formFiltros">
+                <!-- Parámetro de paginación oculto -->
+                <input type="hidden" name="per_page" id="inputHiddenPerPage" value="{{ per_page }}">
+
+                <div class="filter-grid-avanzado">
+                    <!-- 1. Lote -->
+                    <div class="filter-group">
+                        <label for="filtroLote">Lote:</label>
+                        <input type="text" id="filtroLote" name="lote" value="{{ f_lote }}" class="filter-control" placeholder="Buscar lote...">
+                    </div>
+
+                    <!-- 2. Número de Parte (Desplegable dinámico de la BD) -->
+                    <div class="filter-group">
+                        <label for="filtroParte">Número de Parte:</label>
+                        <select id="filtroParte" name="num_parte" class="filter-control select-filtro">
+                            <option value="">-- Todos los Números de Parte --</option>
+                            {% for p in lista_partes %}
+                                <option value="{{ p }}" {% if f_parte == p %}selected{% endif %}>{{ p }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <!-- 3. Proveedor (Desplegable dinámico de la BD) -->
+                    <div class="filter-group">
+                        <label for="filtroProveedor">Proveedor:</label>
+                        <select id="filtroProveedor" name="proveedor" class="filter-control select-filtro">
+                            <option value="">-- Todos los Proveedores --</option>
+                            {% for prov in lista_proveedores %}
+                                <option value="{{ prov }}" {% if f_proveedor == prov %}selected{% endif %}>{{ prov }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <!-- 4. Auditor / Inspector (Desplegable dinámico de la BD) -->
+                    <div class="filter-group">
+                        <label for="filtroInspector">Auditor / Inspector:</label>
+                        <select id="filtroInspector" name="inspector" class="filter-control select-filtro">
+                            <option value="">-- Todos los Auditores --</option>
+                            {% for insp in lista_inspectores %}
+                                <option value="{{ insp }}" {% if f_inspector == insp %}selected{% endif %}>{{ insp }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <!-- 5. Estado Dictamen -->
+                    <div class="filter-group">
+                        <label for="filtroEstado">Estado Dictamen:</label>
+                        <select id="filtroEstado" name="estado" class="filter-control select-filtro">
+                            <option value="">-- Todos los Estados --</option>
+                            <option value="ACEPTADO" {% if f_estado|upper == 'ACEPTADO' %}selected{% endif %}>ACEPTADO / APROBADO</option>
+                            <option value="RECHAZADO" {% if f_estado|upper == 'RECHAZADO' %}selected{% endif %}>RECHAZADO</option>
+                        </select>
+                    </div>
+
+                    <!-- 6. Desviación de Calidad -->
+                    <div class="filter-group">
+                        <label for="filtroDesviacion">Desviación:</label>
+                        <select id="filtroDesviacion" name="desviacion" class="filter-control select-filtro">
+                            <option value="">-- Todas --</option>
+                            <option value="con" {% if f_desviacion == 'con' %}selected{% endif %}>Con Desviación</option>
+                            <option value="sin" {% if f_desviacion == 'sin' %}selected{% endif %}>Sin Desviación</option>
+                        </select>
+                    </div>
+
+                    <!-- 7. Fecha Desde -->
+                    <div class="filter-group">
+                        <label for="filtroFechaDesde">Fecha Desde:</label>
+                        <input type="date" id="filtroFechaDesde" name="fecha_desde" value="{{ f_fecha_desde }}" class="filter-control">
+                    </div>
+
+                    <!-- 8. Fecha Hasta -->
+                    <div class="filter-group">
+                        <label for="filtroFechaHasta">Fecha Hasta:</label>
+                        <input type="date" id="filtroFechaHasta" name="fecha_hasta" value="{{ f_fecha_hasta }}" class="filter-control">
+                    </div>
                 </div>
 
-                <div class="filter-group">
-                    <label for="filtroParte">Número de Parte:</label>
-                    <input type="text" id="filtroParte" name="num_parte" value="{{ f_parte }}" class="filter-control" placeholder="Ej. X657836...">
-                </div>
+                <!-- Botonera de Acciones de Filtrado y Exportación -->
+                <div class="filter-toolbar">
+                    <div class="filter-toolbar-left">
+                        {% if hay_filtros_activos %}
+                            <span class="badge-filtro-activo">
+                                <span>⚡ Filtros aplicados</span>
+                                <span class="badge-filtro-count">({{ total_filtrados }} resultados)</span>
+                            </span>
+                        {% endif %}
+                    </div>
 
-                <div class="filter-group">
-                    <label for="filtroInspector">Auditor / Inspector:</label>
-                    <input type="text" id="filtroInspector" name="inspector" value="{{ f_inspector }}" class="filter-control" placeholder="Nombre inspector">
-                </div>
+                    <div class="filter-toolbar-right">
+                        <!-- Botón Filtrar -->
+                        <button type="submit" class="btn-filter" title="Aplicar filtros de búsqueda">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+                            </svg>
+                            Filtrar
+                        </button>
 
-                <div class="filter-group">
-                    <label for="filtroOr">Núm. OR:</label>
-                    <input type="text" id="filtroOr" name="num_or" value="{{ f_or }}" class="filter-control" placeholder="Núm. de OR">
-                </div>
+                        <!-- Botón Limpiar -->
+                        <a href="{% url 'reportes:listado' %}" class="btn-clear" title="Restablecer todos los filtros">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="18"></line>
+                            </svg>
+                            Limpiar
+                        </a>
 
-                <div class="filter-group">
-                    <label for="filtroEstado">Estado Dictamen:</label>
-                    <select id="filtroEstado" name="estado" class="filter-control">
-                        <option value="">-- Todos los Estados --</option>
-                        <option value="ACEPTADO" {% if f_estado|upper == 'ACEPTADO' %}selected{% endif %}>ACEPTADO / APROBADO</option>
-                        <option value="RECHAZADO" {% if f_estado|upper == 'RECHAZADO' %}selected{% endif %}>RECHAZADO</option>
-                    </select>
-                </div>
-
-                <div class="filter-actions">
-                    <button type="submit" class="btn-filter" title="Aplicar filtros de búsqueda">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                            <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
-                        </svg>
-                        Filtrar
-                    </button>
-                    <a href="{% url 'reportes:listado' %}" class="btn-clear" title="Restablecer filtros">
-                        Limpiar
-                    </a>
+                        <!-- Botón Exportar a Excel -->
+                        <a href="{% url 'reportes:exportar_excel' %}?{{ querystring_export }}" 
+                           class="btn-export-excel" 
+                           title="Descargar datos filtrados a formato Excel (.xlsx)"
+                           target="_blank">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                <polyline points="14 2 14 8 20 8"></polyline>
+                                <line x1="8" y1="13" x2="16" y2="13"></line>
+                                <line x1="8" y1="17" x2="16" y2="17"></line>
+                                <line x1="10" y1="9" x2="8" y2="9"></line>
+                            </svg>
+                            <span>Exportar a Excel</span>
+                        </a>
+                    </div>
                 </div>
             </form>
         </section>
@@ -185,22 +272,42 @@
              5. TABLA DE RESULTADOS DE INSPECCIONES
              ================================================================ -->
         <section class="table-card">
+            <!-- Barra de control superior de la tabla (Paginación por página) -->
+            <div class="table-header-bar">
+                <div class="table-header-title">
+                    <span>Lotes Inspeccionados</span>
+                    <span class="badge-total-filas">{{ total_filtrados }} registros</span>
+                </div>
+
+                <!-- Selector de registros por página -->
+                <div class="per-page-selector-wrap">
+                    <label for="selectPerPage" class="per-page-label">Mostrar:</label>
+                    <select id="selectPerPage" class="per-page-select" onchange="cambiarRegistrosPorPagina(this.value)">
+                        <option value="10" {% if per_page == 10 %}selected{% endif %}>10</option>
+                        <option value="25" {% if per_page == 25 %}selected{% endif %}>25</option>
+                        <option value="50" {% if per_page == 50 %}selected{% endif %}>50</option>
+                        <option value="100" {% if per_page == 100 %}selected{% endif %}>100</option>
+                    </select>
+                    <span class="per-page-label">por página</span>
+                </div>
+            </div>
+
             <div class="table-responsive">
                 <table class="nidec-table" id="tablaRegistros">
                     <thead>
                         <tr>
-                            <th>ID</th>
-                            <th>FECHA / HORA</th>
-                            <th>LOTE</th>
-                            <th>NUM. PARTE</th>
-                            <th>PROVEEDOR</th>
-                            <th>AUDITOR</th>
-                            <th>ESTADO</th>
-                            <th>DESVIACIÓN</th>
-                            <th>NÚM. OR</th>
-                            <th>NÚM. SCAR</th>
-                            <th>TRAZABILIDAD / NOTAS</th>
-                            <th style="text-align: center; min-width: 175px;">ACCIÓN</th>
+                            <th style="width: 60px;">ID</th>
+                            <th style="min-width: 120px;">FECHA / HORA</th>
+                            <th style="min-width: 90px;">LOTE</th>
+                            <th style="min-width: 140px;">NUM. PARTE</th>
+                            <th style="min-width: 150px;">PROVEEDOR</th>
+                            <th style="min-width: 110px;">AUDITOR</th>
+                            <th style="min-width: 120px; text-align: center;">ESTADO</th>
+                            <th style="min-width: 110px; text-align: center;">DESVIACIÓN</th>
+                            <th style="width: 80px; text-align: center;">NÚM. OR</th>
+                            <th style="width: 85px; text-align: center;">NÚM. SCAR</th>
+                            <th style="min-width: 180px;">TRAZABILIDAD / NOTAS</th>
+                            <th style="width: 200px; min-width: 200px; text-align: center;">ACCIÓN</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -208,14 +315,14 @@
                         <tr id="fila-{{ fila.id_registro }}">
                             <td class="td-id">#{{ fila.id_registro }}</td>
                             <td>
-                                <div>{{ fila.fecha|date:"d/m/Y"|default:fila.fecha }}</div>
-                                <div style="font-size: 11px; color: #94a3b8;">{{ fila.hora_inspeccion|time:"H:i"|default:fila.hora_inspeccion }}</div>
+                                <div style="font-weight: 600;">{{ fila.fecha|date:"d/m/Y"|default:fila.fecha }}</div>
+                                <div style="font-size: 11px; color: var(--text-muted);">{{ fila.hora_inspeccion|time:"H:i"|default:fila.hora_inspeccion }}</div>
                             </td>
                             <td class="td-lote">{{ fila.lote }}</td>
                             <td class="td-parte">{{ fila.num_parte }}</td>
                             <td>{{ fila.proveedor|default:"N/A" }}</td>
                             <td>{{ fila.inspector|default:"N/A" }}</td>
-                            <td class="td-estado">
+                            <td class="td-estado" style="text-align: center;">
                                 {% if fila.estado|upper == 'ACEPTADO' or fila.estado|upper == 'APROBADO' %}
                                     <span class="badge-status badge-aceptado">
                                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
@@ -235,20 +342,36 @@
                                     <span class="badge-status badge-desconocido">{{ fila.estado|default:"N/A" }}</span>
                                 {% endif %}
                             </td>
-                            <td class="td-desviacion">
+                            <td class="td-desviacion" style="text-align: center;">
                                 {% if fila.num_desviacion %}
                                     <span class="badge-pill-dev">DEV #{{ fila.num_desviacion }}</span>
                                 {% else %}
-                                    <span style="color: #cbd5e1;">---</span>
+                                    <span style="color: #cbd5e1;">&mdash;</span>
                                 {% endif %}
                             </td>
-                            <td class="td-or">{{ fila.num_or|default:"---" }}</td>
-                            <td class="td-scar">{{ fila.num_scar|default:"---" }}</td>
-                            <td class="td-desc-mod" title="{{ fila.descripcion|default:'' }}">
-                                {{ fila.descripcion|default:"---" }}
+                            <td class="td-or" style="text-align: center;">{{ fila.num_or|default:"---" }}</td>
+                            <td class="td-scar" style="text-align: center;">{{ fila.num_scar|default:"---" }}</td>
+                            <td class="td-desc-mod">
+                                {% if fila.descripcion_legible|upper == 'SKIPLOT' %}
+                                    <span class="badge-skiplot" title="Lote liberado automáticamente bajo protocolo Skip-Lot ISO 2859-3">
+                                        ⚡ SKIPLOT
+                                    </span>
+                                {% elif fila.descripcion_legible %}
+                                    <div class="comentario-wrap" title="{{ fila.descripcion_legible }}">
+                                        <span class="comentario-texto">{{ fila.descripcion_legible }}</span>
+                                        {% if fila.autor_modificacion %}
+                                            <span class="comentario-autor" title="Autorizado por {{ fila.autor_modificacion }}">
+                                                👤 {{ fila.autor_modificacion }}
+                                            </span>
+                                        {% endif %}
+                                    </div>
+                                {% else %}
+                                    <span class="comentario-vacio">&mdash;</span>
+                                {% endif %}
                             </td>
-                            <td style="text-align: center; white-space: nowrap;">
-                                <div class="acciones-celda-wrap" style="display: inline-flex; gap: 6px; align-items: center; justify-content: center;">
+                            <td class="td-acciones">
+                                <div class="acciones-celda-grid">
+                                    <!-- Ranura 1 (88px): Botón Imprimir o slot vacío simétrico -->
                                     {% if fila.estado|upper == 'ACEPTADO' or fila.estado|upper == 'APROBADO' %}
                                     <button type="button" 
                                             class="btn-imprimir-etiqueta-reporte"
@@ -265,7 +388,11 @@
                                         </svg>
                                         Imprimir
                                     </button>
+                                    {% else %}
+                                    <div class="slot-accion-vacio" aria-hidden="true"></div>
                                     {% endif %}
+
+                                    <!-- Ranura 2 (94px): Botón Modificar siempre en la misma coordenada horizontal -->
                                     <button type="button" 
                                             class="btn-modificar-dictamen"
                                             title="Modificar dictamen o resolver error"
@@ -278,6 +405,7 @@
                                             data-desviacion="{{ fila.num_desviacion|default:'' }}"
                                             data-or="{{ fila.num_or|default:'' }}"
                                             data-scar="{{ fila.num_scar|default:'' }}"
+                                            data-motivo="{{ fila.descripcion_legible }}"
                                             onclick="abrirModalModificacion(this)">
                                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                                             <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
@@ -290,10 +418,10 @@
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="12" style="text-align: center; padding: 40px 20px; color: #64748b;">
-                                <div style="font-size: 36px; margin-bottom: 8px;">🔍</div>
-                                <div style="font-weight: 700; font-size: 16px; color: #334155;">No se encontraron registros de inspección</div>
-                                <div style="font-size: 13px; margin-top: 4px;">Intente ajustar o limpiar los filtros de búsqueda.</div>
+                            <td colspan="12" class="td-empty-state">
+                                <div class="empty-icon">🔍</div>
+                                <div class="empty-title">No se encontraron registros de inspección</div>
+                                <div class="empty-subtitle">Intente ajustar los filtros de búsqueda o presione "Limpiar".</div>
                             </td>
                         </tr>
                         {% endfor %}
@@ -301,35 +429,48 @@
                 </table>
             </div>
 
-            <!-- CONTROLES DE PAGINACIÓN -->
-            {% if registros.has_other_pages %}
+            <!-- ============================================================
+                 CONTROLES COMPLETOS DE PAGINACIÓN
+                 ============================================================ -->
             <div class="pagination-wrap">
                 <div class="pagination-info">
-                    Página <strong>{{ registros.number }}</strong> de <strong>{{ registros.paginator.num_pages }}</strong> 
-                    (Mostrando {{ registros|length }} de {{ total_registros }} inspecciones)
+                    Mostrando del <strong>{{ registros.start_index|default:0 }}</strong> al <strong>{{ registros.end_index|default:0 }}</strong> de <strong>{{ total_filtrados }}</strong> inspecciones
+                    {% if hay_filtros_activos %}
+                        <span style="color: var(--text-muted); font-size: 12px;">(total acumulado: {{ total_registros }})</span>
+                    {% endif %}
                 </div>
 
                 <div class="pagination-links">
+                    <!-- Botón Primera Página -->
                     {% if registros.has_previous %}
-                        <a href="?page=1{% if f_lote %}&lote={{ f_lote }}{% endif %}{% if f_parte %}&num_parte={{ f_parte }}{% endif %}{% if f_inspector %}&inspector={{ f_inspector }}{% endif %}{% if f_or %}&num_or={{ f_or }}{% endif %}{% if f_estado %}&estado={{ f_estado }}{% endif %}" class="page-btn">&laquo; Primera</a>
-                        <a href="?page={{ registros.previous_page_number }}{% if f_lote %}&lote={{ f_lote }}{% endif %}{% if f_parte %}&num_parte={{ f_parte }}{% endif %}{% if f_inspector %}&inspector={{ f_inspector }}{% endif %}{% if f_or %}&num_or={{ f_or }}{% endif %}{% if f_estado %}&estado={{ f_estado }}{% endif %}" class="page-btn">&lsaquo; Anterior</a>
+                        <a href="?page=1{% if querystring_sin_page %}&{{ querystring_sin_page }}{% endif %}" class="page-btn" title="Ir a la primera página">&laquo; Primera</a>
+                        <a href="?page={{ registros.previous_page_number }}{% if querystring_sin_page %}&{{ querystring_sin_page }}{% endif %}" class="page-btn" title="Página anterior">&lsaquo; Anterior</a>
                     {% else %}
-                        <span class="page-btn disabled">&laquo; Primera</span>
-                        <span class="page-btn disabled">&lsaquo; Anterior</span>
+                        <span class="page-btn disabled" aria-disabled="true">&laquo; Primera</span>
+                        <span class="page-btn disabled" aria-disabled="true">&lsaquo; Anterior</span>
                     {% endif %}
 
-                    <span class="page-btn active">{{ registros.number }}</span>
+                    <!-- Números de Página con Elipses Amigables -->
+                    {% for p in page_range %}
+                        {% if p == registros.number %}
+                            <span class="page-btn active">{{ p }}</span>
+                        {% elif p == '…' or p == '...' %}
+                            <span class="page-btn page-ellipsis">&hellip;</span>
+                        {% else %}
+                            <a href="?page={{ p }}{% if querystring_sin_page %}&{{ querystring_sin_page }}{% endif %}" class="page-btn">{{ p }}</a>
+                        {% endif %}
+                    {% endfor %}
 
+                    <!-- Botón Siguiente y Última Página -->
                     {% if registros.has_next %}
-                        <a href="?page={{ registros.next_page_number }}{% if f_lote %}&lote={{ f_lote }}{% endif %}{% if f_parte %}&num_parte={{ f_parte }}{% endif %}{% if f_inspector %}&inspector={{ f_inspector }}{% endif %}{% if f_or %}&num_or={{ f_or }}{% endif %}{% if f_estado %}&estado={{ f_estado }}{% endif %}" class="page-btn">Siguiente &rsaquo;</a>
-                        <a href="?page={{ registros.paginator.num_pages }}{% if f_lote %}&lote={{ f_lote }}{% endif %}{% if f_parte %}&num_parte={{ f_parte }}{% endif %}{% if f_inspector %}&inspector={{ f_inspector }}{% endif %}{% if f_or %}&num_or={{ f_or }}{% endif %}{% if f_estado %}&estado={{ f_estado }}{% endif %}" class="page-btn">Última &raquo;</a>
+                        <a href="?page={{ registros.next_page_number }}{% if querystring_sin_page %}&{{ querystring_sin_page }}{% endif %}" class="page-btn" title="Página siguiente">Siguiente &rsaquo;</a>
+                        <a href="?page={{ registros.paginator.num_pages }}{% if querystring_sin_page %}&{{ querystring_sin_page }}{% endif %}" class="page-btn" title="Ir a la última página">Última &raquo;</a>
                     {% else %}
-                        <span class="page-btn disabled">Siguiente &rsaquo;</span>
-                        <span class="page-btn disabled">Última &raquo;</span>
+                        <span class="page-btn disabled" aria-disabled="true">Siguiente &rsaquo;</span>
+                        <span class="page-btn disabled" aria-disabled="true">Última &raquo;</span>
                     {% endif %}
                 </div>
             </div>
-            {% endif %}
         </section>
 
     </main>
@@ -559,7 +700,14 @@
          7. SCRIPTS DE CONTROL INTERACTIVO
          ==================================================================== -->
     <script>
-        // Referencias a elementos del DOM
+        // Función para cambiar cantidad de registros por página
+        function cambiarRegistrosPorPagina(nuevoPerPage) {
+            const form = document.getElementById('formFiltros');
+            document.getElementById('inputHiddenPerPage').value = nuevoPerPage;
+            form.submit();
+        }
+
+        // Referencias a elementos del DOM del Modal de Modificación
         const modal = document.getElementById('modalModificacion');
         const modalIdRegistro = document.getElementById('modalIdRegistro');
         const modalSummaryId = document.getElementById('modalSummaryId');
@@ -593,6 +741,7 @@
             const desviacion = btn.getAttribute('data-desviacion');
             const or = btn.getAttribute('data-or');
             const scar = btn.getAttribute('data-scar');
+            const motivoActual = btn.getAttribute('data-motivo') || '';
 
             estadoOriginal = estado;
 
@@ -616,7 +765,7 @@
             modalNumDesviacion.value = desviacion || '';
             modalNumOr.value = or || '';
             modalNumScar.value = scar || '';
-            modalMotivo.value = '';
+            modalMotivo.value = motivoActual || '';
 
             evaluarCambioEstado();
 
@@ -686,6 +835,7 @@
 
         /**
          * Envía los cambios de modificación de dictamen al servidor vía AJAX
+         * y actualiza dinámicamente la fila en la tabla manteniendo la simetría visual.
          */
         function guardarModificacionEstado() {
             const id = modalIdRegistro.value;
@@ -747,9 +897,9 @@
                         const celdaScar = fila.querySelector('.td-scar');
                         const celdaDesc = fila.querySelector('.td-desc-mod');
                         const btnMod = fila.querySelector('.btn-modificar-dictamen');
-                        const wrapAcciones = fila.querySelector('.acciones-celda-wrap');
+                        const gridAcciones = fila.querySelector('.acciones-celda-grid');
 
-                        // Actualizar celda de estado
+                        // Actualizar celda de estado y ranuras simétricas
                         if (nuevoEstado === 'ACEPTADO') {
                             celdaEstado.innerHTML = `
                                 <span class="badge-status badge-aceptado">
@@ -760,27 +910,34 @@
                                 </span>
                             `;
 
-                            // Si se vuelve ACEPTADO, agregar botón de Imprimir si no existía
-                            let btnPrintExistente = fila.querySelector('.btn-imprimir-etiqueta-reporte');
-                            if (!btnPrintExistente && wrapAcciones) {
-                                const btnPrint = document.createElement('button');
-                                btnPrint.type = 'button';
-                                btnPrint.className = 'btn-imprimir-etiqueta-reporte';
-                                btnPrint.title = 'Imprimir etiquetas Zebra de liberación FIR-004';
-                                btnPrint.setAttribute('data-id', data.registro.id_registro);
-                                btnPrint.setAttribute('data-lote', data.registro.lote);
-                                btnPrint.setAttribute('data-parte', data.registro.num_parte);
-                                btnPrint.setAttribute('data-proveedor', btnMod.getAttribute('data-proveedor') || 'N/A');
-                                btnPrint.onclick = function() { abrirModalImpresion(this); };
-                                btnPrint.innerHTML = `
-                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <polyline points="6 9 6 2 18 2 18 9"></polyline>
-                                        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
-                                        <rect x="6" y="14" width="12" height="8"></rect>
-                                    </svg>
-                                    Imprimir
-                                `;
-                                wrapAcciones.insertBefore(btnPrint, btnMod);
+                            // Si se vuelve ACEPTADO, colocar botón de Imprimir en la columna 1
+                            if (gridAcciones) {
+                                const slotVacio = gridAcciones.querySelector('.slot-accion-vacio');
+                                let btnPrintExistente = gridAcciones.querySelector('.btn-imprimir-etiqueta-reporte');
+                                if (!btnPrintExistente) {
+                                    const btnPrint = document.createElement('button');
+                                    btnPrint.type = 'button';
+                                    btnPrint.className = 'btn-imprimir-etiqueta-reporte';
+                                    btnPrint.title = 'Imprimir etiquetas Zebra de liberación FIR-004';
+                                    btnPrint.setAttribute('data-id', data.registro.id_registro);
+                                    btnPrint.setAttribute('data-lote', data.registro.lote);
+                                    btnPrint.setAttribute('data-parte', data.registro.num_parte);
+                                    btnPrint.setAttribute('data-proveedor', btnMod.getAttribute('data-proveedor') || 'N/A');
+                                    btnPrint.onclick = function() { abrirModalImpresion(this); };
+                                    btnPrint.innerHTML = `
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                            <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                                            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                                            <rect x="6" y="14" width="12" height="8"></rect>
+                                        </svg>
+                                        Imprimir
+                                    `;
+                                    if (slotVacio) {
+                                        gridAcciones.replaceChild(btnPrint, slotVacio);
+                                    } else {
+                                        gridAcciones.insertBefore(btnPrint, btnMod);
+                                    }
+                                }
                             }
                         } else {
                             celdaEstado.innerHTML = `
@@ -793,10 +950,15 @@
                                 </span>
                             `;
 
-                            // Si se cambia a RECHAZADO, quitar el botón de Imprimir
-                            let btnPrintExistente = fila.querySelector('.btn-imprimir-etiqueta-reporte');
-                            if (btnPrintExistente) {
-                                btnPrintExistente.remove();
+                            // Si se cambia a RECHAZADO, reemplazar botón Imprimir por slot vacío simétrico
+                            if (gridAcciones) {
+                                let btnPrintExistente = gridAcciones.querySelector('.btn-imprimir-etiqueta-reporte');
+                                if (btnPrintExistente) {
+                                    const slotVacio = document.createElement('div');
+                                    slotVacio.className = 'slot-accion-vacio';
+                                    slotVacio.setAttribute('aria-hidden', 'true');
+                                    gridAcciones.replaceChild(slotVacio, btnPrintExistente);
+                                }
                             }
                         }
 
@@ -804,20 +966,32 @@
                         if (desviacion) {
                             celdaDev.innerHTML = `<span class="badge-pill-dev">DEV #${desviacion}</span>`;
                         } else {
-                            celdaDev.innerHTML = '<span style="color: #cbd5e1;">---</span>';
+                            celdaDev.innerHTML = '<span style="color: #cbd5e1;">&mdash;</span>';
                         }
 
-                        // Actualizar OR, SCAR y descripción
+                        // Actualizar OR, SCAR
                         celdaOr.innerText = numOr || '---';
                         celdaScar.innerText = numScar || '---';
-                        celdaDesc.innerText = data.registro.descripcion || '---';
-                        celdaDesc.title = data.registro.descripcion || '';
+
+                        // Actualizar descripción legible (sin 'Mod:')
+                        const descLimpia = (data.registro.descripcion || motivo || '').trim();
+                        if (descLimpia) {
+                            celdaDesc.innerHTML = `
+                                <div class="comentario-wrap" title="${descLimpia}">
+                                    <span class="comentario-texto">${descLimpia}</span>
+                                    <span class="comentario-autor" title="Autorizado por ${autorizadoPor}">👤 ${autorizadoPor}</span>
+                                </div>
+                            `;
+                        } else {
+                            celdaDesc.innerHTML = '<span class="comentario-vacio">&mdash;</span>';
+                        }
 
                         // Actualizar data attributes en el botón
                         btnMod.setAttribute('data-estado', nuevoEstado);
                         btnMod.setAttribute('data-desviacion', desviacion);
                         btnMod.setAttribute('data-or', numOr);
                         btnMod.setAttribute('data-scar', numScar);
+                        btnMod.setAttribute('data-motivo', descLimpia);
 
                         // Resaltar la fila con animación visual
                         fila.classList.remove('row-updated');

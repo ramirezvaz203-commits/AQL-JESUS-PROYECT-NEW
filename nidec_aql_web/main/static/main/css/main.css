@@ -76,10 +76,10 @@ body {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: #ffffff;
-    padding: 3px 8px;
-    border-radius: 6px;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+    background: transparent;
+    padding: 0;
+    border-radius: 0;
+    box-shadow: none;
     flex-shrink: 0;
     transition: all 0.25s ease;
 }

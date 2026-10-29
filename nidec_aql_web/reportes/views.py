@@ -1,22 +1,29 @@
 """
 =============================================================================
 VISTAS: HISTORIAL Y REGISTRO DE INSPECCIONES - NIDEC AQL
-Consulta histórica de lotes inspeccionados y modificación de dictámenes
-(Aceptado / Rechazado / Desviaciones) en tblrec_registros.
+Consulta histórica de lotes inspeccionados, modificación de dictámenes
+(Aceptado / Rechazado / Desviaciones) en tblrec_registros y exportación a Excel.
 =============================================================================
 """
 
 import re
 from datetime import datetime
+from urllib.parse import urlencode
+
 from django.conf import settings
 from django.shortcuts import render, get_object_or_404
-from django.http import JsonResponse
+from django.http import JsonResponse, HttpResponse
 from django.views.decorators.http import require_POST
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.db.models import Q
 from django.contrib.auth.decorators import login_required
 from django.contrib.admin.models import LogEntry, CHANGE
 from django.contrib.contenttypes.models import ContentType
+
+import openpyxl
+from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+from openpyxl.utils import get_column_letter
+
 from main.decorators import permiso_modulo_requerido
 from reportes.models import RegistroInspeccion
 from listado_inspeccion.views_impresion import imprimir_etiqueta_ajax as imprimir_etiqueta_servicio
@@ -59,53 +66,139 @@ def obtener_usuario_actual(request):
     return 'Supervisor de Calidad'
 
 
+def aplicar_filtros_registros(queryset, params):
+    """
+    Aplica los filtros de búsqueda a la queryset de RegistroInspeccion
+    según los parámetros enviados (GET).
+    """
+    f_lote = params.get('lote', '').strip()
+    f_parte = params.get('num_parte', '').strip()
+    f_proveedor = params.get('proveedor', '').strip()
+    f_inspector = params.get('inspector', '').strip()
+    f_estado = params.get('estado', '').strip()
+    f_desviacion = params.get('desviacion', '').strip()
+    f_fecha_desde = params.get('fecha_desde', '').strip()
+    f_fecha_hasta = params.get('fecha_hasta', '').strip()
+
+    if f_lote:
+        queryset = queryset.filter(lote__icontains=f_lote)
+
+    if f_parte:
+        queryset = queryset.filter(num_parte=f_parte)
+
+    if f_proveedor:
+        queryset = queryset.filter(proveedor=f_proveedor)
+
+    if f_inspector:
+        queryset = queryset.filter(inspector=f_inspector)
+
+    if f_estado:
+        if f_estado.upper() == 'ACEPTADO':
+            queryset = queryset.filter(Q(estado__iexact='ACEPTADO') | Q(estado__iexact='APROBADO'))
+        elif f_estado.upper() == 'RECHAZADO':
+            queryset = queryset.filter(estado__iexact='RECHAZADO')
+        else:
+            queryset = queryset.filter(estado__iexact=f_estado)
+
+    if f_desviacion:
+        if f_desviacion == 'con':
+            queryset = queryset.filter(num_desviacion__isnull=False).exclude(num_desviacion=0)
+        elif f_desviacion == 'sin':
+            queryset = queryset.filter(Q(num_desviacion__isnull=True) | Q(num_desviacion=0))
+
+    if f_fecha_desde:
+        try:
+            d_desde = datetime.strptime(f_fecha_desde, '%Y-%m-%d').date()
+            queryset = queryset.filter(fecha__gte=d_desde)
+        except (ValueError, TypeError):
+            pass
+
+    if f_fecha_hasta:
+        try:
+            d_hasta = datetime.strptime(f_fecha_hasta, '%Y-%m-%d').date()
+            queryset = queryset.filter(fecha__lte=d_hasta)
+        except (ValueError, TypeError):
+            pass
+
+    return queryset
+
+
 @login_required(login_url='main:login')
 @permiso_modulo_requerido('acceso_reportes')
 def listado_registros_view(request):
     """
     Renderiza la tabla de historial y trazabilidad de lotes inspeccionados.
-    Permite filtrar por lote, número de parte, inspector, número de OR y estado.
-    Incluye métricas rápidas (KPIs) y modal para modificar el estado del lote.
+    Permite filtrar por desplegables basados en datos reales de la BD:
+    - Número de parte
+    - Proveedor
+    - Inspector / Auditor
+    - Estado de Dictamen
+    - Presencia de Desviación
+    - Rango de fechas (desde / hasta)
+    - Lote (búsqueda de texto)
+    Incluye métricas rápidas (KPIs), paginación dinámica y modal para modificar dictamen.
     """
-    # 1. Base Queryset ordenado por el ID más reciente
-    registros = RegistroInspeccion.objects.all().order_by('-id_registro')
+    base_qs = RegistroInspeccion.objects.all().order_by('-id_registro')
 
-    # 2. Métricas globales rápidas (KPIs)
-    total_registros = registros.count()
-    total_aceptados = registros.filter(Q(estado__iexact='ACEPTADO') | Q(estado__iexact='APROBADO')).count()
-    total_rechazados = registros.filter(estado__iexact='RECHAZADO').count()
-    total_desviaciones = registros.filter(num_desviacion__isnull=False).exclude(num_desviacion=0).count()
+    # Métricas globales del sistema
+    total_registros_global = base_qs.count()
+    total_aceptados_global = base_qs.filter(Q(estado__iexact='ACEPTADO') | Q(estado__iexact='APROBADO')).count()
+    total_rechazados_global = base_qs.filter(estado__iexact='RECHAZADO').count()
+    total_desviaciones_global = base_qs.filter(num_desviacion__isnull=False).exclude(num_desviacion=0).count()
 
-    # 3. Capturar filtros enviados por GET
+    # Listas distintas para poblar los filtros desplegables de la BD
+    lista_partes = (
+        RegistroInspeccion.objects
+        .exclude(num_parte__isnull=True)
+        .exclude(num_parte='')
+        .values_list('num_parte', flat=True)
+        .distinct()
+        .order_by('num_parte')
+    )
+
+    lista_proveedores = (
+        RegistroInspeccion.objects
+        .exclude(proveedor__isnull=True)
+        .exclude(proveedor='')
+        .values_list('proveedor', flat=True)
+        .distinct()
+        .order_by('proveedor')
+    )
+
+    lista_inspectores = (
+        RegistroInspeccion.objects
+        .exclude(inspector__isnull=True)
+        .exclude(inspector='')
+        .values_list('inspector', flat=True)
+        .distinct()
+        .order_by('inspector')
+    )
+
+    # Capturar parámetros de filtro
     f_lote = request.GET.get('lote', '').strip()
     f_parte = request.GET.get('num_parte', '').strip()
+    f_proveedor = request.GET.get('proveedor', '').strip()
     f_inspector = request.GET.get('inspector', '').strip()
-    f_or = request.GET.get('num_or', '').strip()
     f_estado = request.GET.get('estado', '').strip()
+    f_desviacion = request.GET.get('desviacion', '').strip()
+    f_fecha_desde = request.GET.get('fecha_desde', '').strip()
+    f_fecha_hasta = request.GET.get('fecha_hasta', '').strip()
 
-    # 4. Aplicar filtros dinámicos
-    if f_lote:
-        registros = registros.filter(lote__icontains=f_lote)
-    if f_parte:
-        registros = registros.filter(num_parte__icontains=f_parte)
-    if f_inspector:
-        registros = registros.filter(inspector__icontains=f_inspector)
-    if f_or:
-        val_or = parse_int_or_none(f_or)
-        if val_or is not None:
-            registros = registros.filter(num_or=val_or)
-        else:
-            registros = registros.none()
-    if f_estado:
-        if f_estado.upper() == 'ACEPTADO':
-            registros = registros.filter(Q(estado__iexact='ACEPTADO') | Q(estado__iexact='APROBADO'))
-        elif f_estado.upper() == 'RECHAZADO':
-            registros = registros.filter(estado__iexact='RECHAZADO')
-        else:
-            registros = registros.filter(estado__iexact=f_estado)
+    # Tamaño de página seleccionable (10, 25, 50, 100)
+    per_page_str = request.GET.get('per_page', '25').strip()
+    try:
+        per_page = int(per_page_str)
+        if per_page not in [10, 25, 50, 100]:
+            per_page = 25
+    except (ValueError, TypeError):
+        per_page = 25
 
-    # 5. Paginación de resultados (30 por página para óptimo rendimiento)
-    paginator = Paginator(registros, 30)
+    # Aplicar filtros
+    registros_filtrados = aplicar_filtros_registros(base_qs, request.GET)
+    total_filtrados = registros_filtrados.count()
+
+    # Paginación
+    paginator = Paginator(registros_filtrados, per_page)
     page_number = request.GET.get('page', 1)
     try:
         registros_paginados = paginator.page(page_number)
@@ -114,21 +207,57 @@ def listado_registros_view(request):
     except EmptyPage:
         registros_paginados = paginator.page(paginator.num_pages)
 
+    # Rango de páginas con elipses amigables (ej: 1, 2, ..., 5, 6, 7, ..., 20)
+    try:
+        page_range = paginator.get_elided_page_range(
+            number=registros_paginados.number,
+            on_each_side=2,
+            on_ends=1
+        )
+    except Exception:
+        page_range = paginator.page_range
+
+    # Construir querystring sin 'page' para conservar filtros en links de paginación
+    params_copia = request.GET.copy()
+    if 'page' in params_copia:
+        params_copia.pop('page')
+    querystring_sin_page = params_copia.urlencode()
+
+    # Querystring completo para enlace de exportación Excel
+    querystring_export = params_copia.urlencode()
+
     usuario_actual = obtener_usuario_actual(request)
     ip_impresora = getattr(settings, 'IP_IMPRESORA_ZEBRA', '10.112.137.70')
     puerto_impresora = getattr(settings, 'PUERTO_IMPRESORA_ZEBRA', 9100)
 
+    hay_filtros_activos = bool(
+        f_lote or f_parte or f_proveedor or f_inspector or f_estado or
+        f_desviacion or f_fecha_desde or f_fecha_hasta
+    )
+
     context = {
         'registros': registros_paginados,
-        'total_registros': total_registros,
-        'total_aceptados': total_aceptados,
-        'total_rechazados': total_rechazados,
-        'total_desviaciones': total_desviaciones,
+        'page_range': page_range,
+        'per_page': per_page,
+        'total_registros': total_registros_global,
+        'total_filtrados': total_filtrados,
+        'total_aceptados': total_aceptados_global,
+        'total_rechazados': total_rechazados_global,
+        'total_desviaciones': total_desviaciones_global,
+        'lista_partes': lista_partes,
+        'lista_proveedores': lista_proveedores,
+        'lista_inspectores': lista_inspectores,
         'f_lote': f_lote,
         'f_parte': f_parte,
+        'f_proveedor': f_proveedor,
         'f_inspector': f_inspector,
-        'f_or': f_or,
         'f_estado': f_estado,
+        'f_desviacion': f_desviacion,
+        'f_fecha_desde': f_fecha_desde,
+        'f_fecha_hasta': f_fecha_hasta,
+        'hay_filtros_activos': hay_filtros_activos,
+        'querystring_sin_page': querystring_sin_page,
+        'querystring_export': querystring_export,
         'usuario_actual': usuario_actual,
         'ip_impresora': ip_impresora,
         'puerto_impresora': puerto_impresora,
@@ -137,12 +266,205 @@ def listado_registros_view(request):
     return render(request, 'reportes/listado_registros.html', context)
 
 
+@login_required(login_url='main:login')
+@permiso_modulo_requerido('acceso_reportes')
+def exportar_excel_view(request):
+    """
+    Genera un archivo Excel (.xlsx) corporativo con la información
+    filtrada actualmente en el historial de inspecciones.
+    Aplica estilos corporativos Nidec (colores de marca, encabezados en negrita,
+    alineación adecuada y formato automático de ancho de columnas).
+    """
+    base_qs = RegistroInspeccion.objects.all().order_by('-id_registro')
+    registros = aplicar_filtros_registros(base_qs, request.GET)
+
+    # Crear libro de trabajo
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Historial Inspecciones"
+    ws.views.sheetView[0].showGridLines = True
+
+    # Paleta de colores corporativos Nidec
+    color_verde_nidec = "009B4A"
+    color_verde_suave = "DCFCE7"
+    color_rojo_suave = "FEE2E2"
+    color_gris_cabecera = "F8FAFC"
+    color_gris_borde = "CBD5E1"
+
+    # Fuentes y estilos
+    font_titulo = Font(name="Calibri", size=14, bold=True, color="009B4A")
+    font_subtitulo = Font(name="Calibri", size=10, italic=True, color="475569")
+    font_header = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
+    font_data = Font(name="Calibri", size=10, color="0F172A")
+    font_bold = Font(name="Calibri", size=10, bold=True, color="0F172A")
+    font_aceptado = Font(name="Calibri", size=10, bold=True, color="166534")
+    font_rechazado = Font(name="Calibri", size=10, bold=True, color="991B1B")
+
+    fill_header = PatternFill(start_color=color_verde_nidec, end_color=color_verde_nidec, fill_type="solid")
+    fill_aceptado = PatternFill(start_color=color_verde_suave, end_color=color_verde_suave, fill_type="solid")
+    fill_rechazado = PatternFill(start_color=color_rojo_suave, end_color=color_rojo_suave, fill_type="solid")
+    fill_zebra = PatternFill(start_color="F8FAFC", end_color="F8FAFC", fill_type="solid")
+
+    borde_fino = Border(
+        left=Side(style='thin', color=color_gris_borde),
+        right=Side(style='thin', color=color_gris_borde),
+        top=Side(style='thin', color=color_gris_borde),
+        bottom=Side(style='thin', color=color_gris_borde)
+    )
+
+    align_center = Alignment(horizontal="center", vertical="center")
+    align_left = Alignment(horizontal="left", vertical="center")
+    align_right = Alignment(horizontal="right", vertical="center")
+
+    # 1. Título corporativo
+    ws.merge_cells("A1:K1")
+    ws["A1"] = "NIDEC MOTORES REYNOSA &bull; SISTEMA DE CONTROL DE CALIDAD AQL"
+    ws["A1"].font = font_titulo
+    ws["A1"].alignment = align_left
+
+    ws.merge_cells("A2:K2")
+    fecha_reporte = datetime.now().strftime("%d/%m/%Y %H:%M")
+    usuario_rep = obtener_usuario_actual(request)
+    ws["A2"] = f"Reporte de Historial y Trazabilidad de Inspecciones | Generado el {fecha_reporte} por {usuario_rep} | Total registros: {registros.count()}"
+    ws["A2"].font = font_subtitulo
+    ws["A2"].alignment = align_left
+
+    # 2. Encabezados de columnas
+    encabezados = [
+        "ID",
+        "FECHA REGISTRO",
+        "HORA",
+        "LOTE",
+        "NÚMERO DE PARTE",
+        "PROVEEDOR",
+        "COMPONENTE",
+        "AUDITOR / INSPECTOR",
+        "ESTADO",
+        "DESVIACIÓN",
+        "NÚM. OR",
+        "NÚM. SCAR",
+        "CANTIDAD LOTE",
+        "TIPO LOTE",
+        "MUESTRA MEDIBLE",
+        "MUESTRA VISUAL",
+        "AQL MEDIBLE",
+        "AQL VISUAL",
+        "PPMS MEDIBLES",
+        "PPMS TOTALES",
+        "FECHA MANUFACTURA",
+        "TRAZABILIDAD / NOTAS"
+    ]
+
+    fila_header = 4
+    ws.row_dimensions[fila_header].height = 26
+
+    for col_idx, col_name in enumerate(encabezados, start=1):
+        cell = ws.cell(row=fila_header, column=col_idx, value=col_name)
+        cell.font = font_header
+        cell.fill = fill_header
+        cell.alignment = align_center
+        cell.border = borde_fino
+
+    # 3. Llenado de filas de datos
+    fila_actual = 5
+    for r in registros:
+        ws.row_dimensions[fila_actual].height = 20
+
+        # Formatear fechas y horas
+        f_reg_str = r.fecha.strftime("%d/%m/%Y") if hasattr(r.fecha, 'strftime') else str(r.fecha or '')
+        h_ins_str = r.hora_inspeccion.strftime("%H:%M") if hasattr(r.hora_inspeccion, 'strftime') else str(r.hora_inspeccion or '')
+        f_man_str = r.fecha_manufactura.strftime("%d/%m/%Y %H:%M") if hasattr(r.fecha_manufactura, 'strftime') and r.fecha_manufactura else ""
+
+        # Comentario limpio
+        comentario_limpio = r.descripcion_legible or (r.descripcion or "")
+
+        valores_fila = [
+            r.id_registro,
+            f_reg_str,
+            h_ins_str,
+            str(r.lote or ""),
+            str(r.num_parte or ""),
+            str(r.proveedor or "N/A"),
+            str(r.componente or "N/A"),
+            str(r.inspector or "N/A"),
+            str(r.estado or "").upper(),
+            f"DEV #{r.num_desviacion}" if r.num_desviacion else "---",
+            str(r.num_or or "---"),
+            str(r.num_scar or "---"),
+            str(r.cantidad_lote or ""),
+            str(r.tipo_lote or ""),
+            r.muestra_medible if r.muestra_medible is not None else 0,
+            r.muestra_visual if r.muestra_visual is not None else 0,
+            str(r.aql_medible or ""),
+            str(r.aql_visual or ""),
+            str(r.ppms_medibles or ""),
+            str(r.ppms_totales or ""),
+            f_man_str,
+            comentario_limpio
+        ]
+
+        es_par = (fila_actual % 2 == 0)
+
+        for col_idx, val in enumerate(valores_fila, start=1):
+            cell = ws.cell(row=fila_actual, column=col_idx, value=val)
+            cell.font = font_data
+            cell.border = borde_fino
+
+            # Fondo alternado sutil
+            if es_par:
+                cell.fill = fill_zebra
+
+            # Alineación específica por columna
+            if col_idx in [1, 2, 3, 4, 10, 11, 12, 14, 15, 16, 21]:
+                cell.alignment = align_center
+            elif col_idx in [13, 17, 18, 19, 20]:
+                cell.alignment = align_right
+            else:
+                cell.alignment = align_left
+
+            # Resaltado especial para la columna de Estado (columna 9)
+            if col_idx == 9:
+                cell.alignment = align_center
+                estado_str = str(val).upper()
+                if estado_str in ['ACEPTADO', 'APROBADO']:
+                    cell.font = font_aceptado
+                    cell.fill = fill_aceptado
+                elif estado_str == 'RECHAZADO':
+                    cell.font = font_rechazado
+                    cell.fill = fill_rechazado
+
+        fila_actual += 1
+
+    # 4. Ajustar ancho automático de columnas con holgura
+    for col in ws.columns:
+        max_len = 0
+        col_letter = get_column_letter(col[0].column)
+        for cell in col:
+            # No tomar en cuenta las dos primeras filas fusionadas
+            if cell.row in [1, 2]:
+                continue
+            v = str(cell.value or '')
+            if len(v) > max_len:
+                max_len = len(v)
+        ws.column_dimensions[col_letter].width = max(max_len + 3, 11)
+
+    # 5. Generar respuesta HTTP con archivo Excel
+    nombre_archivo = f"Reporte_Inspecciones_Nidec_{datetime.now().strftime('%Y%m%d_%H%M')}.xlsx"
+    response = HttpResponse(
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
+    response['Content-Disposition'] = f'attachment; filename="{nombre_archivo}"'
+    wb.save(response)
+    return response
+
+
 @require_POST
 def modificar_estado_ajax(request):
     """
     Endpoint AJAX para modificar el estado (dictamen) de una inspección ya concluida.
     Permite cambiar entre ACEPTADO / RECHAZADO, actualizar Núm. Desviación,
-    Núm. OR, Núm. SCAR y registrar la justificación y usuario que autorizó.
+    Núm. OR, Núm. SCAR y registrar la justificación limpia (sin prefijo técnico Mod:)
+    y registrar la auditoría en django_admin_log.
     """
     id_registro = request.POST.get('id_registro', '').strip()
     nuevo_estado = request.POST.get('nuevo_estado', '').strip().upper()
@@ -193,20 +515,24 @@ def modificar_estado_ajax(request):
 
     if int_dev is not None:
         registro.num_desviacion = int_dev
-    elif request.POST.get('limpiar_desviacion') == '1':
+    elif request.POST.get('limpiar_desviacion') == '1' or not num_desviacion:
         registro.num_desviacion = None
 
     if int_or is not None:
         registro.num_or = int_or
+    elif not num_or:
+        registro.num_or = None
 
     if int_scar is not None:
         registro.num_scar = int_scar
+    elif not num_scar:
+        registro.num_scar = None
 
-    # Registrar nota de trazabilidad en el campo descripcion (máx 50 caracteres en BD)
+    # Guardar comentario limpio y legible en descripcion (máx 50 caracteres en BD)
     if motivo:
-        nota = f"Mod:{autorizado_por[:8]} {motivo}"[:50]
+        nota = motivo[:50]
     else:
-        nota = f"Mod:{autorizado_por[:8]} {estado_anterior[:3]}->{nuevo_estado[:3]}"[:50]
+        nota = f"Cambio a {nuevo_estado}"[:50]
 
     registro.descripcion = nota
 
@@ -223,7 +549,7 @@ def modificar_estado_ajax(request):
                     object_id=str(registro.pk),
                     object_repr=f"Lote {registro.lote} (Parte {registro.num_parte})",
                     action_flag=CHANGE,
-                    change_message=f"Dictamen modificado de {estado_anterior} a {nuevo_estado}. Autorizado: {autorizado_por}. {nota}"
+                    change_message=f"Dictamen modificado de {estado_anterior} a {nuevo_estado}. Autorizado: {autorizado_por}. Motivo: {nota}"
                 )
             except Exception:
                 pass
@@ -244,7 +570,7 @@ def modificar_estado_ajax(request):
             'num_desviacion': registro.num_desviacion or '---',
             'num_or': registro.num_or or '---',
             'num_scar': registro.num_scar or '---',
-            'descripcion': registro.descripcion,
+            'descripcion': registro.descripcion_legible or registro.descripcion or '---',
             'autorizado_por': autorizado_por
         }
     })
@@ -283,4 +609,3 @@ def imprimir_etiqueta_reportes_ajax(request):
             pass
 
     return resp
-

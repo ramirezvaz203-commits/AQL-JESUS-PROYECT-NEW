@@ -266,6 +266,79 @@ fieldset.card-seccion {
     filter: grayscale(0.6);
 }
 
+/* Banner de Métricas en Vivo y Trazabilidad ISO 2859-3 */
+.skiplot-metrics-banner {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    background: rgba(255, 255, 255, 0.7);
+    border: 1px solid var(--nidec-verde-borde);
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-bottom: 16px;
+    transition: opacity 0.2s ease;
+}
+
+.skiplot-metrics-banner.deshabilitado {
+    opacity: 0.45;
+    pointer-events: none;
+    filter: grayscale(0.6);
+}
+
+.metric-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+}
+
+.metric-label {
+    font-weight: 600;
+    color: #475569;
+}
+
+.metric-valor {
+    font-weight: 700;
+    color: var(--nidec-verde-hover);
+    font-family: monospace;
+    font-size: 14px;
+}
+
+.badge-skiplot {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+}
+
+.badge-calificando {
+    background-color: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fcd34d;
+}
+
+.badge-skiplot-activo {
+    background-color: #d1fae5;
+    color: #065f46;
+    border: 1px solid #6ee7b7;
+    box-shadow: 0 0 8px rgba(16, 185, 129, 0.3);
+}
+
+.badge-interrumpido {
+    background-color: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+}
+
 /* ==========================================================================
    INPUTS Y CONTROLES DEL FORMULARIO
    ========================================================================== */

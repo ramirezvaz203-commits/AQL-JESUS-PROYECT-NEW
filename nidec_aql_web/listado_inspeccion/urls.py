@@ -34,5 +34,8 @@ urlpatterns = [
     path('inspeccion/imprimir-etiqueta/', views_impresion.imprimir_etiqueta_ajax, name='imprimir_etiqueta'),
     path('inspeccion/buscar-dibujo/', views_inspeccion.buscar_dibujo_ajax, name='buscar_dibujo'),
     path('inspeccion/ver-dibujo/', views_inspeccion.ver_dibujo_pdf_view, name='ver_dibujo'),
+    path('inspeccion/evaluar-skiplot/', views_inspeccion.evaluar_skiplot_lote_ajax, name='evaluar_skiplot_lote'),
+    path('inspeccion/aprobar-skiplot/', views_inspeccion.aprobar_skiplot_lote_ajax, name='aprobar_skiplot_lote'),
+    path('inspeccion/descartar-skiplot/', views_inspeccion.descartar_skiplot_ajax, name='descartar_skiplot'),
 ]
 

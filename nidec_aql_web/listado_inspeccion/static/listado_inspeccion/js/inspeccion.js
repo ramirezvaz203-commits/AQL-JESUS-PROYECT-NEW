@@ -32,11 +32,13 @@ document.addEventListener('DOMContentLoaded', function () {
         const evaluadas = document.querySelectorAll('.item-caracteristica.evaluada').length;
         const modalVeredicto = document.getElementById('modal-veredicto');
         const modalVisible = modalVeredicto && !modalVeredicto.classList.contains('oculto');
+        const modalSkiplot = document.getElementById('modal-skiplot');
+        const modalSkiplotVisible = modalSkiplot && !modalSkiplot.classList.contains('oculto');
         const medibles = parseInt(spanMedibles ? spanMedibles.textContent : '0', 10) || 0;
         const visuales = parseInt(spanVisuales ? spanVisuales.textContent : '0', 10) || 0;
 
         // Si hay trabajo en curso o dictamen en pantalla, advertir antes de cerrar/recargar
-        if (evaluadas > 0 || modalVisible || medibles > 0 || visuales > 0) {
+        if (evaluadas > 0 || modalVisible || modalSkiplotVisible || medibles > 0 || visuales > 0) {
             e.preventDefault();
             e.returnValue = '';
             return '';
@@ -65,7 +67,16 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    if (inputLote) inputLote.addEventListener('input', validarCandado);
+    if (inputLote) {
+        inputLote.addEventListener('input', function () {
+            const currentId = hiddenIdPrincipal ? hiddenIdPrincipal.value : '';
+            if (currentId) {
+                sessionStorage.removeItem('skiplot_descartado_' + currentId);
+            }
+            salteoDescartadoVoluntario = false;
+            validarCandado();
+        });
+    }
     if (selectUom) selectUom.addEventListener('change', validarCandado);
 
     // --- BOTÓN DE DIBUJO TÉCNICO (ABRIR PDF DESDE RED UNC) ---
@@ -123,6 +134,18 @@ document.addEventListener('DOMContentLoaded', function () {
                     metodo: item.dataset.metodo
                 };
                 validarCandado();
+
+                // EVALUACIÓN SKIP-LOT:
+                // Si el auditor ya definió Lote y UOM, al hacer click en la característica aparece la alerta
+                const loteVal = inputLote ? inputLote.value.trim() : '';
+                const uomVal = selectUom ? selectUom.value : '';
+
+                if (loteVal !== '' && uomVal !== '') {
+                    const esSalteo = verificarSkipLotAlSeleccionarCaracteristica(loteVal, uomVal);
+                    if (esSalteo) {
+                        return; // Se detiene y muestra la alerta de Skip-Lot
+                    }
+                }
             }
         });
     }
@@ -131,6 +154,17 @@ document.addEventListener('DOMContentLoaded', function () {
     if (btnIniciar) {
         btnIniciar.addEventListener('click', function () {
             if (!caractSeleccionada) return;
+
+            const loteVal = inputLote ? inputLote.value.trim() : '';
+            const uomVal = selectUom ? selectUom.value : '';
+
+            // Si es Skip-Lot y no se ha descartado voluntariamente, mostrar alerta y detener
+            if (loteVal !== '' && uomVal !== '') {
+                const esSalteo = verificarSkipLotAlSeleccionarCaracteristica(loteVal, uomVal);
+                if (esSalteo) {
+                    return;
+                }
+            }
 
             // Ocultamos la lista para desplegar el frame de captura
             if (contenedorLista) contenedorLista.classList.add('oculto');
@@ -259,6 +293,75 @@ document.addEventListener('DOMContentLoaded', function () {
                 ? dictamenData.total_defectos 
                 : ((dictamenData.malos_medibles || 0) + (dictamenData.malos_visuales || 0));
             repTotEl.value = tot;
+        }
+
+        // 1.1 Obtener muestras AQL y conteos de defectos para métricas PPM
+        const inputMuestraMed = document.getElementById('muestra_medible_val');
+        const inputMuestraVis = document.getElementById('muestra_visual_val');
+
+        const muestraMedible = parseInt(dictamenData.muestra_medible || (inputMuestraMed ? inputMuestraMed.value : 0), 10) || 0;
+        const muestraVisual = parseInt(dictamenData.muestra_visual || (inputMuestraVis ? inputMuestraVis.value : 0), 10) || 0;
+
+        const defMed = Number(dictamenData.malos_medibles ?? 0);
+        const defVis = Number(dictamenData.malos_visuales ?? 0);
+
+        // 1.2 Calcular Partes Por Millón (PPM) y Porcentajes de Rechazo (Paso 1 al 4)
+        const ppmMed = (defMed > 0 && muestraMedible > 0)
+            ? (defMed / muestraMedible) * 1000000
+            : Number(dictamenData.ppm_medible || 0);
+
+        const pctMed = (defMed > 0 && muestraMedible > 0)
+            ? (defMed / muestraMedible) * 100
+            : Number(dictamenData.pct_medible || dictamenData.porcentaje_medible || 0);
+
+        const ppmVis = (defVis > 0 && muestraVisual > 0)
+            ? (defVis / muestraVisual) * 1000000
+            : Number(dictamenData.ppm_visual || 0);
+
+        const pctVis = (defVis > 0 && muestraVisual > 0)
+            ? (defVis / muestraVisual) * 100
+            : Number(dictamenData.pct_visual || dictamenData.porcentaje_visual || 0);
+
+        const ppmTot = (dictamenData.ppm_total !== undefined && Number(dictamenData.ppm_total) > 0)
+            ? Number(dictamenData.ppm_total)
+            : (ppmMed + ppmVis);
+
+        const pctTot = (dictamenData.pct_total !== undefined && Number(dictamenData.pct_total) > 0)
+            ? Number(dictamenData.pct_total)
+            : (pctMed + pctVis);
+
+        // Formateador con redondeo a 2 decimales para recuadros simétricos
+        const formatearPpm = (val) => Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const formatearPct = (val) => Number(val || 0).toFixed(2) + '%';
+
+        // Llenar campos de PPMs
+        const repPpmMedValEl = document.getElementById('rep-ppm-med-val');
+        if (repPpmMedValEl) repPpmMedValEl.value = `${formatearPpm(ppmMed)} PPM`;
+
+        const repPctMedEl = document.getElementById('rep-pct-med');
+        if (repPctMedEl) repPctMedEl.textContent = formatearPct(pctMed);
+
+        const repPpmVisValEl = document.getElementById('rep-ppm-vis-val');
+        if (repPpmVisValEl) repPpmVisValEl.value = `${formatearPpm(ppmVis)} PPM`;
+
+        const repPctVisEl = document.getElementById('rep-pct-vis');
+        if (repPctVisEl) repPctVisEl.textContent = formatearPct(pctVis);
+
+        const repPpmTotValEl = document.getElementById('rep-ppm-tot-val');
+        if (repPpmTotValEl) repPpmTotValEl.value = `${formatearPpm(ppmTot)} PPM`;
+
+        const repPctTotEl = document.getElementById('rep-pct-tot');
+        if (repPctTotEl) repPctTotEl.textContent = formatearPct(pctTot);
+
+        // Subtítulos informativos con tamaños de muestra AQL
+        const repSubMedEl = document.getElementById('rep-sub-med');
+        if (repSubMedEl && muestraMedible > 0) {
+            repSubMedEl.textContent = `Muestra: ${muestraMedible}`;
+        }
+
+        const repSubVisEl = document.getElementById('rep-sub-vis');
+        if (repSubVisEl && muestraVisual > 0) {
+            repSubVisEl.textContent = `Muestra: ${muestraVisual}`;
         }
 
         const cartel = document.getElementById('cartel-veredicto');
@@ -413,6 +516,11 @@ document.addEventListener('DOMContentLoaded', function () {
             formDataCierre.append('lote', inputLoteVal);
             formDataCierre.append('estado', dictamenData.veredicto);
 
+            const mMedEl = document.getElementById('muestra_medible_val');
+            const mVisEl = document.getElementById('muestra_visual_val');
+            formDataCierre.append('muestra_medible', mMedEl ? mMedEl.value : '0');
+            formDataCierre.append('muestra_visual', mVisEl ? mVisEl.value : '0');
+
             if (dictamenData.veredicto === 'RECHAZADO') {
                 formDataCierre.append('num_or', document.getElementById('input-or') ? document.getElementById('input-or').value.trim() : '');
                 formDataCierre.append('num_scar', document.getElementById('input-scar') ? document.getElementById('input-scar').value.trim() : '');
@@ -470,6 +578,11 @@ document.addEventListener('DOMContentLoaded', function () {
         formData.append('lote', inputLoteVal);
         formData.append('uom', selectUomVal);
 
+        const mMedEl = document.getElementById('muestra_medible_val');
+        const mVisEl = document.getElementById('muestra_visual_val');
+        formData.append('muestra_medible', mMedEl ? mMedEl.value : '0');
+        formData.append('muestra_visual', mVisEl ? mVisEl.value : '0');
+
         fetch(urlDictamen, {
             method: 'POST',
             body: formData,
@@ -517,6 +630,9 @@ document.addEventListener('DOMContentLoaded', function () {
             .then(res => res.json())
             .then(data => {
                 if (data.status === 'success') {
+                    if (idPrincipal) {
+                        sessionStorage.removeItem('skiplot_descartado_' + idPrincipal);
+                    }
                     permitirNavegacion = true; // Desactiva alerta beforeunload
                     window.location.reload();
                 } else {
@@ -558,4 +674,305 @@ document.addEventListener('DOMContentLoaded', function () {
         // Validar candado inicial (por si Lote y UOM ya estaban precargados en la sesión)
         validarCandado();
     }
+
+    // =========================================================================
+    // INTEGRACIÓN SKIP-LOT (ISO 2859-3): EVALUACIÓN, MODAL SIMÉTRICO Y PERSISTENCIA
+    // =========================================================================
+    const elDatosSkiplot = document.getElementById('datos-skiplot');
+    let datosSkiplot = null;
+    if (elDatosSkiplot && elDatosSkiplot.textContent.trim()) {
+        try {
+            datosSkiplot = JSON.parse(elDatosSkiplot.textContent);
+        } catch (e) {
+            datosSkiplot = null;
+        }
+    }
+
+    const currentIdPrincipal = hiddenIdPrincipal ? hiddenIdPrincipal.value : '';
+    const fueDescartadoEnSesion = sessionStorage.getItem('skiplot_descartado_' + currentIdPrincipal) === '1';
+    let salteoDescartadoVoluntario = fueDescartadoEnSesion;
+
+    // Si el lote llegó en Auditoría Sorpresa, mostrar banner informativo de inmediato
+    if (datosSkiplot && datosSkiplot.auditoria_sorpresa) {
+        const bannerSorpresa = document.getElementById('banner-auditoria-sorpresa');
+        if (bannerSorpresa) {
+            bannerSorpresa.classList.remove('oculto');
+        }
+    }
+
+    function mostrarModalSkipLot(data, loteVal, uomVal, esRecuperado = false) {
+        const modalSkiplot = document.getElementById('modal-skiplot');
+        if (!modalSkiplot) return;
+
+        // Aviso si el dictamen de Skip-Lot fue recuperado tras recargar la página (F5)
+        const avisoRecuperacion = document.getElementById('aviso-recuperacion-skiplot');
+        if (avisoRecuperacion) {
+            if (esRecuperado) {
+                avisoRecuperacion.classList.remove('oculto');
+            } else {
+                avisoRecuperacion.classList.add('oculto');
+            }
+        }
+
+        const loteFinal = loteVal || (inputLote ? inputLote.value.trim() : '---');
+        const uomFinal = uomVal || (selectUom ? selectUom.value : 'Piezas');
+
+        const loteValEl = document.getElementById('skiplot-lote-val');
+        if (loteValEl) loteValEl.textContent = loteFinal;
+
+        const uomValEl = document.getElementById('skiplot-uom-val');
+        if (uomValEl) uomValEl.textContent = uomFinal;
+
+        const motivoEl = document.getElementById('skiplot-motivo-sub');
+        if (motivoEl && data && data.motivo) {
+            motivoEl.textContent = data.motivo;
+        }
+
+        const cantInput = document.getElementById('cant-skiplot-etiquetas');
+        if (cantInput) cantInput.value = '1';
+
+        const alertaImpresionSkiplot = document.getElementById('alerta-impresion-skiplot');
+        if (alertaImpresionSkiplot) {
+            alertaImpresionSkiplot.className = 'alerta-impresion oculto';
+            alertaImpresionSkiplot.textContent = '';
+        }
+
+        const btnAprobar = document.getElementById('btn-aprobar-skiplot');
+        if (btnAprobar) {
+            btnAprobar.disabled = false;
+            btnAprobar.innerHTML = `
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+                Aprobar y Liberar a Inventario
+            `;
+        }
+
+        modalSkiplot.classList.remove('oculto');
+    }
+
+    // --- RESTAURACIÓN AUTOMÁTICA DEL MODAL SKIP-LOT TRAS RECARGA (F5) ---
+    if (datosSkiplot && (datosSkiplot.decision === 'SALTAR' || datosSkiplot.es_skiplot) && !salteoDescartadoVoluntario && (!dictamenPrevio || !dictamenPrevio.concluido)) {
+        const lotePreCargado = (inputLote && inputLote.value.trim()) || datosSkiplot.lote || '';
+        const uomPreCargado = (selectUom && selectUom.value) || datosSkiplot.uom || '';
+
+        if (datosSkiplot.recuperado || (lotePreCargado !== '' && uomPreCargado !== '')) {
+            if (inputLote && lotePreCargado && !inputLote.value) {
+                inputLote.value = lotePreCargado;
+            }
+            if (selectUom && uomPreCargado && !selectUom.value) {
+                selectUom.value = uomPreCargado;
+            }
+            validarCandado();
+            mostrarModalSkipLot(datosSkiplot, lotePreCargado, uomPreCargado, true);
+        }
+    }
+
+    function verificarSkipLotAlSeleccionarCaracteristica(loteVal, uomVal) {
+        if (salteoDescartadoVoluntario) return false;
+
+        // 1. Evaluación instantánea con los datos pre-calculados del servidor
+        if (datosSkiplot) {
+            if (datosSkiplot.decision === 'SALTAR' || datosSkiplot.es_skiplot) {
+                mostrarModalSkipLot(datosSkiplot, loteVal, uomVal, false);
+                return true;
+            }
+            return false;
+        }
+
+        // 2. Respaldo vía AJAX si no vinieron en la plantilla inicial
+        const urlEvaluar = document.getElementById('url_evaluar_skiplot') ? document.getElementById('url_evaluar_skiplot').value : '';
+        const idPrincipal = hiddenIdPrincipal ? hiddenIdPrincipal.value : '';
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]') ? document.querySelector('[name=csrfmiddlewaretoken]').value : '';
+
+        if (!urlEvaluar || !idPrincipal) return false;
+
+        const fd = new FormData();
+        fd.append('id_principal', idPrincipal);
+        fd.append('lote', loteVal);
+        fd.append('uom', uomVal);
+
+        fetch(urlEvaluar, {
+            method: 'POST',
+            body: fd,
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrfToken }
+        })
+            .then(res => res.json())
+            .then(data => {
+                datosSkiplot = data;
+                if ((data.es_skiplot || data.decision === 'SALTAR') && !salteoDescartadoVoluntario) {
+                    mostrarModalSkipLot(data, loteVal, uomVal, false);
+                } else if (data.auditoria_sorpresa) {
+                    const bannerSorpresa = document.getElementById('banner-auditoria-sorpresa');
+                    if (bannerSorpresa) bannerSorpresa.classList.remove('oculto');
+                }
+            })
+            .catch(err => {
+                console.warn("Aviso: No se pudo consultar estado de Skip-Lot:", err);
+            });
+
+        return false;
+    }
+
+    // Configuración del Stepper y Botón de Impresión de Etiquetas en el Modal Skip-Lot
+    const cantSkiplotInput = document.getElementById('cant-skiplot-etiquetas');
+    const btnRestarSkiplot = document.getElementById('btn-restar-skiplot-etiqueta');
+    const btnSumarSkiplot = document.getElementById('btn-sumar-skiplot-etiqueta');
+    const btnImprimirSkiplot = document.getElementById('btn-imprimir-skiplot-etiqueta');
+    const alertaImpresionSkiplot = document.getElementById('alerta-impresion-skiplot');
+
+    if (btnRestarSkiplot && cantSkiplotInput) {
+        btnRestarSkiplot.onclick = function () {
+            let val = parseInt(cantSkiplotInput.value, 10) || 1;
+            if (val > 1) cantSkiplotInput.value = val - 1;
+        };
+    }
+    if (btnSumarSkiplot && cantSkiplotInput) {
+        btnSumarSkiplot.onclick = function () {
+            let val = parseInt(cantSkiplotInput.value, 10) || 1;
+            if (val < 99) cantSkiplotInput.value = val + 1;
+        };
+    }
+
+    if (btnImprimirSkiplot) {
+        btnImprimirSkiplot.onclick = function () {
+            const cantidad = cantSkiplotInput ? parseInt(cantSkiplotInput.value, 10) || 1 : 1;
+            const urlImprimir = document.getElementById('url_imprimir_etiqueta') ? document.getElementById('url_imprimir_etiqueta').value : '';
+            const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]') ? document.querySelector('[name=csrfmiddlewaretoken]').value : '';
+            const inputLoteVal = (inputLote && inputLote.value.trim()) || '0';
+
+            btnImprimirSkiplot.disabled = true;
+            const textoOriginal = btnImprimirSkiplot.innerHTML;
+            btnImprimirSkiplot.innerHTML = `<span>⏳</span> Enviando a Zebra...`;
+
+            if (alertaImpresionSkiplot) {
+                alertaImpresionSkiplot.className = 'alerta-impresion oculto';
+                alertaImpresionSkiplot.textContent = '';
+            }
+
+            const formDataPrint = new FormData();
+            formDataPrint.append('lote', inputLoteVal);
+            formDataPrint.append('cantidad', cantidad);
+
+            fetch(urlImprimir, {
+                method: 'POST',
+                body: formDataPrint,
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrfToken }
+            })
+                .then(res => res.json())
+                .then(printData => {
+                    btnImprimirSkiplot.disabled = false;
+                    btnImprimirSkiplot.innerHTML = textoOriginal;
+
+                    if (alertaImpresionSkiplot) {
+                        alertaImpresionSkiplot.classList.remove('oculto');
+                        if (printData.status === 'success') {
+                            alertaImpresionSkiplot.className = 'alerta-impresion exito';
+                            alertaImpresionSkiplot.textContent = `✔ ${printData.message}`;
+                        } else {
+                            alertaImpresionSkiplot.className = 'alerta-impresion error';
+                            alertaImpresionSkiplot.textContent = `✖ ${printData.message}`;
+                        }
+                    }
+                })
+                .catch(err => {
+                    btnImprimirSkiplot.disabled = false;
+                    btnImprimirSkiplot.innerHTML = textoOriginal;
+                    if (alertaImpresionSkiplot) {
+                        alertaImpresionSkiplot.classList.remove('oculto');
+                        alertaImpresionSkiplot.className = 'alerta-impresion error';
+                        alertaImpresionSkiplot.textContent = '✖ Error de comunicación con la impresora de etiquetas.';
+                    }
+                });
+        };
+    }
+
+    // Configuración del botón de Aprobación Definitiva en Modal Skip-Lot
+    const btnAprobarSkiplot = document.getElementById('btn-aprobar-skiplot');
+    if (btnAprobarSkiplot) {
+        btnAprobarSkiplot.addEventListener('click', function () {
+            const urlAprobar = document.getElementById('url_aprobar_skiplot') ? document.getElementById('url_aprobar_skiplot').value : '';
+            const idPrincipal = hiddenIdPrincipal ? hiddenIdPrincipal.value : '';
+            const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]') ? document.querySelector('[name=csrfmiddlewaretoken]').value : '';
+            const loteVal = inputLote ? inputLote.value.trim() : '';
+            const uomVal = selectUom ? selectUom.value : '';
+
+            btnAprobarSkiplot.disabled = true;
+            btnAprobarSkiplot.innerHTML = `<span>⏳</span> Liberando lote a inventario...`;
+
+            const fd = new FormData();
+            fd.append('id_principal', idPrincipal);
+            fd.append('lote', loteVal);
+            fd.append('uom', uomVal);
+
+            fetch(urlAprobar, {
+                method: 'POST',
+                body: fd,
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrfToken }
+            })
+                .then(async res => {
+                    let resData;
+                    try {
+                        resData = await res.json();
+                    } catch (e) {
+                        resData = { status: 'error', message: `Respuesta no válida del servidor (código ${res.status})` };
+                    }
+
+                    if (!res.ok || resData.status !== 'success') {
+                        throw new Error(resData.message || `Error del servidor (${res.status})`);
+                    }
+                    return resData;
+                })
+                .then(resData => {
+                    const currentId = hiddenIdPrincipal ? hiddenIdPrincipal.value : '';
+                    if (currentId) {
+                        sessionStorage.removeItem('skiplot_descartado_' + currentId);
+                    }
+                    permitirNavegacion = true;
+                    window.location.href = resData.url_redireccion;
+                })
+                .catch(err => {
+                    console.error("Error en aprobación Skip-Lot:", err);
+                    alert("Error al procesar aprobación Skip-Lot: " + err.message);
+                    btnAprobarSkiplot.disabled = false;
+                    btnAprobarSkiplot.innerHTML = `
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                        Aprobar y Liberar a Inventario
+                    `;
+                });
+        });
+    }
+
+    // Botón para descartar el salteo y realizar auditoría física manual
+    const btnCancelarSkiplot = document.getElementById('btn-cancelar-skiplot');
+    if (btnCancelarSkiplot) {
+        btnCancelarSkiplot.addEventListener('click', function () {
+            salteoDescartadoVoluntario = true;
+            const currentId = hiddenIdPrincipal ? hiddenIdPrincipal.value : '';
+            if (currentId) {
+                sessionStorage.setItem('skiplot_descartado_' + currentId, '1');
+            }
+
+            const modalSkiplot = document.getElementById('modal-skiplot');
+            if (modalSkiplot) {
+                modalSkiplot.classList.add('oculto');
+            }
+
+            // Notificar al servidor para evitar reaparición ante F5
+            const urlDescartar = document.getElementById('url_descartar_skiplot') ? document.getElementById('url_descartar_skiplot').value : '';
+            const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]') ? document.querySelector('[name=csrfmiddlewaretoken]').value : '';
+            if (urlDescartar && currentId) {
+                const fd = new FormData();
+                fd.append('id_principal', currentId);
+                fetch(urlDescartar, {
+                    method: 'POST',
+                    body: fd,
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrfToken }
+                }).catch(e => console.warn("Aviso: No se pudo registrar descarte en backend:", e));
+            }
+        });
+    }
 });
+;

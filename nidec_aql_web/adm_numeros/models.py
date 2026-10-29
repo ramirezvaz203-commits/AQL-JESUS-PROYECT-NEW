@@ -36,9 +36,81 @@ class tblrec_partprov(models.Model):
     aql_orig_visual = models.FloatField(db_column='Aql_orig_Visual', blank=True, null=True)
     aql_actual_medible = models.FloatField(db_column='Aql_Actual_Medible', blank=True, null=True)
     aql_actual_visual = models.FloatField(db_column='Aql_Actual_Visual', blank=True, null=True)
+
+    # =========================================================================
+    # CAMPOS PREEXISTENTES / LEGACY (REGLA DE ORO: INTACTOS)
+    # Conservados íntegramente para retrocompatibilidad con BD e historial.
+    # =========================================================================
     skiplot_habilitado = models.BooleanField(db_column='skiplot_habilitado', default=False, blank=True, null=True)
     meta_lotes = models.IntegerField(db_column='meta_lotes', default=5, blank=True, null=True)
     lotes_saltar = models.IntegerField(db_column='lotes_saltar', default=3, blank=True, null=True)
+    frecuencia_auditoria = models.DecimalField(max_digits=5, decimal_places=2, db_column='frecuencia_auditoria', default=0.20, blank=True, null=True)
+
+    # =========================================================================
+    # CAMPOS DE CONFIGURACIÓN DINÁMICOS ISO 2859-3 (MODIFICABLES POR EL SUPERVISOR)
+    # =========================================================================
+    skip_lot_habilitado = models.BooleanField(
+        db_column='skip_lot_habilitado',
+        default=False,
+        blank=True,
+        null=True,
+        help_text='Casilla maestra. Si es False, el material se comporta como crítico o nuevo y fuerza inspección lote a lote, ignorando rachas.'
+    )
+    frecuencia_auditoria_limite = models.DecimalField(
+        max_digits=5,
+        decimal_places=4,
+        default=0.2000,
+        db_column='frecuencia_auditoria_limite',
+        blank=True,
+        null=True,
+        help_text='Nivel máximo de frecuencia de salteo configurado por el supervisor (ej. 0.20 para inspeccionar al azar el 20% de los lotes).'
+    )
+    meta_lotes_aprobados = models.IntegerField(
+        default=10,
+        db_column='meta_lotes_aprobados',
+        blank=True,
+        null=True,
+        help_text='Meta de lotes consecutivos aprobados configurada para activar la fase de salteo.'
+    )
+    meta_piezas_acumuladas = models.IntegerField(
+        default=100,
+        db_column='meta_piezas_acumuladas',
+        blank=True,
+        null=True,
+        help_text='Meta de piezas físicas acumuladas y aprobadas configurada para activar la fase de salteo.'
+    )
+
+    # =========================================================================
+    # CAMPOS DE CONTROL TÉCNICO (VARIABLES DE ESTADO Y CONTADORES)
+    # =========================================================================
+    ESTADOS_SKIPLOT = [
+        ('CALIFICANDO', 'Fase inicial de evaluación lote a lote. Estado por defecto'),
+        ('SKIP_LOT', 'Fase de salteo probabilístico activa'),
+        ('INTERRUMPIDO', 'Fase de penalización automática por falla en auditoría'),
+    ]
+    estado_skiplot = models.CharField(
+        max_length=20,
+        choices=ESTADOS_SKIPLOT,
+        default='CALIFICANDO',
+        db_column='estado_skiplot',
+        blank=True,
+        null=True,
+        help_text='Fase operativa actual evaluada autónomamente por el sistema (CALIFICANDO, SKIP_LOT, INTERRUMPIDO).'
+    )
+    lotes_consecutivos_aprobados = models.IntegerField(
+        default=0,
+        db_column='lotes_consecutivos_aprobados',
+        blank=True,
+        null=True,
+        help_text='Contador de racha que inicia en 0.'
+    )
+    muestras_acumuladas_visual = models.IntegerField(
+        default=0,
+        db_column='muestras_acumuladas_visual',
+        blank=True,
+        null=True,
+        help_text='Contador acumulativo de la cantidad total de piezas físicas auditadas y aprobadas.'
+    )
 
     class Meta:
         managed = False
@@ -48,7 +120,22 @@ class tblrec_partprov(models.Model):
         verbose_name_plural = 'Partes y Proveedores'
 
     def __str__(self):
-        return f"{self.num_parte_id} - {self.proveedor}"
+        return f"{self.num_parte_id} - {self.proveedor} ({self.estado_skiplot or 'CALIFICANDO'})"
+
+    def save(self, *args, **kwargs):
+        # Sincronización bidireccional segura con columnas legacy para evitar desajustes
+        if self.skip_lot_habilitado is not None:
+            self.skiplot_habilitado = bool(self.skip_lot_habilitado)
+        elif self.skiplot_habilitado is not None:
+            self.skip_lot_habilitado = bool(self.skiplot_habilitado)
+
+        if self.meta_lotes_aprobados is not None:
+            self.meta_lotes = self.meta_lotes_aprobados
+
+        if self.frecuencia_auditoria_limite is not None:
+            self.frecuencia_auditoria = self.frecuencia_auditoria_limite
+
+        super().save(*args, **kwargs)
 
 
 class tblrec_caracteristicas(models.Model):

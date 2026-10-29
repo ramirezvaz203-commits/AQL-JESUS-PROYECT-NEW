@@ -145,6 +145,14 @@ def api_get_detalles_np(request):
                 'aql_medible': '',
                 'aql_visual': '',
                 'skip_lot_habilitado': False,
+                'frecuencia_auditoria': 0.2000,
+                'frecuencia_auditoria_limite': 0.2000,
+                'meta_lotes_aprobados': 10,
+                'meta_piezas_acumuladas': 100,
+                'estado_skiplot': 'CALIFICANDO',
+                'lotes_consecutivos_aprobados': 0,
+                'muestras_acumuladas_visual': 0,
+                'umbral_calificacion': 100,
                 'meta_lotes': '',
                 'lotes_saltar': '',
                 'caracteristicas': []
@@ -168,8 +176,18 @@ def api_get_detalles_np(request):
         proveedor_actual = partprov.proveedor if partprov else prov
         aql_medible = partprov.aql_actual_medible if (partprov and partprov.aql_actual_medible is not None) else ''
         aql_visual = partprov.aql_actual_visual if (partprov and partprov.aql_actual_visual is not None) else ''
-        skip_lot_habilitado = bool(partprov.skiplot_habilitado) if partprov else False
-        meta_lotes = partprov.meta_lotes if (partprov and partprov.meta_lotes is not None) else ''
+
+        # Sincronización Skip-Lot ISO 2859-3 dinámica y retrocompatible
+        skip_lot_habilitado = bool(partprov.skip_lot_habilitado if (partprov and partprov.skip_lot_habilitado is not None) else (partprov.skiplot_habilitado if partprov else False))
+        frecuencia_auditoria_val = float(partprov.frecuencia_auditoria_limite if (partprov and partprov.frecuencia_auditoria_limite is not None) else (partprov.frecuencia_auditoria if (partprov and partprov.frecuencia_auditoria is not None) else 0.2000))
+        meta_lotes_aprobados_val = partprov.meta_lotes_aprobados if (partprov and partprov.meta_lotes_aprobados is not None) else (partprov.meta_lotes if (partprov and partprov.meta_lotes is not None) else 10)
+        meta_piezas_acumuladas_val = partprov.meta_piezas_acumuladas if (partprov and partprov.meta_piezas_acumuladas is not None) else 100
+        estado_skiplot_val = partprov.estado_skiplot if (partprov and partprov.estado_skiplot) else 'CALIFICANDO'
+        lotes_consecutivos_val = partprov.lotes_consecutivos_aprobados if (partprov and partprov.lotes_consecutivos_aprobados is not None) else 0
+        muestras_acumuladas_val = partprov.muestras_acumuladas_visual if (partprov and partprov.muestras_acumuladas_visual is not None) else 0
+
+        # Columnas preexistentes legacy
+        meta_lotes = partprov.meta_lotes if (partprov and partprov.meta_lotes is not None) else meta_lotes_aprobados_val
         lotes_saltar = partprov.lotes_saltar if (partprov and partprov.lotes_saltar is not None) else ''
 
         # 3. Consultar características normalizadas asociadas al Número de Parte
@@ -197,7 +215,17 @@ def api_get_detalles_np(request):
             'eco': eco,
             'aql_medible': aql_medible,
             'aql_visual': aql_visual,
+            # Campos dinámicos ISO 2859-3
             'skip_lot_habilitado': skip_lot_habilitado,
+            'frecuencia_auditoria': frecuencia_auditoria_val,
+            'frecuencia_auditoria_limite': frecuencia_auditoria_val,
+            'meta_lotes_aprobados': meta_lotes_aprobados_val,
+            'meta_piezas_acumuladas': meta_piezas_acumuladas_val,
+            'estado_skiplot': estado_skiplot_val,
+            'lotes_consecutivos_aprobados': lotes_consecutivos_val,
+            'muestras_acumuladas_visual': muestras_acumuladas_val,
+            'umbral_calificacion': meta_piezas_acumuladas_val,
+            # Campos legacy preexistentes
             'meta_lotes': meta_lotes,
             'lotes_saltar': lotes_saltar,
             'caracteristicas': caracteristicas_lista,
@@ -235,6 +263,12 @@ def api_guardar_np(request):
     skip_lot_habilitado = bool(data.get('skip_lot_habilitado', False))
     meta_lotes = data.get('meta_lotes')
     lotes_saltar = data.get('lotes_saltar')
+    
+    # Nuevos parámetros Skip-Lot ISO 2859-3
+    freq_raw = data.get('frecuencia_auditoria') or data.get('frecuencia_auditoria_limite')
+    estado_raw = str(data.get('estado_skiplot', 'CALIFICANDO')).strip().upper()
+    meta_aprobados_raw = data.get('meta_lotes_aprobados') or data.get('meta_lotes')
+    meta_piezas_raw = data.get('meta_piezas_acumuladas') or data.get('umbral_calificacion')
     caracteristicas_lista = data.get('caracteristicas', [])
 
     if not num_parte:
@@ -269,18 +303,40 @@ def api_guardar_np(request):
     except (ValueError, TypeError):
         lotes_saltar_val = None
 
-    # Validación de reglas de Skip Lot: prohibir 0 o valores no positivos
+    # Parámetros dinámicos ISO 2859-3
+    try:
+        frecuencia_val = round(float(freq_raw), 4) if freq_raw not in (None, '') else 0.2000
+    except (ValueError, TypeError):
+        frecuencia_val = 0.2000
+
+    try:
+        meta_aprobados_val = int(meta_aprobados_raw) if meta_aprobados_raw not in (None, '') and str(meta_aprobados_raw).strip().isdigit() else (meta_lotes_val or 10)
+    except (ValueError, TypeError):
+        meta_aprobados_val = 10
+
+    try:
+        meta_piezas_val = int(meta_piezas_raw) if meta_piezas_raw not in (None, '') and str(meta_piezas_raw).strip().isdigit() else 100
+    except (ValueError, TypeError):
+        meta_piezas_val = 100
+
+    estado_skiplot_val = estado_raw if estado_raw in ('CALIFICANDO', 'SKIP_LOT', 'INTERRUMPIDO') else 'CALIFICANDO'
+
+    # REGLA CERO (Filtro Maestro): Si skip_lot_habilitado es False, forzar 'CALIFICANDO'
+    if not skip_lot_habilitado:
+        estado_skiplot_val = 'CALIFICANDO'
+
+    # Validación de reglas de Skip Lot: límites de supervisor (10 a 30 lotes y 50 a 200 piezas)
     if skip_lot_habilitado:
-        if meta_lotes_val is None or meta_lotes_val <= 0:
+        if meta_aprobados_val < 10 or meta_aprobados_val > 30:
             return JsonResponse({
                 'success': False, 
-                'error': 'La Meta de lotes debe ser un número entero mayor a 0 cuando Skip Lot está habilitado.'
+                'error': 'La Meta de lotes aprobados debe ser un número entero entre 10 y 30 lotes.'
             }, status=400)
 
-        if lotes_saltar_val is None or lotes_saltar_val <= 0:
+        if meta_piezas_val < 50 or meta_piezas_val > 200:
             return JsonResponse({
                 'success': False, 
-                'error': 'Los Lotes a saltar deben ser un número entero mayor a 0 cuando Skip Lot está habilitado. Si no se omitirán lotes, deshabilite la casilla de Skip Lot.'
+                'error': 'La Meta de piezas físicas acumuladas debe ser un número entero entre 50 y 200 piezas.'
             }, status=400)
 
     try:
@@ -308,9 +364,20 @@ def api_guardar_np(request):
                     partprov.aql_orig_medible = aql_medible_val
                 if partprov.aql_orig_visual is None:
                     partprov.aql_orig_visual = aql_visual_val
+
+                # Campos legacy mantenidos intactos
                 partprov.skiplot_habilitado = skip_lot_habilitado
-                partprov.meta_lotes = meta_lotes_val if skip_lot_habilitado else (partprov.meta_lotes or 5)
-                partprov.lotes_saltar = lotes_saltar_val if skip_lot_habilitado else (partprov.lotes_saltar or 3)
+                partprov.meta_lotes = meta_lotes_val if meta_lotes_val is not None else meta_aprobados_val
+                partprov.lotes_saltar = lotes_saltar_val if lotes_saltar_val is not None else (partprov.lotes_saltar or 3)
+                partprov.frecuencia_auditoria = frecuencia_val
+
+                # Nuevos campos de configuración ISO 2859-3
+                partprov.skip_lot_habilitado = skip_lot_habilitado
+                partprov.frecuencia_auditoria_limite = frecuencia_val
+                partprov.meta_lotes_aprobados = meta_aprobados_val
+                partprov.meta_piezas_acumuladas = meta_piezas_val
+                partprov.estado_skiplot = estado_skiplot_val
+
                 partprov.save()
             else:
                 tblrec_partprov.objects.create(
@@ -320,9 +387,19 @@ def api_guardar_np(request):
                     aql_orig_visual=aql_visual_val,
                     aql_actual_medible=aql_medible_val,
                     aql_actual_visual=aql_visual_val,
+                    # Campos legacy
                     skiplot_habilitado=skip_lot_habilitado,
-                    meta_lotes=meta_lotes_val if skip_lot_habilitado else 5,
-                    lotes_saltar=lotes_saltar_val if skip_lot_habilitado else 3,
+                    meta_lotes=meta_aprobados_val,
+                    lotes_saltar=lotes_saltar_val or 3,
+                    frecuencia_auditoria=frecuencia_val,
+                    # Campos dinámicos ISO 2859-3
+                    skip_lot_habilitado=skip_lot_habilitado,
+                    frecuencia_auditoria_limite=frecuencia_val,
+                    meta_lotes_aprobados=meta_aprobados_val,
+                    meta_piezas_acumuladas=meta_piezas_val,
+                    estado_skiplot=estado_skiplot_val,
+                    lotes_consecutivos_aprobados=0,
+                    muestras_acumuladas_visual=0,
                 )
 
             # -------------------------------------------------------------
@@ -439,3 +516,39 @@ def api_eliminar_np(request):
         })
     except Exception as e:
         return JsonResponse({'success': False, 'error': f'Error al eliminar: {str(e)}'}, status=500)
+
+
+def api_evaluar_lote_skiplot(request):
+    """
+    Endpoint GET que consulta al motor Skip-Lot (ISO 2859-3) para evaluar si un lote
+    debe inspeccionarse o saltarse directamente, calculando 'n' con C=0.
+    """
+    np = request.GET.get('np', '').strip()
+    prov = request.GET.get('prov', '').strip()
+    qty_str = request.GET.get('qty', '0').strip()
+
+    if not np:
+        return JsonResponse({'success': False, 'error': 'El Número de Parte (np) es requerido.'}, status=400)
+
+    try:
+        qty = int(qty_str)
+    except (ValueError, TypeError):
+        qty = 0
+
+    partprov = tblrec_partprov.objects.filter(num_parte=np, proveedor=prov).first()
+    if not partprov and prov:
+        partprov = tblrec_partprov.objects.filter(num_parte=np, proveedor__iexact=prov).first()
+    if not partprov:
+        partprov = tblrec_partprov.objects.filter(num_parte=np).first()
+
+    if not partprov:
+        return JsonResponse({
+            'success': False,
+            'error': f'No se encontró configuración para el número de parte {np}.'
+        }, status=404)
+
+    from adm_numeros.services_skiplot import evaluar_lote_skiplot
+    resultado = evaluar_lote_skiplot(partprov, cantidad_lote=qty)
+    resultado['success'] = True
+    return JsonResponse(resultado)
+
