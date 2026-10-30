@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <!-- Estilos CSS separados e independientes -->
+    <!-- Estilos CSS del módulo de recepción -->
     <link rel="stylesheet" href="{% static 'recepcion/css/recepcion.css' %}">
     <!-- Modo Oscuro Global -->
     <link rel="stylesheet" href="{% static 'css/dark_mode.css' %}">
@@ -33,22 +33,23 @@
         </div>
         <div class="topbar-actions">
             <a href="{% url 'main:index' %}" class="btn-nav">
-                &#8592; Menú Principal
+                Menú Principal
             </a>
             <a href="{% url 'listado_inspeccion:listado' %}" class="btn-nav">
-                Ver Lista de Auditores &#8594;
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                </svg>
+                Cola de Inspección &rarr;
             </a>
-            <!-- Switch Modo Oscuro / Claro -->
-            <div class="theme-switch-wrapper" title="Alternar Modo Oscuro / Modo Claro">
-                <label class="theme-switch" for="themeSwitchCheckbox">
-                    <input type="checkbox" id="themeSwitchCheckbox" class="theme-switch-input" onchange="toggleDarkTheme(this.checked)">
-                    <span class="theme-switch-slider">
-                        <span class="theme-switch-icon">☀️</span>
-                        <span class="theme-switch-icon">🌙</span>
-                    </span>
-                </label>
-                <span class="theme-switch-label">Oscuro</span>
-            </div>
+            <a href="{% url 'reportes:listado' %}" class="btn-nav">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M18 20V10"></path>
+                    <path d="M12 20V4"></path>
+                    <path d="M6 20v-6"></path>
+                </svg>
+                Historial de Dictámenes
+            </a>
         </div>
     </header>
 
@@ -71,7 +72,7 @@
              ================================================================ -->
         <section class="panel-superior-grid">
             
-            <!-- TARJETA: CARGA DE ARCHIVO EXCEL -->
+            <!-- TARJETA: CARGA DE ARCHIVO EXCEL Y PRE-ANÁLISIS DINÁMICO -->
             <div class="card-corporativa">
                 <div class="card-header-corporativa">
                     <h3>
@@ -83,7 +84,7 @@
                         </svg>
                         1. Importar Archivo de Recepción de Almacén
                     </h3>
-                    <span style="font-size: 12px; color: var(--text-secondary);">Formatos: .xlsx, .xls</span>
+                    <span style="font-size: 12px; color: var(--text-secondary);">Formatos soportados: .xlsx, .xls</span>
                 </div>
                 <div class="card-body-corporativa">
                     <form id="form-upload-excel" method="POST" enctype="multipart/form-data" action="{% url 'recepcion:panel' %}">
@@ -93,44 +94,90 @@
                         <div class="upload-dropzone" id="dropzone-excel">
                             <input type="file" name="archivo_excel" id="input-archivo-excel" class="file-input-hidden" accept=".xlsx, .xls" required>
                             <div class="upload-icon">&#128196;</div>
-                            <div class="upload-text-main">Haga clic aquí o arrastre su archivo de Excel de Almacén</div>
-                            <div class="upload-text-sub">El archivo se guardará en el histórico y se habilitará en la cola de inspección</div>
+                            <div class="upload-text-main">Haga clic aquí o arrastre su archivo Excel de Almacén</div>
+                            <div class="upload-text-sub">El sistema detectará automáticamente los números de parte y filas contenidas</div>
                         </div>
 
-                        <!-- Indicador visual del archivo seleccionado -->
+                        <!-- Indicador visual del archivo seleccionado y estado de análisis -->
                         <div class="archivo-seleccionado-info" id="archivo-info">
                             <div>
                                 <span>Archivo preparado: </span>
-                                <span class="archivo-nombre" id="archivo-nombre-texto"></span>
+                                <strong class="archivo-nombre" id="archivo-nombre-texto"></strong>
                             </div>
-                            <span style="color: var(--nidec-green); font-weight: bold;">✔ Listo</span>
+                            <span id="archivo-status-tag" style="color: var(--nidec-green); font-weight: bold;">✔ Cargado</span>
                         </div>
 
-                        <!-- Configuración de Parámetros de Importación (Prioridad y Tipo) -->
-                        <div class="opciones-carga-container">
+                        <!-- Banner de carga mientras se analiza el archivo -->
+                        <div id="analisis-loading" class="analisis-loading-box" style="display: none;">
+                            <span class="spinner-analisis"></span>
+                            <span>Analizando materiales en el archivo Excel... Detectando números de parte y conteo de filas...</span>
+                        </div>
+
+                        <!-- SECCIÓN DINÁMICA: DETECCIÓN Y CONFIGURACIÓN POR NÚMERO DE PARTE -->
+                        <div id="contenedor-analisis-partes" class="analisis-partes-container" style="display: none;">
+                            <div class="analisis-partes-header">
+                                <div>
+                                    <h4 class="analisis-partes-title">
+                                        <span>⚡</span>
+                                        <span id="analisis-titulo-texto">Materiales Detectados en el Archivo</span>
+                                    </h4>
+                                    <p class="analisis-partes-subtitle">
+                                        Seleccione para cada número de parte si es Urgente/Normal y la Planta correspondiente:
+                                    </p>
+                                </div>
+                                <div class="analisis-bulk-actions">
+                                    <button type="button" class="btn-bulk-mini" onclick="aplicarPrioridadTodos(2)">Todos Normal</button>
+                                    <button type="button" class="btn-bulk-mini btn-bulk-urgente" onclick="aplicarPrioridadTodos(1)">Todos Urgente</button>
+                                    <span class="bulk-divider">|</span>
+                                    <button type="button" class="btn-bulk-mini" onclick="aplicarTipoTodos(10)">Todos Reynosa (10)</button>
+                                    <button type="button" class="btn-bulk-mini" onclick="aplicarTipoTodos(20)">Todos Embraco (20)</button>
+                                </div>
+                            </div>
+
+                            <div class="tabla-partes-detectadas-wrap">
+                                <table class="tabla-partes-detectadas">
+                                    <thead>
+                                        <tr>
+                                            <th>ITEM (NÚMERO DE PARTE)</th>
+                                            <th style="text-align: center;">FILAS DETECTADAS</th>
+                                            <th style="text-align: right;">CANTIDAD TOTAL</th>
+                                            <th>PROVEEDOR</th>
+                                            <th style="width: 140px; text-align: center;">PRIORIDAD</th>
+                                            <th style="width: 155px; text-align: center;">TIPO / PLANTA</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tbody-partes-detectadas">
+                                        <!-- Generado dinámicamente vía AJAX -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Parámetros Generales de Respaldo (Fallback si no hay previsualización) -->
+                        <div class="opciones-carga-container" id="opciones-generales-fallback">
                             <div class="opciones-carga-header">
                                 <span class="opciones-carga-title">
                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                         <circle cx="12" cy="12" r="3"></circle>
                                         <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
                                     </svg>
-                                    Parámetros para el Lote a Importar
+                                    Parámetros Predeterminados para el Lote
                                 </span>
-                                <span class="opciones-carga-hint">Se asignarán a todos los materiales cargados</span>
+                                <span class="opciones-carga-hint">Se asignarán a los materiales no especificados individualmente</span>
                             </div>
                             <div class="opciones-carga-grid">
                                 <div class="opcion-carga-item">
                                     <label for="select-prioridad-carga" class="opcion-carga-label">
-                                        Prioridad de Inspección:
+                                        Prioridad Predeterminada:
                                     </label>
                                     <select name="prioridad_carga" id="select-prioridad-carga" class="select-opcion-carga">
-                                        <option value="2" selected>NORMAL (Prioridad estándar de almacén)</option>
-                                        <option value="1">&#128293; URGENTE (Prioridad alta para inspección)</option>
+                                        <option value="2" selected>NORMAL (Estándar)</option>
+                                        <option value="1">&#128293; URGENTE (Prioridad alta)</option>
                                     </select>
                                 </div>
                                 <div class="opcion-carga-item">
                                     <label for="select-tipo-carga" class="opcion-carga-label">
-                                        Tipo / Planta Receptora:
+                                        Planta Predeterminada:
                                     </label>
                                     <select name="tipo_carga" id="select-tipo-carga" class="select-opcion-carga">
                                         <option value="10" {% if planta_usuario == 10 or not planta_usuario %}selected{% endif %}>10 &bull; Nidec Reynosa</option>
@@ -157,8 +204,15 @@
             <div class="metricas-column">
                 <div class="metrica-card metrica-total">
                     <div>
-                        <div class="metrica-titulo">Total en Cola</div>
+                        <div class="metrica-titulo">Total en Historial</div>
                         <div class="metrica-valor">{{ total_registros }}</div>
+                        <div class="metrica-sub">
+                            {% if hay_filtros_activos %}
+                                Filtrados: <strong>{{ total_filtrados }}</strong> lotes
+                            {% else %}
+                                Lotes recibidos acumulados
+                            {% endif %}
+                        </div>
                     </div>
                     <span style="font-size: 28px; opacity: 0.3;">📦</span>
                 </div>
@@ -167,6 +221,7 @@
                     <div>
                         <div class="metrica-titulo">Prioridad Urgente</div>
                         <div class="metrica-valor">{{ total_urgentes }}</div>
+                        <div class="metrica-sub">Marcados para inspección inmediata</div>
                     </div>
                     <span style="font-size: 28px; opacity: 0.3;">🔥</span>
                 </div>
@@ -175,6 +230,7 @@
                     <div>
                         <div class="metrica-titulo">Prioridad Normal</div>
                         <div class="metrica-valor">{{ total_normales }}</div>
+                        <div class="metrica-sub">Flujo estándar de recepción</div>
                     </div>
                     <span style="font-size: 28px; opacity: 0.3;">📋</span>
                 </div>
@@ -210,17 +266,20 @@
                             <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
                             <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
                         </svg>
-                        2. Verificación y Asignación de Prioridades (Antes de Inspección Física)
+                        2. Lotes Recibidos, Prioridades y Trazabilidad de Estado
                     </h3>
                     <p style="margin: 4px 0 0 0; font-size: 13.5px; color: var(--text-secondary);">
-                        Edite celdas operativas directamente. Al presionar <strong>Enter</strong> o hacer clic fuera de la celda, los cambios se guardan automáticamente. El <strong>Número de Item</strong> es un identificador protegido de almacén y no es modificable.
+                        Muestra los lotes recibidos en almacén. Cuando un lote está en la cola operativa se indica como <strong>Cargado para inspección</strong>. Al concluir su evaluación física en la estación, el sistema refleja automáticamente su dictamen como <strong>Inspeccionado Aprobado</strong> o <strong>Inspeccionado Rechazado</strong>.
                     </p>
                 </div>
             </div>
 
-            <!-- Barra de herramientas: Búsqueda y Filtros Avanzados (Compacto en Columnas) -->
+            <!-- Barra de herramientas: Búsqueda y Filtros Avanzados -->
             <div class="tabla-toolbar">
-                <form method="GET" action="{% url 'recepcion:panel' %}" class="filtros-avanzados-form">
+                <form method="GET" action="{% url 'recepcion:panel' %}" class="filtros-avanzados-form" id="formFiltrosRecepcion">
+                    <!-- Parámetro oculto para preservar per_page -->
+                    <input type="hidden" name="per_page" id="inputHiddenPerPage" value="{{ per_page }}">
+
                     <div class="filtros-avanzados-grid">
                         <!-- Columna 1: Item (Número de Parte) -->
                         <div class="filtro-campo filtro-campo-item">
@@ -229,7 +288,7 @@
                                    id="filtro-item"
                                    name="item"
                                    value="{{ f_item }}"
-                                   placeholder="No. parte..."
+                                   placeholder="Buscar parte..."
                                    class="filtro-input">
                         </div>
 
@@ -251,7 +310,7 @@
                                    name="proveedor"
                                    value="{{ f_proveedor }}"
                                    list="lista-proveedores"
-                                   placeholder="Proveedor..."
+                                   placeholder="Buscar proveedor..."
                                    class="filtro-input">
                             <datalist id="lista-proveedores">
                                 {% for prov in proveedores_sugeridos %}
@@ -297,7 +356,18 @@
                             </select>
                         </div>
 
-                        <!-- Columna 7: Acciones de Filtro -->
+                        <!-- Columna 7: Estado de Inspección (NUEVO) -->
+                        <div class="filtro-campo filtro-campo-estado">
+                            <label for="filtro-estado" class="filtro-label">Estado Inspección</label>
+                            <select id="filtro-estado" name="estado" class="filtro-select">
+                                <option value="">Todos los Estados</option>
+                                <option value="cargado" {% if f_estado == 'cargado' %}selected{% endif %}>⏳ Cargado para inspección</option>
+                                <option value="aprobado" {% if f_estado == 'aprobado' %}selected{% endif %}>✔ Inspeccionado Aprobado</option>
+                                <option value="rechazado" {% if f_estado == 'rechazado' %}selected{% endif %}>✖ Inspeccionado Rechazado</option>
+                            </select>
+                        </div>
+
+                        <!-- Columna 8: Acciones de Filtro y Exportación -->
                         <div class="filtro-acciones">
                             <button type="submit" class="btn-filtrar-submit" title="Aplicar filtros">
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -311,6 +381,19 @@
                                     &times; Limpiar
                                 </a>
                             {% endif %}
+                            <!-- Botón Exportar a Excel -->
+                            <a href="{% url 'recepcion:exportar_excel' %}?{{ querystring_export }}" 
+                               class="btn-export-excel" 
+                               title="Descargar listado filtrado en Excel (.xlsx)"
+                               target="_blank">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                    <polyline points="14 2 14 8 20 8"></polyline>
+                                    <line x1="8" y1="13" x2="16" y2="13"></line>
+                                    <line x1="8" y1="17" x2="16" y2="17"></line>
+                                </svg>
+                                <span>Exportar Excel</span>
+                            </a>
                         </div>
                     </div>
 
@@ -324,8 +407,19 @@
                         <div></div>
                         {% endif %}
 
-                        <div class="toolbar-info">
-                            Mostrando <strong>{{ conteo_mostrados }}</strong> de <strong>{{ total_registros }}</strong> registros
+                        <!-- Selector de Registros por Página -->
+                        <div class="per-page-selector-wrap">
+                            <label for="selectPerPage" class="per-page-label">Mostrar:</label>
+                            <select id="selectPerPage" class="per-page-select" onchange="cambiarRegistrosPorPagina(this.value)">
+                                <option value="10" {% if per_page == 10 %}selected{% endif %}>10</option>
+                                <option value="25" {% if per_page == 25 %}selected{% endif %}>25</option>
+                                <option value="50" {% if per_page == 50 %}selected{% endif %}>50</option>
+                                <option value="100" {% if per_page == 100 %}selected{% endif %}>100</option>
+                            </select>
+                            <span class="per-page-label">por página</span>
+                            <span class="toolbar-info-badge">
+                                Mostrando <strong>{{ registros.start_index|default:0 }} - {{ registros.end_index|default:0 }}</strong> de <strong>{{ total_filtrados }}</strong> registros
+                            </span>
                         </div>
                     </div>
                 </form>
@@ -345,7 +439,7 @@
                             <th>PROVEEDOR</th>
                             <th style="width: 150px; text-align: center;">PRIORIDAD</th>
                             <th style="width: 160px;">FECHA RECIBO</th>
-                            <th style="width: 110px;">ESTADO</th>
+                            <th style="width: 190px; text-align: center;">ESTADO</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -359,7 +453,7 @@
                             <!-- ITEM (NO MODIFICABLE - Identificador protegido) -->
                             <td>
                                 <div class="item-badge-container">
-                                    <span class="item-badge-readonly" title="Identificador protegido de almacén. No modificable en recepción.">
+                                    <span class="item-badge-readonly" title="Identificador protegido de almacén. No modificable.">
                                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="lock-icon-item">
                                             <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
                                             <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
@@ -369,35 +463,49 @@
                                 </div>
                             </td>
 
-                            <!-- TIPO / PLANTA (Selector Inline AJAX: 10 Reynosa / 20 Embraco Monterrey) -->
+                            <!-- TIPO / PLANTA -->
                             <td style="text-align: center;">
-                                <select class="select-tipo-inline {% if reg.tipo == 20 %}tipo-embraco{% else %}tipo-reynosa{% endif %}"
-                                        data-id="{{ reg.id }}"
-                                        data-campo="tipo"
-                                        title="Cambiar Planta / Tipo en tiempo real">
-                                    <option value="10" {% if reg.tipo != 20 %}selected{% endif %}>10 - Reynosa</option>
-                                    <option value="20" {% if reg.tipo == 20 %}selected{% endif %}>20 - Embraco Mty</option>
-                                </select>
+                                {% if reg.es_inspeccionado %}
+                                    <span class="badge-planta-bloqueada" title="Lote ya inspeccionado. Planta fija en historial.">
+                                        {% if reg.tipo == 20 %}20 - Embraco Mty{% else %}10 - Reynosa{% endif %}
+                                    </span>
+                                {% else %}
+                                    <select class="select-tipo-inline {% if reg.tipo == 20 %}tipo-embraco{% else %}tipo-reynosa{% endif %}"
+                                            data-id="{{ reg.mat_id|default:reg.id }}"
+                                            data-campo="tipo"
+                                            title="Cambiar Planta / Tipo en tiempo real">
+                                        <option value="10" {% if reg.tipo != 20 %}selected{% endif %}>10 - Reynosa</option>
+                                        <option value="20" {% if reg.tipo == 20 %}selected{% endif %}>20 - Embraco Mty</option>
+                                    </select>
+                                {% endif %}
                             </td>
 
-                            <!-- TRANSACTION (Editable Inline) -->
+                            <!-- TRANSACTION (Editable si está en cola) -->
                             <td>
-                                <input type="text"
-                                       class="input-inline-editable"
-                                       data-id="{{ reg.id }}"
-                                       data-campo="s_transaction"
-                                       value="{{ reg.s_transaction|default:'Receive' }}"
-                                       title="Clic para editar Transacción. Presione Enter para guardar.">
+                                {% if reg.es_inspeccionado %}
+                                    <span style="font-size: 13px; color: #475569;">{{ reg.s_transaction|default:'Receive' }}</span>
+                                {% else %}
+                                    <input type="text"
+                                           class="input-inline-editable"
+                                           data-id="{{ reg.mat_id|default:reg.id }}"
+                                           data-campo="s_transaction"
+                                           value="{{ reg.s_transaction|default:'Receive' }}"
+                                           title="Clic para editar Transacción. Presione Enter para guardar.">
+                                {% endif %}
                             </td>
 
-                            <!-- CANTIDAD (Editable Inline) -->
-                            <td>
-                                <input type="number"
-                                       class="input-inline-editable input-inline-qty"
-                                       data-id="{{ reg.id }}"
-                                       data-campo="qty"
-                                       value="{{ reg.qty|default:0 }}"
-                                       title="Clic para editar Cantidad. Presione Enter para guardar.">
+                            <!-- CANTIDAD -->
+                            <td style="text-align: right;">
+                                {% if reg.es_inspeccionado %}
+                                    <strong style="font-size: 13.5px; color: #0f172a;">{{ reg.qty }}</strong>
+                                {% else %}
+                                    <input type="number"
+                                           class="input-inline-editable input-inline-qty"
+                                           data-id="{{ reg.mat_id|default:reg.id }}"
+                                           data-campo="qty"
+                                           value="{{ reg.qty|default:0 }}"
+                                           title="Clic para editar Cantidad. Presione Enter para guardar.">
+                                {% endif %}
                             </td>
 
                             <!-- UNIDAD DE MEDIDA (Solo Lectura) -->
@@ -405,52 +513,126 @@
                                 <span style="font-size: 13px; color: #64748b;">{{ reg.UOm|default:"Each" }}</span>
                             </td>
 
-                            <!-- PROVEEDOR (Editable Inline) -->
+                            <!-- PROVEEDOR -->
                             <td>
-                                <input type="text"
-                                       class="input-inline-editable"
-                                       data-id="{{ reg.id }}"
-                                       data-campo="Supplier"
-                                       value="{{ reg.Supplier|default:'' }}"
-                                       title="Clic para editar Proveedor. Presione Enter para guardar.">
+                                {% if reg.es_inspeccionado %}
+                                    <span style="font-size: 13px; color: #334155;">{{ reg.Supplier|default:'N/A' }}</span>
+                                {% else %}
+                                    <input type="text"
+                                           class="input-inline-editable"
+                                           data-id="{{ reg.mat_id|default:reg.id }}"
+                                           data-campo="Supplier"
+                                           value="{{ reg.Supplier|default:'' }}"
+                                           title="Clic para editar Proveedor. Presione Enter para guardar.">
+                                {% endif %}
                             </td>
 
-                            <!-- PRIORIDAD (Selector Inline con Cambio Inmediato AJAX) -->
+                            <!-- PRIORIDAD -->
                             <td style="text-align: center;">
-                                <select class="select-prioridad-inline {% if reg.Prioridad == 1 %}prioridad-urgente{% else %}prioridad-normal{% endif %}"
-                                        data-id="{{ reg.id }}"
-                                        data-campo="Prioridad">
-                                    <option value="2" {% if reg.Prioridad != 1 %}selected{% endif %}>NORMAL</option>
-                                    <option value="1" {% if reg.Prioridad == 1 %}selected{% endif %}>URGENTE</option>
-                                </select>
+                                {% if reg.es_inspeccionado %}
+                                    <span class="badge-prioridad-bloqueada {% if reg.Prioridad == 1 %}prioridad-urgente{% else %}prioridad-normal{% endif %}" title="Lote ya concluido">
+                                        {% if reg.Prioridad == 1 %}URGENTE{% else %}NORMAL{% endif %}
+                                    </span>
+                                {% else %}
+                                    <select class="select-prioridad-inline {% if reg.Prioridad == 1 %}prioridad-urgente{% else %}prioridad-normal{% endif %}"
+                                            data-id="{{ reg.mat_id|default:reg.id }}"
+                                            data-campo="Prioridad"
+                                            title="Cambiar Prioridad (Normal / Urgente)">
+                                        <option value="2" {% if reg.Prioridad != 1 %}selected{% endif %}>NORMAL</option>
+                                        <option value="1" {% if reg.Prioridad == 1 %}selected{% endif %}>URGENTE</option>
+                                    </select>
+                                {% endif %}
                             </td>
 
-                            <!-- FECHA (Formateada) -->
+                            <!-- FECHA RECIBO -->
                             <td>
                                 <span style="font-size: 13px; color: #475569;">
                                     {{ reg.DateT|date:"d/m/Y h:i A"|default:"Sin fecha" }}
                                 </span>
                             </td>
 
-                            <!-- ESTADO DE SINCRONIZACIÓN AJAX -->
-                            <td>
-                                <div class="status-sync-cell">
-                                    <span class="status-dot"></span>
-                                    <span class="status-text">Listo</span>
-                                </div>
+                            <!-- ESTADO DE INSPECCIÓN (REQUISITO DINÁMICO) -->
+                            <td style="text-align: center;">
+                                {% if reg.estado_codigo == 'aprobado' %}
+                                    <span class="badge-estado-inspeccion badge-inspec-aprobado" title="Inspeccionado en estación y aprobado para producción (Lote: {{ reg.lote_inspeccion|default:'N/A' }})">
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                                            <polyline points="20 6 9 17 4 12"></polyline>
+                                        </svg>
+                                        Inspeccionado Aprobado
+                                    </span>
+                                {% elif reg.estado_codigo == 'rechazado' %}
+                                    <span class="badge-estado-inspeccion badge-inspec-rechazado" title="Inspeccionado en estación y rechazado con defectos (Lote: {{ reg.lote_inspeccion|default:'N/A' }})">
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                                        </svg>
+                                        Inspeccionado Rechazado
+                                    </span>
+                                {% else %}
+                                    <span class="badge-estado-inspeccion badge-inspec-cargado" title="Material cargado en tblrec_materialinspeccion, en espera o proceso de auditoría">
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                            <circle cx="12" cy="12" r="10"></circle>
+                                            <polyline points="12 6 12 12 16 14"></polyline>
+                                        </svg>
+                                        Cargado para inspección
+                                    </span>
+                                {% endif %}
                             </td>
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="10" style="text-align: center; padding: 40px; color: #94a3b8;">
-                                No se encontraron registros de materiales en inspección con los filtros seleccionados.
-                                <br>
-                                <span style="font-size: 13px;">Suba un archivo de Excel en la sección superior o limpie los filtros para visualizar la cola.</span>
+                            <td colspan="10" style="text-align: center; padding: 48px 20px; color: #94a3b8;">
+                                <div style="font-size: 36px; margin-bottom: 8px;">🔍</div>
+                                <div style="font-weight: 700; font-size: 16px; color: #334155;">No se encontraron registros de recepción con los filtros aplicados</div>
+                                <div style="font-size: 13px; margin-top: 4px;">Intente ajustar los parámetros de búsqueda o presione "Limpiar".</div>
                             </td>
                         </tr>
                         {% endfor %}
                     </tbody>
                 </table>
+            </div>
+
+            <!-- ============================================================
+                 CONTROLES COMPLETOS DE PAGINACIÓN CORPORATIVA
+                 ============================================================ -->
+            <div class="pagination-wrap">
+                <div class="pagination-info">
+                    Mostrando del <strong>{{ registros.start_index|default:0 }}</strong> al <strong>{{ registros.end_index|default:0 }}</strong> de <strong>{{ total_filtrados }}</strong> lotes recibidos
+                    {% if hay_filtros_activos %}
+                        <span style="color: var(--text-secondary); font-size: 12px;">(total acumulado en histórico: {{ total_registros }})</span>
+                    {% endif %}
+                </div>
+
+                <div class="pagination-links">
+                    <!-- Botón Primera Página -->
+                    {% if registros.has_previous %}
+                        <a href="?page=1{% if querystring_sin_page %}&{{ querystring_sin_page }}{% endif %}" class="page-btn" title="Ir a la primera página">&laquo; Primera</a>
+                        <a href="?page={{ registros.previous_page_number }}{% if querystring_sin_page %}&{{ querystring_sin_page }}{% endif %}" class="page-btn" title="Página anterior">&lsaquo; Anterior</a>
+                    {% else %}
+                        <span class="page-btn disabled" aria-disabled="true">&laquo; Primera</span>
+                        <span class="page-btn disabled" aria-disabled="true">&lsaquo; Anterior</span>
+                    {% endif %}
+
+                    <!-- Números de Página con Elipses Amigables -->
+                    {% for p in page_range %}
+                        {% if p == registros.number %}
+                            <span class="page-btn active">{{ p }}</span>
+                        {% elif p == '…' or p == '...' %}
+                            <span class="page-btn page-ellipsis">&hellip;</span>
+                        {% else %}
+                            <a href="?page={{ p }}{% if querystring_sin_page %}&{{ querystring_sin_page }}{% endif %}" class="page-btn">{{ p }}</a>
+                        {% endif %}
+                    {% endfor %}
+
+                    <!-- Botón Siguiente y Última Página -->
+                    {% if registros.has_next %}
+                        <a href="?page={{ registros.next_page_number }}{% if querystring_sin_page %}&{{ querystring_sin_page }}{% endif %}" class="page-btn" title="Página siguiente">Siguiente &rsaquo;</a>
+                        <a href="?page={{ registros.paginator.num_pages }}{% if querystring_sin_page %}&{{ querystring_sin_page }}{% endif %}" class="page-btn" title="Ir a la última página">Última &raquo;</a>
+                    {% else %}
+                        <span class="page-btn disabled" aria-disabled="true">Siguiente &rsaquo;</span>
+                        <span class="page-btn disabled" aria-disabled="true">Última &raquo;</span>
+                    {% endif %}
+                </div>
             </div>
 
         </section>
@@ -462,6 +644,15 @@
 
     <!-- Scripts JavaScript separados -->
     <script src="{% static 'recepcion/js/recepcion.js' %}"></script>
+
+    <script>
+        // Función para cambiar cantidad de registros por página
+        function cambiarRegistrosPorPagina(nuevoPerPage) {
+            const form = document.getElementById('formFiltrosRecepcion');
+            document.getElementById('inputHiddenPerPage').value = nuevoPerPage;
+            form.submit();
+        }
+    </script>
 
 </body>
 </html>

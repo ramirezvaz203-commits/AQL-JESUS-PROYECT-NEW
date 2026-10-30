@@ -35,10 +35,6 @@
 
         <div class="topbar-actions">
             <a href="{% url 'main:index' %}" class="btn-topbar">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="19" y1="12" x2="5" y2="12"></line>
-                    <polyline points="12 19 5 12 12 5"></polyline>
-                </svg>
                 Menú Principal
             </a>
 
@@ -60,17 +56,6 @@
                 Inspección Activa
             </a>
 
-            <!-- Switch Modo Oscuro / Claro -->
-            <div class="theme-switch-wrapper" title="Alternar Modo Oscuro / Modo Claro">
-                <label class="theme-switch" for="themeSwitchCheckbox">
-                    <input type="checkbox" id="themeSwitchCheckbox" class="theme-switch-input" onchange="toggleDarkTheme(this.checked)">
-                    <span class="theme-switch-slider">
-                        <span class="theme-switch-icon">☀️</span>
-                        <span class="theme-switch-icon">🌙</span>
-                    </span>
-                </label>
-                <span class="theme-switch-label">Oscuro</span>
-            </div>
         </div>
     </header>
 

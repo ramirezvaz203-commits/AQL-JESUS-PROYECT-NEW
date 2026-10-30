@@ -7,7 +7,12 @@ urlpatterns = [
     # Vista principal: Renderiza el panel y procesa el archivo Excel (POST)
     path('', views.panel_recepcion_view, name='panel'),
 
-    # API AJAX (Oculta): Actualiza campos inline (Item, Qty, Supplier, Prioridad) en tiempo real
-    path('api/actualizar-material/', views.api_actualizar_material, name='api_actualizar_material'),
-]
+    # Exportación a formato Excel (.xlsx) con filtros aplicados
+    path('exportar-excel/', views.exportar_excel_recepcion_view, name='exportar_excel'),
 
+    # API AJAX: Actualiza campos inline (Qty, Supplier, Prioridad, Tipo, Transaction) en tiempo real
+    path('api/actualizar-material/', views.api_actualizar_material, name='api_actualizar_material'),
+
+    # API AJAX: Previsualiza el archivo Excel detectando partes y filas para configuración previa
+    path('api/analizar-archivo/', views.api_analizar_archivo_excel, name='api_analizar_archivo'),
+]

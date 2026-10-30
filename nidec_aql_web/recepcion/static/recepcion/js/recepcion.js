@@ -2,10 +2,11 @@
  * ==============================================================================
  * NIDEC AQL - LÓGICA FRONTEND DE RECEPCIÓN E IMPORTACIÓN DE ALMACÉN
  * - Previene doble submit en subida de Excel.
- * - Manejo de Drag & Drop y previsualización de archivo.
+ * - Manejo de Drag & Drop y previsualización con pre-análisis de partes y filas.
+ * - Configuración individual de Prioridad (Urgente / Normal) y Tipo (Reynosa / Monterrey) por cada número de parte detectado.
  * - Edición Inline en tiempo real con Fetch AJAX (Enter o Blur).
- * - Control interactivo de Prioridad (Urgente / Normal) y Tipo (Reynosa / Embraco).
  * - Protección del número de Item (No editable).
+ * - Paginación y Exportación a Excel (.xlsx).
  * - Notificaciones Toast dinámicas (Verde institucional Nidec).
  * ==============================================================================
  */
@@ -62,7 +63,8 @@ function initDobleSubmitPrevention() {
 }
 
 /**
- * Muestra el nombre y peso del archivo seleccionado en el dropzone.
+ * Muestra el nombre y peso del archivo seleccionado en el dropzone,
+ * y activa el pre-análisis automático del archivo Excel vía AJAX.
  */
 function initFileSelectorFeedback() {
     const inputArchivo = document.getElementById('input-archivo-excel');
@@ -82,6 +84,9 @@ function initFileSelectorFeedback() {
             if (infoContainer) {
                 infoContainer.style.display = 'flex';
             }
+
+            // Iniciar análisis inteligente del archivo Excel
+            analizarArchivoExcel(archivo);
         }
     });
 
@@ -103,6 +108,121 @@ function initFileSelectorFeedback() {
 }
 
 /**
+ * REQUISITO DINÁMICO: Pre-análisis del archivo Excel
+ * Detecta cuántas filas tiene cada número de parte y permite al usuario
+ * definir prioridad y planta por número de parte antes de importar.
+ */
+function analizarArchivoExcel(archivo) {
+    const loadingBox = document.getElementById('analisis-loading');
+    const contenedorPartes = document.getElementById('contenedor-analisis-partes');
+    const tbodyPartes = document.getElementById('tbody-partes-detectadas');
+    const tituloTexto = document.getElementById('analisis-titulo-texto');
+    const fallbackBox = document.getElementById('opciones-generales-fallback');
+
+    if (!loadingBox || !contenedorPartes || !tbodyPartes) return;
+
+    loadingBox.style.display = 'flex';
+    contenedorPartes.style.display = 'none';
+
+    const formData = new FormData();
+    formData.append('archivo_excel', archivo);
+
+    fetch('/recepcion/api/analizar-archivo/', {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': getCsrfToken(),
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: formData
+    })
+    .then(res => res.json())
+    .then(data => {
+        loadingBox.style.display = 'none';
+
+        if (data.status === 'success' && data.partes && data.partes.length > 0) {
+            tituloTexto.innerHTML = `Materiales Detectados en el Archivo: <strong>${data.total_partes}</strong> números de parte (<strong>${data.total_filas}</strong> filas en total)`;
+
+            tbodyPartes.innerHTML = '';
+            data.partes.forEach(p => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>
+                        <div class="parte-detectada-item">
+                            <span class="icon-chip">🔹</span>
+                            <strong>${p.item}</strong>
+                        </div>
+                    </td>
+                    <td style="text-align: center;">
+                        <span class="badge-filas-detectadas">${p.filas} fila${p.filas > 1 ? 's' : ''}</span>
+                    </td>
+                    <td style="text-align: right; font-weight: 700; color: #0f172a;">
+                        ${Number(p.cantidad_total).toLocaleString('en-US')}
+                    </td>
+                    <td style="font-size: 13px; color: #475569;">
+                        ${p.proveedor || 'N/A'}
+                    </td>
+                    <td style="text-align: center;">
+                        <select name="prio_${p.item}" class="select-parte-config select-prio-item" onchange="actualizarEstiloSelectPrio(this)">
+                            <option value="2" selected>NORMAL</option>
+                            <option value="1">🔥 URGENTE</option>
+                        </select>
+                    </td>
+                    <td style="text-align: center;">
+                        <select name="tipo_${p.item}" class="select-parte-config select-tipo-item">
+                            <option value="10" selected>10 - Reynosa</option>
+                            <option value="20">20 - Embraco Mty</option>
+                        </select>
+                    </td>
+                `;
+                tbodyPartes.appendChild(tr);
+            });
+
+            contenedorPartes.style.display = 'block';
+            if (fallbackBox) {
+                fallbackBox.style.display = 'none';
+            }
+            mostrarToast(`Excel analizado: ${data.total_partes} números de parte detectados con ${data.total_filas} filas.`, 'success');
+        } else {
+            if (fallbackBox) fallbackBox.style.display = 'block';
+            mostrarToast(data.mensaje || 'No se pudieron extraer los números de parte del archivo.', 'error');
+        }
+    })
+    .catch(err => {
+        loadingBox.style.display = 'none';
+        if (fallbackBox) fallbackBox.style.display = 'block';
+        console.error('Error al analizar archivo:', err);
+    });
+}
+
+/**
+ * Acciones rápidas en lote para la tabla de partes detectadas
+ */
+function aplicarPrioridadTodos(valor) {
+    const selects = document.querySelectorAll('.select-prio-item');
+    selects.forEach(sel => {
+        sel.value = String(valor);
+        actualizarEstiloSelectPrio(sel);
+    });
+    mostrarToast(`Se asignó prioridad ${valor === 1 ? 'URGENTE' : 'NORMAL'} a todos los números de parte.`, 'success');
+}
+
+function aplicarTipoTodos(valor) {
+    const selects = document.querySelectorAll('.select-tipo-item');
+    selects.forEach(sel => {
+        sel.value = String(valor);
+    });
+    mostrarToast(`Se asignó Planta ${valor === 10 ? '10 (Reynosa)' : '20 (Embraco Monterrey)'} a todos los números de parte.`, 'success');
+}
+
+function actualizarEstiloSelectPrio(sel) {
+    if (sel.value === '1') {
+        sel.classList.add('prio-urgente-activa');
+    } else {
+        sel.classList.remove('prio-urgente-activa');
+    }
+}
+
+/**
  * REQUISITO: CERO RECARGAS (INLINE EDITING VÍA AJAX)
  * Captura cambios en campos editables al presionar Enter o perder foco (blur),
  * y en los dropdowns de Prioridad y Tipo (Planta) al cambiar su valor.
@@ -116,18 +236,15 @@ function initInlineEditing() {
     // 1. Manejo de inputs de texto y cantidad (qty, Supplier, s_transaction)
     const inputsEditables = tabla.querySelectorAll('.input-inline-editable');
     inputsEditables.forEach(input => {
-        // Al entrar al input, guardamos el valor original de referencia
         input.addEventListener('focus', function () {
             this.dataset.original = this.value.trim();
         });
 
-        // Al presionar Enter, forzamos el guardado quitando el foco
         input.addEventListener('keydown', function (e) {
             if (e.key === 'Enter') {
                 e.preventDefault();
                 this.blur();
             } else if (e.key === 'Escape') {
-                // Revertir en Escape
                 if (this.dataset.original !== undefined) {
                     this.value = this.dataset.original;
                 }
@@ -135,7 +252,6 @@ function initInlineEditing() {
             }
         });
 
-        // Al salir de la celda (blur), si el valor cambió, enviamos por AJAX
         input.addEventListener('blur', function () {
             const nuevoValor = this.value.trim();
             const valorOriginal = this.dataset.original !== undefined ? this.dataset.original : '';
@@ -151,9 +267,7 @@ function initInlineEditing() {
     selectsPrioridad.forEach(select => {
         select.dataset.original = select.value;
         select.addEventListener('change', function () {
-            // Actualizar apariencia visual inmediata
             actualizarClasePrioridad(this);
-            // Enviar petición AJAX
             enviarActualizacionAjax(this, apiUrl);
         });
     });
@@ -163,9 +277,7 @@ function initInlineEditing() {
     selectsTipo.forEach(select => {
         select.dataset.original = select.value;
         select.addEventListener('change', function () {
-            // Actualizar apariencia visual inmediata
             actualizarClaseTipo(this);
-            // Enviar petición AJAX
             enviarActualizacionAjax(this, apiUrl);
         });
     });
@@ -204,16 +316,9 @@ function enviarActualizacionAjax(elemento, apiUrl) {
     const id = elemento.dataset.id;
     const campo = elemento.dataset.campo;
     const valor = elemento.value.trim();
-    const fila = elemento.closest('tr');
-    const celdaEstado = fila ? fila.querySelector('.status-sync-cell') : null;
-    const dot = celdaEstado ? celdaEstado.querySelector('.status-dot') : null;
-    const textoEstado = celdaEstado ? celdaEstado.querySelector('.status-text') : null;
 
-    // Estado visual: Guardando...
     elemento.classList.add('guardando');
     elemento.classList.remove('guardado-exito', 'guardado-error');
-    if (dot) dot.classList.add('guardando');
-    if (textoEstado) textoEstado.textContent = 'Guardando...';
 
     const payload = {
         id: id,
@@ -239,10 +344,8 @@ function enviarActualizacionAjax(elemento, apiUrl) {
     })
     .then(res => {
         elemento.classList.remove('guardando');
-        if (dot) dot.classList.remove('guardando');
 
         if (res.ok && res.data.status === 'success') {
-            // Éxito: actualizamos el valor original de referencia
             elemento.dataset.original = res.data.valor !== undefined ? res.data.valor : valor;
             if (elemento.tagName.toLowerCase() === 'input') {
                 elemento.value = res.data.valor !== undefined ? res.data.valor : valor;
@@ -251,19 +354,14 @@ function enviarActualizacionAjax(elemento, apiUrl) {
             elemento.classList.add('guardado-exito');
             setTimeout(() => elemento.classList.remove('guardado-exito'), 1500);
 
-            if (textoEstado) textoEstado.textContent = 'Sincronizado';
-
-            // REQUISITO: Notificación tipo "Toast" verde de éxito
             mostrarToast(res.data.mensaje || `Campo ${campo} actualizado con éxito.`, 'success');
         } else {
-            // Error devuelto por la lógica del servidor
-            manejarErrorActualizacion(elemento, res.data.mensaje || 'No se pudo guardar el cambio.', textoEstado);
+            manejarErrorActualizacion(elemento, res.data.mensaje || 'No se pudo guardar el cambio.');
         }
     })
     .catch(error => {
         elemento.classList.remove('guardando');
-        if (dot) dot.classList.remove('guardando');
-        manejarErrorActualizacion(elemento, 'No se pudo conectar con el sistema. Intente nuevamente.', textoEstado);
+        manejarErrorActualizacion(elemento, 'No se pudo conectar con el sistema. Intente nuevamente.');
         console.error('Error de red:', error);
     });
 }
@@ -271,7 +369,7 @@ function enviarActualizacionAjax(elemento, apiUrl) {
 /**
  * Revierte el valor original y notifica el error en caso de falla.
  */
-function manejarErrorActualizacion(elemento, mensajeError, textoEstado) {
+function manejarErrorActualizacion(elemento, mensajeError) {
     if (elemento.dataset.original !== undefined) {
         elemento.value = elemento.dataset.original;
     }
@@ -286,7 +384,6 @@ function manejarErrorActualizacion(elemento, mensajeError, textoEstado) {
     elemento.classList.add('guardado-error');
     setTimeout(() => elemento.classList.remove('guardado-error'), 2000);
 
-    if (textoEstado) textoEstado.textContent = 'Error';
     mostrarToast(mensajeError, 'error');
 }
 
@@ -313,16 +410,14 @@ function mostrarToast(mensaje, tipo = 'success') {
         <button type="button" class="toast-cerrar" aria-label="Cerrar">&times;</button>
     `;
 
-    // Cerrar al dar clic en la cruz
     const btnCerrar = toast.querySelector('.toast-cerrar');
     btnCerrar.addEventListener('click', () => descartarToast(toast));
 
     container.appendChild(toast);
 
-    // Auto-cierre tras 3.2 segundos
     setTimeout(() => {
         descartarToast(toast);
-    }, 3200);
+    }, 3500);
 }
 
 function descartarToast(toast) {

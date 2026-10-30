@@ -26,17 +26,7 @@
                 <h1>Administración de Números de Parte</h1>
             </div>
             <div class="header-info" style="display: flex; align-items: center; gap: 12px;">
-                <!-- Switch Modo Oscuro / Claro -->
-                <div class="theme-switch-wrapper" title="Alternar Modo Oscuro / Modo Claro">
-                    <label class="theme-switch" for="themeSwitchCheckbox">
-                        <input type="checkbox" id="themeSwitchCheckbox" class="theme-switch-input" onchange="toggleDarkTheme(this.checked)">
-                        <span class="theme-switch-slider">
-                            <span class="theme-switch-icon">☀️</span>
-                            <span class="theme-switch-icon">🌙</span>
-                        </span>
-                    </label>
-                    <span class="theme-switch-label">Oscuro</span>
-                </div>
+                <a href="{% url 'main:index' %}" class="btn-topbar">Menú Principal</a>
                 <span class="badge-modulo">Configuración & Reglas de Calidad</span>
             </div>
         </div>

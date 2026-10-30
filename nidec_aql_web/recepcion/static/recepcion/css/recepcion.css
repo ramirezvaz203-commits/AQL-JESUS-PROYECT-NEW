@@ -1086,3 +1086,454 @@ body {
 [data-theme="dark"] .fila-recien-importada {
     background-color: #064e3b !important;
 }
+
+/* ==========================================================================
+   SECCIÓN DE PRE-ANÁLISIS DINÁMICO DE ARCHIVOS EXCEL
+   ========================================================================== */
+.analisis-loading-box {
+    margin-top: 14px;
+    padding: 12px 18px;
+    background: #f0fdf4;
+    border: 1px solid #86efac;
+    border-radius: var(--radius-sm);
+    color: #166534;
+    font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.spinner-analisis {
+    width: 18px;
+    height: 18px;
+    border: 3px solid rgba(0, 155, 74, 0.2);
+    border-top-color: #009b4a;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+
+.analisis-partes-container {
+    margin-top: 16px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: var(--radius-md);
+    padding: 16px 20px;
+    box-shadow: var(--shadow-sm);
+}
+
+.analisis-partes-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-subtle);
+    margin-bottom: 14px;
+}
+
+.analisis-partes-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 800;
+    color: #0f172a;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.analisis-partes-subtitle {
+    margin: 2px 0 0 0;
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.analisis-bulk-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.btn-bulk-mini {
+    padding: 5px 10px;
+    font-size: 11.5px;
+    font-weight: 700;
+    background-color: #f1f5f9;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.btn-bulk-mini:hover {
+    background-color: #e2e8f0;
+    color: #0f172a;
+}
+
+.btn-bulk-urgente:hover {
+    background-color: #fee2e2;
+    border-color: #fca5a5;
+    color: #991b1b;
+}
+
+.bulk-divider {
+    color: #cbd5e1;
+    font-weight: 300;
+}
+
+.tabla-partes-detectadas-wrap {
+    max-height: 280px;
+    overflow-y: auto;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+}
+
+.tabla-partes-detectadas {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+}
+
+.tabla-partes-detectadas thead th {
+    background-color: #f8fafc;
+    color: #475569;
+    font-weight: 700;
+    padding: 8px 12px;
+    font-size: 11px;
+    text-transform: uppercase;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    border-bottom: 1px solid #cbd5e1;
+}
+
+.tabla-partes-detectadas tbody td {
+    padding: 8px 12px;
+    border-bottom: 1px solid #f1f5f9;
+    color: #334155;
+    vertical-align: middle;
+}
+
+.parte-detectada-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: monospace, sans-serif;
+    font-size: 13px;
+}
+
+.badge-filas-detectadas {
+    display: inline-block;
+    padding: 2px 8px;
+    background-color: #e0f2fe;
+    color: #0369a1;
+    border: 1px solid #bae6fd;
+    border-radius: var(--radius-pill);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.select-parte-config {
+    padding: 4px 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    background-color: #ffffff;
+    outline: none;
+    transition: all 0.15s;
+}
+
+.select-parte-config:focus {
+    border-color: var(--nidec-green);
+    box-shadow: 0 0 0 2px rgba(0, 155, 74, 0.2);
+}
+
+.prio-urgente-activa {
+    background-color: #fee2e2 !important;
+    color: #991b1b !important;
+    border-color: #fca5a5 !important;
+}
+
+/* ==========================================================================
+   BADGES DE ESTADO DE INSPECCIÓN (REQUISITO CLAVE)
+   ========================================================================== */
+.badge-estado-inspeccion {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: var(--radius-pill);
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+}
+
+.badge-inspec-aprobado {
+    background-color: #dcfce7;
+    color: #166534;
+    border: 1px solid #86efac;
+}
+
+.badge-inspec-rechazado {
+    background-color: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+}
+
+.badge-inspec-cargado {
+    background-color: #e0f2fe;
+    color: #0369a1;
+    border: 1px solid #bae6fd;
+}
+
+/* Badges bloqueados para piezas ya inspeccionadas */
+.badge-planta-bloqueada {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: var(--radius-sm);
+    font-size: 11.5px;
+    font-weight: 700;
+    background-color: #f1f5f9;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+}
+
+.badge-prioridad-bloqueada {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: var(--radius-sm);
+    font-size: 11.5px;
+    font-weight: 700;
+}
+
+.badge-prioridad-bloqueada.prioridad-urgente {
+    background-color: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+}
+
+.badge-prioridad-bloqueada.prioridad-normal {
+    background-color: #f1f5f9;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+}
+
+/* ==========================================================================
+   BOTÓN EXPORTAR A EXCEL (.XLSX)
+   ========================================================================== */
+.btn-export-excel {
+    background: linear-gradient(135deg, #107c41 0%, #0b5c30 100%);
+    color: #ffffff;
+    border: 1px solid #084c26;
+    padding: 7px 14px;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    box-shadow: 0 1px 3px rgba(16, 124, 65, 0.25);
+    transition: all 0.2s ease;
+    white-space: nowrap;
+}
+
+.btn-export-excel:hover {
+    background: linear-gradient(135deg, #0b5c30 0%, #064020 100%);
+    box-shadow: 0 3px 6px rgba(16, 124, 65, 0.35);
+    transform: translateY(-1px);
+    color: #ffffff;
+}
+
+/* ==========================================================================
+   PAGINACIÓN CORPORATIVA COMPLETA
+   ========================================================================== */
+.pagination-wrap {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 20px;
+    border-top: 1px solid var(--border-subtle);
+    background-color: #fafbfc;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.pagination-info {
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+.pagination-links {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.page-btn {
+    padding: 5px 10px;
+    min-width: 32px;
+    height: 32px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+}
+
+.page-btn:hover:not(.disabled):not(.active):not(.page-ellipsis) {
+    background: #f1f5f9;
+    border-color: #94a3b8;
+    color: #0f172a;
+}
+
+.page-btn.active {
+    background: var(--nidec-green);
+    color: #ffffff;
+    border-color: var(--nidec-green);
+    font-weight: 800;
+}
+
+.page-btn.disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    background-color: #f8fafc;
+}
+
+.page-ellipsis {
+    border: none;
+    background: transparent;
+    cursor: default;
+    color: #94a3b8;
+    font-weight: 700;
+}
+
+/* Selector de registros por página */
+.per-page-selector-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+}
+
+.per-page-label {
+    color: var(--text-secondary);
+    font-weight: 600;
+}
+
+.per-page-select {
+    padding: 3px 6px;
+    border: 1px solid #cbd5e1;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-weight: 700;
+    color: #1e293b;
+    background-color: #ffffff;
+    cursor: pointer;
+    outline: none;
+}
+
+.toolbar-info-badge {
+    margin-left: 10px;
+    padding-left: 10px;
+    border-left: 1px solid #cbd5e1;
+    color: var(--text-secondary);
+}
+
+/* ==========================================================================
+   ADAPTACIONES DE MODO OSCURO PARA NUEVAS CARACTERÍSTICAS
+   ========================================================================== */
+[data-theme="dark"] .analisis-partes-container {
+    background-color: #1e293b;
+    border-color: #334155;
+}
+
+[data-theme="dark"] .analisis-partes-title {
+    color: #f8fafc;
+}
+
+[data-theme="dark"] .btn-bulk-mini {
+    background-color: #334155;
+    border-color: #475569;
+    color: #e2e8f0;
+}
+
+[data-theme="dark"] .btn-bulk-mini:hover {
+    background-color: #475569;
+    color: #ffffff;
+}
+
+[data-theme="dark"] .tabla-partes-detectadas {
+    background-color: #0f172a;
+}
+
+[data-theme="dark"] .tabla-partes-detectadas thead th {
+    background-color: #1e293b;
+    color: #cbd5e1;
+    border-color: #334155;
+}
+
+[data-theme="dark"] .tabla-partes-detectadas tbody td {
+    border-color: #334155;
+    color: #e2e8f0;
+}
+
+[data-theme="dark"] .select-parte-config {
+    background-color: #0f172a;
+    border-color: #475569;
+    color: #f8fafc;
+}
+
+[data-theme="dark"] .badge-inspec-cargado {
+    background-color: #082f49;
+    color: #7dd3fc;
+    border-color: #0284c7;
+}
+
+[data-theme="dark"] .badge-planta-bloqueada,
+[data-theme="dark"] .badge-prioridad-bloqueada.prioridad-normal {
+    background-color: #334155;
+    border-color: #475569;
+    color: #cbd5e1;
+}
+
+[data-theme="dark"] .pagination-wrap {
+    background-color: #1e293b;
+    border-color: #334155;
+}
+
+[data-theme="dark"] .page-btn {
+    background-color: #0f172a;
+    border-color: #475569;
+    color: #cbd5e1;
+}
+
+[data-theme="dark"] .page-btn:hover:not(.disabled):not(.active):not(.page-ellipsis) {
+    background-color: #334155;
+    color: #ffffff;
+}
+
+[data-theme="dark"] .page-btn.disabled {
+    background-color: #1e293b;
+    opacity: 0.35;
+}
+
+[data-theme="dark"] .per-page-select {
+    background-color: #0f172a;
+    border-color: #475569;
+    color: #f8fafc;
+}
