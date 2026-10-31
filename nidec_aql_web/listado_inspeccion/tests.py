@@ -1,9 +1,10 @@
 
 from datetime import datetime, timedelta
-from django.test import TestCase, Client
+from django.test import TestCase, Client, RequestFactory
 from django.contrib.auth.models import User, Permission
 from django.urls import reverse
 from django.utils import timezone
+from unittest.mock import patch
 from listado_inspeccion.models import (
     MaterialInspec,
     ColaInspeccion,
@@ -293,3 +294,55 @@ class ListadoInspeccionTestCase(TestCase):
         res_prio_final_b = client_b.get(reverse('listado_inspeccion:prioridades'))
         self.assertNotIn('PARTE-REY-NORM-1', [p['Item'] for p in res_prio_final_b.context['inspecciones_pendientes']])
 
+    def test_06_aviso_de_recuperacion_skiplot_se_muestra_una_vez(self):
+        from listado_inspeccion.views_inspeccion import inspeccion_view
+
+        catalogo = tblrec_catalogonp.objects.create(num_parte='PARTE-REY-NORM-1')
+        tblrec_partprov.objects.create(
+            num_parte=catalogo,
+            proveedor='PROV1',
+            aql_actual_medible=1.0,
+            aql_actual_visual=1.0,
+            skip_lot_habilitado=True,
+            estado_skiplot='SKIP_LOT',
+        )
+
+        session = self.client.session
+        session['inspecciones_proceso'] = {
+            '101': {
+                'lote': '301026',
+                'uom': 'Piezas',
+                'skiplot_activo': True,
+                'skiplot_descartado': False,
+            }
+        }
+        session.save()
+
+        resultado = {
+            'decision': 'SALTAR',
+            'estado_skiplot': 'SKIP_LOT',
+            'motivo': 'Skip-Lot activo.',
+            'skip_lot_habilitado': True,
+        }
+        class CaracteristicasVacias(list):
+            def order_by(self, *args):
+                return self
+
+        with patch('adm_numeros.services_skiplot.evaluar_lote_skiplot', return_value=resultado), \
+                patch('listado_inspeccion.views_inspeccion.tblrec_caracteristicas.objects.filter', return_value=CaracteristicasVacias()):
+            factory = RequestFactory()
+            request = factory.get(reverse('listado_inspeccion:inspeccion', args=[101]))
+            request.user = self.user
+            request.session = session
+            primera_visita = inspeccion_view(request, 101)
+
+            request = factory.get(reverse('listado_inspeccion:inspeccion', args=[101]))
+            request.user = self.user
+            request.session = session
+            segunda_visita = inspeccion_view(request, 101)
+
+        self.assertEqual(primera_visita.status_code, 200)
+        self.assertIn(b'"recuperado": true', primera_visita.content)
+        self.assertEqual(segunda_visita.status_code, 200)
+        self.assertIn(b'"decision": "SALTAR"', segunda_visita.content)
+        self.assertIn(b'"recuperado": false', segunda_visita.content)

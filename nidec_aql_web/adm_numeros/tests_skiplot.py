@@ -54,6 +54,7 @@ class MotorSkipLotISO2859Tests(TestCase):
                     Fecha DATETIME
                 );
             """)
+            cursor.execute("DROP TABLE IF EXISTS tblrec_registros;")
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS tblrec_registros (
                     id_registro INT AUTO_INCREMENT PRIMARY KEY,
@@ -70,8 +71,14 @@ class MotorSkipLotISO2859Tests(TestCase):
                     Componente VARCHAR(255),
                     estado VARCHAR(50),
                     Cantidad_Lote VARCHAR(53),
+                    Tipo_Lote VARCHAR(50),
                     Muestra_Medible INT,
-                    Muestra_Visual INT
+                    Muestra_Visual INT,
+                    Aql_Medible VARCHAR(53),
+                    Aql_visual VARCHAR(53),
+                    PPMS_Medibles VARCHAR(50),
+                    PPMS_Totales VARCHAR(50),
+                    fecha_manufactura DATETIME
                 );
             """)
 
@@ -525,4 +532,65 @@ class MotorSkipLotISO2859Tests(TestCase):
         # Verificar que la sesión actualizó skiplot_descartado = True
         self.assertTrue(session_mock['inspecciones_proceso'][str_id].get('skiplot_descartado'))
         self.assertFalse(session_mock['inspecciones_proceso'][str_id].get('skiplot_activo'))
+
+    def test_13_lote_inspeccionado_no_se_guarda_como_skiplot(self):
+        """
+        Verifica que al guardar el cierre de una inspección normal/manual (guardar_cierre_lote_ajax),
+        el lote NO se guarde con descripción 'SKIPLOT', incluso si el número de parte
+        tiene el protocolo Skip-Lot habilitado (por ejemplo, en fase CALIFICANDO o auditoría sorpresa).
+        El texto 'SKIPLOT' solo debe registrarse cuando la inspección es efectivamente saltada
+        vía aprobar_skiplot_lote_ajax.
+        """
+        from listado_inspeccion.views_inspeccion import guardar_cierre_lote_ajax
+        from listado_inspeccion.models import MaterialInspec, ColaInspeccion
+        from reportes.models import RegistroInspeccion
+        from django.contrib.auth.models import User
+
+        # Asegurar que el número de parte tiene skip-lot habilitado
+        self.partprov.skip_lot_habilitado = True
+        self.partprov.estado_skiplot = ESTADO_CALIFICANDO
+        self.partprov.save()
+
+        user = User.objects.create_user(username="auditor_inspeccion_real", password="password")
+        user.is_superuser = True
+        user.save()
+
+        mat = MaterialInspec.objects.create(
+            Item="TEST-SKIPLOT-01",
+            Supplier=self.partprov.proveedor,
+            qty=350,
+            tipo=10,
+            UOm="Each"
+        )
+        ColaInspeccion.objects.create(
+            material=mat,
+            num_parte="TEST-SKIPLOT-01",
+            cantidad_confirmada=350,
+            estado='PENDIENTE'
+        )
+
+        rf = RequestFactory()
+        req_cierre = rf.post('/listado-inspeccion/inspeccion/guardar-cierre/', {
+            'id_principal': mat.id,
+            'lote': '998877',
+            'estado': 'ACEPTADO',
+            'muestra_medible': 5,
+            'muestra_visual': 5,
+            'comentarios': ''
+        })
+        req_cierre.user = user
+        setattr(req_cierre, 'session', {})
+
+        res_cierre = guardar_cierre_lote_ajax(req_cierre)
+        self.assertEqual(res_cierre.status_code, 200)
+
+        # Verificar que el registro generado NO tenga 'SKIPLOT' en la descripción
+        reg = RegistroInspeccion.objects.filter(num_parte="TEST-SKIPLOT-01", lote="998877").first()
+        self.assertIsNotNone(reg)
+        self.assertEqual(reg.estado, "ACEPTADO")
+        self.assertNotEqual(reg.descripcion, "SKIPLOT")
+        self.assertEqual(reg.descripcion, "")
+        self.assertEqual(reg.muestra_medible, 5)
+        self.assertEqual(reg.muestra_visual, 5)
+
 

@@ -149,26 +149,70 @@
              ================================================================ -->
         <section class="card-tabla">
             <div class="tabla-toolbar">
-                <div class="toolbar-izq">
+                <div class="toolbar-fila-superior">
                     <div class="buscador-box">
                         <svg class="icono-buscar" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="11" cy="11" r="8"></circle>
                             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                         </svg>
-                        <input type="text" id="input-filtro-tabla" placeholder="Filtrar por Item, Proveedor o SubItem..." class="input-buscar">
+                        <input type="text" id="input-filtro-tabla" placeholder="Filtrar por Item, Proveedor, SubItem o ID..." class="input-buscar">
                     </div>
 
-                    <select id="select-filtro-prioridad" class="select-filtro">
-                        <option value="todos">Todas las Prioridades</option>
-                        <option value="urgente">Solo URGENTES</option>
-                        <option value="normal">Solo NORMALES</option>
-                    </select>
+                    <div class="toolbar-der">
+                        <span class="contador-mostrados">
+                            Mostrando <strong id="conteo-filtrados">{{ total_pendientes|default:0 }}</strong> de {{ total_pendientes|default:0 }} lote(s)
+                        </span>
+                    </div>
                 </div>
 
-                <div class="toolbar-der">
-                    <span class="contador-mostrados">
-                        Mostrando <strong id="conteo-filtrados">{{ total_pendientes|default:0 }}</strong> lote(s)
-                    </span>
+                <!-- Filtros desplegables según la información de la página -->
+                <div class="toolbar-filtros-grid">
+                    <div class="filtro-grupo">
+                        <label class="filtro-label" for="select-filtro-proveedor">Proveedor:</label>
+                        <select id="select-filtro-proveedor" class="select-filtro select-filtro-auto">
+                            <option value="">Todos los Proveedores</option>
+                        </select>
+                    </div>
+
+                    <div class="filtro-grupo">
+                        <label class="filtro-label" for="select-filtro-item">Num de Parte:</label>
+                        <select id="select-filtro-item" class="select-filtro select-filtro-auto">
+                            <option value="">Todos los Núms de Parte</option>
+                        </select>
+                    </div>
+
+                    <div class="filtro-grupo">
+                        <label class="filtro-label" for="select-filtro-prioridad">Prioridad:</label>
+                        <select id="select-filtro-prioridad" class="select-filtro select-filtro-auto">
+                            <option value="todos">Todas las Prioridades</option>
+                            <option value="urgente">Solo URGENTES</option>
+                            <option value="normal">Solo NORMALES</option>
+                        </select>
+                    </div>
+
+                    <div class="filtro-grupo">
+                        <label class="filtro-label" for="select-filtro-uom">UOM:</label>
+                        <select id="select-filtro-uom" class="select-filtro select-filtro-auto">
+                            <option value="">Todas las UOM</option>
+                        </select>
+                    </div>
+
+                    <div class="filtro-grupo">
+                        <label class="filtro-label" for="select-filtro-fecha">Fecha Recibo:</label>
+                        <select id="select-filtro-fecha" class="select-filtro select-filtro-auto">
+                            <option value="">Todas las Fechas</option>
+                        </select>
+                    </div>
+
+                    <div class="filtro-grupo filtro-grupo-btn">
+                        <button type="button" id="btn-limpiar-filtros" class="btn-limpiar-filtros" title="Restablecer todos los filtros">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="18"></line>
+                            </svg>
+                            Limpiar
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -197,6 +241,8 @@
                             data-prioridad="{{ fila.Prioridad }}"
                             data-supplier="{{ fila.Supplier }}"
                             data-subitem="{{ fila.IdSubItem }}"
+                            data-uom="{{ fila.UOm|default:'Each' }}"
+                            data-fecha="{{ fila.DateT|date:'d/m/Y'|default:'' }}"
                             onclick="cargarRegistro('{{ fila.IdPrincipal }}', '{{ fila.Item }}', '{{ fila.Prioridad }}');"
                             ondblclick="iniciarInspeccionDirecta('{{ fila.IdPrincipal }}');"
                             title="Clic para seleccionar &bull; Doble clic para inspeccionar">
@@ -274,8 +320,49 @@
                             </td>
                         </tr>
                         {% endfor %}
+
+                        <!-- Fila cuando los filtros no arrojan resultados -->
+                        <tr id="fila-sin-filtros" style="display: none;">
+                            <td colspan="10" class="empty-state-cell">
+                                <div class="empty-state-content">
+                                    <div class="empty-icon">🔍</div>
+                                    <h3>No se encontraron lotes coincidentes</h3>
+                                    <p>Intente modificar o restablecer los filtros desplegables de búsqueda.</p>
+                                    <button type="button" class="btn-empty-action" onclick="document.getElementById('btn-limpiar-filtros').click();">
+                                        Restablecer Filtros
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
                     </tbody>
                 </table>
+            </div>
+
+            <!-- Controles de Paginación -->
+            <div class="tabla-paginacion" id="tabla-paginacion">
+                <div class="paginacion-info">
+                    <span>Mostrando <strong id="pag-inicio">1</strong> - <strong id="pag-fin">10</strong> de <strong id="pag-total-lotes">0</strong> lotes</span>
+                    <div class="paginacion-tamano">
+                        <label for="select-tamano-pagina">Mostrar:</label>
+                        <select id="select-tamano-pagina" class="select-filtro select-tamano">
+                            <option value="10" selected>10</option>
+                            <option value="25">25</option>
+                            <option value="50">50</option>
+                            <option value="todos">Todos</option>
+                        </select>
+                        <span>por pág.</span>
+                    </div>
+                </div>
+
+                <div class="paginacion-controles" id="paginacion-controles">
+                    <button type="button" class="btn-pag" id="btn-pag-primero" title="Primera página">&laquo;</button>
+                    <button type="button" class="btn-pag" id="btn-pag-anterior" title="Página anterior">&lsaquo;</button>
+                    <div class="paginacion-numeros" id="paginacion-numeros">
+                        <!-- Generado dinámicamente en JS -->
+                    </div>
+                    <button type="button" class="btn-pag" id="btn-pag-siguiente" title="Página siguiente">&rsaquo;</button>
+                    <button type="button" class="btn-pag" id="btn-pag-ultimo" title="Última página">&raquo;</button>
+                </div>
             </div>
         </section>
 

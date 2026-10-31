@@ -12,6 +12,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import Group, Permission, User
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -439,8 +440,36 @@ def gestion_cuentas_view(request):
             'has_admin': ('main.gestionar_cuentas' in user_all_perms) or u.is_staff or u.is_superuser,
         })
 
-    # Consulta de Trazabilidad: últimas 20 entradas en django_admin_log
-    logs_recientes = LogEntry.objects.select_related('user', 'content_type').order_by('-action_time')[:20]
+    # Consulta de Trazabilidad: entradas en django_admin_log con paginación
+    logs_qs = LogEntry.objects.select_related('user', 'content_type').order_by('-action_time')
+    total_logs = logs_qs.count()
+
+    # Paginación para registro de auditoría (por defecto 10 por página)
+    log_per_page_str = request.GET.get('log_per_page', '10').strip()
+    try:
+        log_per_page = int(log_per_page_str)
+        if log_per_page not in [5, 10, 25, 50]:
+            log_per_page = 10
+    except (ValueError, TypeError):
+        log_per_page = 10
+
+    log_paginator = Paginator(logs_qs, log_per_page)
+    log_page_number = request.GET.get('log_page') or request.GET.get('page') or 1
+    try:
+        logs_paginados = log_paginator.page(log_page_number)
+    except PageNotAnInteger:
+        logs_paginados = log_paginator.page(1)
+    except EmptyPage:
+        logs_paginados = log_paginator.page(log_paginator.num_pages)
+
+    try:
+        log_page_range = log_paginator.get_elided_page_range(
+            number=logs_paginados.number,
+            on_each_side=2,
+            on_ends=1
+        )
+    except Exception:
+        log_page_range = log_paginator.page_range
 
     total_reynosa = PerfilUsuario.objects.filter(planta=10).count()
     total_monterrey = PerfilUsuario.objects.filter(planta=20).count()
@@ -448,7 +477,10 @@ def gestion_cuentas_view(request):
     context = {
         'usuarios_data': usuarios_data,
         'grupos': grupos,
-        'logs_recientes': logs_recientes,
+        'logs_recientes': logs_paginados,
+        'log_page_range': log_page_range,
+        'log_per_page': log_per_page,
+        'total_logs': total_logs,
         'total_usuarios': usuarios.count(),
         'usuarios_activos': usuarios.filter(is_active=True).count(),
         'total_reynosa': total_reynosa,

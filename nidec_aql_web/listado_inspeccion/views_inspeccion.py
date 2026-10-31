@@ -160,9 +160,15 @@ def inspeccion_view(request, id_principal):
 
         if not skiplot_descartado and not dictamen_concluido:
             if lote_cand or datos_sesion_sk.get('skiplot_activo'):
-                resultado_skiplot['recuperado'] = True
+                aviso_mostrado = datos_sesion_sk.get('skiplot_aviso_recuperacion_mostrado', False)
+                resultado_skiplot['recuperado'] = not aviso_mostrado
                 resultado_skiplot['lote'] = lote_cand
                 resultado_skiplot['uom'] = uom_cand
+                if not aviso_mostrado:
+                    datos_sesion_sk['skiplot_aviso_recuperacion_mostrado'] = True
+                    inspecciones[str_id] = datos_sesion_sk
+                    request.session['inspecciones_proceso'] = inspecciones
+                    request.session.modified = True
 
     # 8. Preparar contexto para la plantilla
     context = {
@@ -567,18 +573,16 @@ def guardar_cierre_lote_ajax(request):
     catalogo = tblrec_catalogonp.objects.filter(num_parte=numero_parte_inspeccionado).first()
     componente_item = catalogo.descripcion if (catalogo and catalogo.descripcion) else 'N/A'
 
-    # Verificar si el proveedor tiene Skip Lot habilitado
+    # Consultar configuración de la parte/proveedor (para actualización de métricas Skip-Lot posteriores)
     partprov = tblrec_partprov.objects.filter(num_parte=numero_parte_inspeccionado, proveedor=proveedor_item).first()
     if not partprov:
         partprov = tblrec_partprov.objects.filter(num_parte=numero_parte_inspeccionado, proveedor__iexact=proveedor_item).first()
     if not partprov:
         partprov = tblrec_partprov.objects.filter(num_parte=numero_parte_inspeccionado).first()
 
-    if comentarios:
-        descripcion_final = comentarios[:50]
-    else:
-        es_skip = bool(partprov and (partprov.skip_lot_habilitado or partprov.skiplot_habilitado))
-        descripcion_final = "SKIPLOT" if es_skip else ""
+    # Si hay comentarios del auditor se registran; para lotes inspeccionados manualmente
+    # NO debe marcarse 'SKIPLOT' (solo aplica cuando la inspección se salta vía aprobar_skiplot_lote_ajax)
+    descripcion_final = comentarios[:50] if comentarios else ""
 
     # Identificar inspector en turno
     user = getattr(request, 'user', None)
@@ -829,6 +833,7 @@ def evaluar_skiplot_lote_ajax(request):
         if resultado.get('decision') == 'SALTAR':
             datos_lote['skiplot_activo'] = True
             datos_lote['skiplot_descartado'] = False
+            datos_lote['skiplot_aviso_recuperacion_mostrado'] = False
         if hasattr(session, 'modified'):
             session.modified = True
 
@@ -951,5 +956,4 @@ def aprobar_skiplot_lote_ajax(request):
         'message': f'Lote {lote} aprobado y liberado exitosamente.',
         'url_redireccion': reverse('listado_inspeccion:prioridades'),
     })
-
 

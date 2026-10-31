@@ -3,7 +3,7 @@
  * NIDEC AQL - LÓGICA FRONTEND DE RECEPCIÓN E IMPORTACIÓN DE ALMACÉN
  * - Previene doble submit en subida de Excel.
  * - Manejo de Drag & Drop y previsualización con pre-análisis de partes y filas.
- * - Configuración individual de Prioridad (Urgente / Normal) y Tipo (Reynosa / Monterrey) por cada número de parte detectado.
+ * - Configuración individual de Prioridad (Urgente / Normal) y Tipo (Reynosa / Monterrey) por cada fila detectada.
  * - Edición Inline en tiempo real con Fetch AJAX (Enter o Blur).
  * - Protección del número de Item (No editable).
  * - Paginación y Exportación a Excel (.xlsx).
@@ -109,8 +109,7 @@ function initFileSelectorFeedback() {
 
 /**
  * REQUISITO DINÁMICO: Pre-análisis del archivo Excel
- * Detecta cuántas filas tiene cada número de parte y permite al usuario
- * definir prioridad y planta por número de parte antes de importar.
+ * Detecta cada fila válida y permite definir prioridad y planta antes de importar.
  */
 function analizarArchivoExcel(archivo) {
     const loadingBox = document.getElementById('analisis-loading');
@@ -139,36 +138,36 @@ function analizarArchivoExcel(archivo) {
     .then(data => {
         loadingBox.style.display = 'none';
 
-        if (data.status === 'success' && data.partes && data.partes.length > 0) {
-            tituloTexto.innerHTML = `Materiales Detectados en el Archivo: <strong>${data.total_partes}</strong> números de parte (<strong>${data.total_filas}</strong> filas en total)`;
+        if (data.status === 'success' && data.filas && data.filas.length > 0) {
+            tituloTexto.innerHTML = `Materiales Detectados en el Archivo: <strong>${data.total_partes}</strong> números de parte distintos (<strong>${data.total_filas}</strong> filas en total)`;
 
             tbodyPartes.innerHTML = '';
-            data.partes.forEach(p => {
+            data.filas.forEach(fila => {
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
                     <td>
+                        <span class="badge-filas-detectadas">Fila ${fila.fila_excel}</span>
+                    </td>
+                    <td>
                         <div class="parte-detectada-item">
                             <span class="icon-chip">🔹</span>
-                            <strong>${p.item}</strong>
+                            <strong>${escaparHtml(fila.item)}</strong>
                         </div>
                     </td>
-                    <td style="text-align: center;">
-                        <span class="badge-filas-detectadas">${p.filas} fila${p.filas > 1 ? 's' : ''}</span>
-                    </td>
                     <td style="text-align: right; font-weight: 700; color: #0f172a;">
-                        ${Number(p.cantidad_total).toLocaleString('en-US')}
+                        ${Number(fila.cantidad).toLocaleString('en-US')}
                     </td>
                     <td style="font-size: 13px; color: #475569;">
-                        ${p.proveedor || 'N/A'}
+                        ${escaparHtml(fila.proveedor || 'N/A')}
                     </td>
                     <td style="text-align: center;">
-                        <select name="prio_${p.item}" class="select-parte-config select-prio-item" onchange="actualizarEstiloSelectPrio(this)">
+                        <select name="prio_fila_${fila.indice}" class="select-parte-config select-prio-item" onchange="actualizarEstiloSelectPrio(this)">
                             <option value="2" selected>NORMAL</option>
                             <option value="1">🔥 URGENTE</option>
                         </select>
                     </td>
                     <td style="text-align: center;">
-                        <select name="tipo_${p.item}" class="select-parte-config select-tipo-item">
+                        <select name="tipo_fila_${fila.indice}" class="select-parte-config select-tipo-item">
                             <option value="10" selected>10 - Reynosa</option>
                             <option value="20">20 - Embraco Mty</option>
                         </select>
@@ -194,6 +193,16 @@ function analizarArchivoExcel(archivo) {
     });
 }
 
+function escaparHtml(valor) {
+    return String(valor).replace(/[&<>"']/g, caracter => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    })[caracter]);
+}
+
 /**
  * Acciones rápidas en lote para la tabla de partes detectadas
  */
@@ -203,7 +212,7 @@ function aplicarPrioridadTodos(valor) {
         sel.value = String(valor);
         actualizarEstiloSelectPrio(sel);
     });
-    mostrarToast(`Se asignó prioridad ${valor === 1 ? 'URGENTE' : 'NORMAL'} a todos los números de parte.`, 'success');
+    mostrarToast(`Se asignó prioridad ${valor === 1 ? 'URGENTE' : 'NORMAL'} a todas las filas.`, 'success');
 }
 
 function aplicarTipoTodos(valor) {
@@ -211,7 +220,7 @@ function aplicarTipoTodos(valor) {
     selects.forEach(sel => {
         sel.value = String(valor);
     });
-    mostrarToast(`Se asignó Planta ${valor === 10 ? '10 (Reynosa)' : '20 (Embraco Monterrey)'} a todos los números de parte.`, 'success');
+    mostrarToast(`Se asignó Planta ${valor === 10 ? '10 (Reynosa)' : '20 (Embraco Monterrey)'} a todas las filas.`, 'success');
 }
 
 function actualizarEstiloSelectPrio(sel) {

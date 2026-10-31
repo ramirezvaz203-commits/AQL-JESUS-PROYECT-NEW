@@ -2,7 +2,7 @@
 =============================================================================
 VISTAS: RECEPCIÓN Y GESTIÓN DE IMPORTACIONES DE ALMACÉN - NIDEC AQL
 Carga masiva de archivos Excel, respaldo histórico (HistRecibos),
-inyección operativa (MaterialInspec), definición de prioridad/tipo por número de parte,
+inyección operativa (MaterialInspec), definición de prioridad/tipo por fila del archivo,
 trazabilidad de estado (Cargado para inspección / Inspeccionado Aprobado / Rechazado),
 paginación avanzada y exportación a Excel (.xlsx).
 =============================================================================
@@ -315,7 +315,7 @@ def panel_recepcion_view(request):
     Muestra el panel de recepción de almacén:
     - GET: Renderiza el formulario de carga, filtros avanzados, paginación dinámica y tabla interactiva.
     - POST: Procesa el archivo Excel con pandas, asigna la prioridad y tipo definidos por el usuario
-            (tanto a nivel general como personalizados por número de parte), guarda el respaldo en
+            (tanto a nivel general como personalizados por fila), guarda el respaldo en
             HistRecibos e inyecta los datos operativos en MaterialInspec.
     """
     if request.method == 'POST':
@@ -415,9 +415,9 @@ def panel_recepcion_view(request):
                     uom_val = parse_seguro_str(row.get(col_uom), 20, default='Each')
                     trans_val = parse_seguro_str(row.get(col_trans), 20, default='Receive')
 
-                    # REQUISITO DINÁMICO: Detección y selección personalizada por número de parte
-                    prio_post_key = f"prio_{item_val}"
-                    tipo_post_key = f"tipo_{item_val}"
+                    # Cada fila se configura de forma independiente, aunque repita el número de parte.
+                    prio_post_key = f"prio_fila_{idx}"
+                    tipo_post_key = f"tipo_fila_{idx}"
 
                     if prio_post_key in request.POST:
                         prio_asignada = parse_seguro_int(request.POST.get(prio_post_key), default=prioridad_carga)
@@ -588,17 +588,15 @@ def panel_recepcion_view(request):
 
 
 # -----------------------------------------------------------------------------
-# API AJAX: PREVISUALIZACIÓN Y ANÁLISIS DE MATERIALES EN ARCHIVO EXCEL
+# API AJAX: PREVISUALIZACIÓN Y CONFIGURACIÓN POR FILA EN ARCHIVO EXCEL
 # -----------------------------------------------------------------------------
 
 @require_POST
 def api_analizar_archivo_excel(request):
     """
     Endpoint AJAX para previsualizar el archivo Excel antes de importarlo:
-    - Detecta cuántas filas tiene cada número de parte en el archivo.
-    - Calcula la cantidad total acumulada y proveedor de cada parte.
-    - Permite al usuario seleccionar para cada número de parte si es URGENTE o NORMAL
-      y si es Planta 10 (Reynosa) o Planta 20 (Embraco Monterrey).
+    - Detecta cada fila válida del archivo, incluso si repite un número de parte.
+    - Permite asignar prioridad y planta de forma independiente para cada fila.
     """
     archivo = request.FILES.get('archivo_excel')
 
@@ -637,42 +635,23 @@ def api_analizar_archivo_excel(request):
                 'mensaje': 'El archivo no contiene filas válidas de materiales.'
             }, status=400)
 
-        # Agrupar por número de parte para resumir filas y cantidades
-        partes_resumen = []
-        for item, group in df.groupby(col_item):
-            item_nombre = str(item).strip().upper()
-            filas_conteo = len(group)
-
-            cant_total = 0.0
-            if col_qty and col_qty in group:
-                try:
-                    cant_total = float(group[col_qty].sum())
-                except Exception:
-                    cant_total = 0.0
-
-            proveedor_str = 'N/A'
-            if col_supp and col_supp in group:
-                primer_prov = group[col_supp].dropna().iloc[0] if not group[col_supp].dropna().empty else 'N/A'
-                proveedor_str = str(primer_prov).strip()
-
-            partes_resumen.append({
-                'item': item_nombre,
-                'filas': filas_conteo,
-                'cantidad_total': cant_total,
-                'proveedor': proveedor_str,
-                'prioridad_default': 2, # Normal
-                'tipo_default': 10      # 10 Reynosa
+        filas_archivo = []
+        for indice, (indice_df, row) in enumerate(df.iterrows()):
+            proveedor = parse_seguro_str(row.get(col_supp), 60, default='N/A') if col_supp else 'N/A'
+            filas_archivo.append({
+                'indice': indice,
+                'fila_excel': int(indice_df) + 2,
+                'item': parse_seguro_str(row.get(col_item), 25).upper(),
+                'cantidad': parse_seguro_float(row.get(col_qty)) if col_qty else 0,
+                'proveedor': proveedor or 'N/A',
             })
-
-        # Ordenar por cantidad de filas descendente (las más repetidas primero)
-        partes_resumen.sort(key=lambda x: x['filas'], reverse=True)
 
         return JsonResponse({
             'status': 'success',
             'nombre_archivo': archivo.name,
             'total_filas': int(len(df)),
-            'total_partes': len(partes_resumen),
-            'partes': partes_resumen
+            'total_partes': int(df[col_item].astype(str).str.strip().str.upper().nunique()),
+            'filas': filas_archivo
         })
 
     except Exception as e:

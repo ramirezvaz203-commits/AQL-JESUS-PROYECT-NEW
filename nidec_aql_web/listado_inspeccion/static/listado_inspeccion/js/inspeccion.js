@@ -764,7 +764,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 selectUom.value = uomPreCargado;
             }
             validarCandado();
-            mostrarModalSkipLot(datosSkiplot, lotePreCargado, uomPreCargado, true);
+            mostrarModalSkipLot(datosSkiplot, lotePreCargado, uomPreCargado, Boolean(datosSkiplot.recuperado));
         }
     }
 

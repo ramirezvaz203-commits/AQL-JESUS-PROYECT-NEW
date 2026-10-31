@@ -613,6 +613,130 @@
         .flag-change { background: #eff6ff; color: #1e40af; }
         .flag-delete { background: #fef2f2; color: #991b1b; }
 
+        /* Paginación de Auditoría y Trazabilidad */
+        .pagination-wrap {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 18px;
+            border-top: 1px solid #e2e8f0;
+            background-color: #fafbfc;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        body.dark-theme .pagination-wrap,
+        [data-theme="dark"] .pagination-wrap {
+            background-color: #0f172a !important;
+            border-color: #334155 !important;
+        }
+
+        .pagination-info {
+            font-size: 12.5px;
+            color: #64748b;
+        }
+
+        body.dark-theme .pagination-info,
+        [data-theme="dark"] .pagination-info {
+            color: #94a3b8;
+        }
+
+        .pagination-links {
+            display: flex;
+            gap: 5px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .page-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 30px;
+            height: 30px;
+            padding: 0 8px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #334155;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.15s;
+            user-select: none;
+            box-sizing: border-box;
+        }
+
+        body.dark-theme .page-btn,
+        [data-theme="dark"] .page-btn {
+            background: #1e293b;
+            border-color: #475569;
+            color: #e2e8f0;
+        }
+
+        .page-btn:hover:not(.disabled):not(.active) {
+            background: #f1f5f9;
+            border-color: #94a3b8;
+            color: #0f172a;
+        }
+
+        body.dark-theme .page-btn:hover:not(.disabled):not(.active),
+        [data-theme="dark"] .page-btn:hover:not(.disabled):not(.active) {
+            background: #334155;
+            color: #ffffff;
+            border-color: #64748b;
+        }
+
+        .page-btn.active {
+            background: #009b4a !important;
+            color: #ffffff !important;
+            border-color: #009b4a !important;
+            cursor: default;
+        }
+
+        .page-btn.disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+
+        .page-btn.page-ellipsis {
+            border: none;
+            background: transparent !important;
+            cursor: default;
+            color: #64748b;
+            min-width: 20px;
+        }
+
+        body.dark-theme .page-btn.page-ellipsis,
+        [data-theme="dark"] .page-btn.page-ellipsis {
+            color: #94a3b8;
+        }
+
+        .select-per-page-sm {
+            padding: 4px 8px;
+            border-radius: 6px;
+            border: 1px solid #cbd5e1;
+            font-size: 11.5px;
+            font-weight: 600;
+            background: #ffffff;
+            color: #334155;
+            cursor: pointer;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+
+        .select-per-page-sm:focus {
+            border-color: #009b4a;
+        }
+
+        body.dark-theme .select-per-page-sm,
+        [data-theme="dark"] .select-per-page-sm {
+            background: #1e293b;
+            border-color: #475569;
+            color: #f1f5f9;
+        }
+
         /* Modal */
         .modal-overlay {
             display: none;
@@ -1010,13 +1134,26 @@
                     </div>
                 </div>
 
-                <!-- Historial de Trazabilidad -->
-                <div class="panel-card">
+                <!-- Historial de Trazabilidad con Paginación -->
+                <div class="panel-card" id="registro-auditoria">
                     <div class="panel-card-header">
                         <h3 class="panel-title">
                             <span>📜</span> Registro de Auditoría y Trazabilidad
                         </h3>
-                        <span style="font-size: 11px; color:#64748b;">Últimas acciones registradas</span>
+                        <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+                            <span style="font-size: 11.5px; color:#64748b;">
+                                Total: <strong>{{ total_logs }}</strong> evento{{ total_logs|pluralize:"s" }}
+                            </span>
+                            <div style="display: inline-flex; align-items: center; gap: 6px;">
+                                <label for="selectLogPerPage" style="font-size: 11px; color: #64748b; font-weight: 600; text-transform: uppercase;">Mostrar:</label>
+                                <select id="selectLogPerPage" class="select-per-page-sm" onchange="cambiarLogPerPage(this.value)">
+                                    <option value="5" {% if log_per_page == 5 %}selected{% endif %}>5</option>
+                                    <option value="10" {% if log_per_page == 10 %}selected{% endif %}>10</option>
+                                    <option value="25" {% if log_per_page == 25 %}selected{% endif %}>25</option>
+                                    <option value="50" {% if log_per_page == 50 %}selected{% endif %}>50</option>
+                                </select>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="table-responsive">
@@ -1057,6 +1194,51 @@
                             </tbody>
                         </table>
                     </div>
+
+                    <!-- Controles de Paginación -->
+                    {% if logs_recientes.paginator.num_pages > 1 %}
+                    <div class="pagination-wrap">
+                        <div class="pagination-info">
+                            Mostrando del <strong>{{ logs_recientes.start_index|default:0 }}</strong> al <strong>{{ logs_recientes.end_index|default:0 }}</strong> de <strong>{{ total_logs }}</strong> registros
+                        </div>
+                        <div class="pagination-links">
+                            <!-- Botón Primera Página -->
+                            {% if logs_recientes.has_previous %}
+                                <a href="?log_page=1&log_per_page={{ log_per_page }}#registro-auditoria" class="page-btn" title="Ir a la primera página">&laquo;</a>
+                                <a href="?log_page={{ logs_recientes.previous_page_number }}&log_per_page={{ log_per_page }}#registro-auditoria" class="page-btn" title="Página anterior">&lsaquo; Anterior</a>
+                            {% else %}
+                                <span class="page-btn disabled" aria-disabled="true">&laquo;</span>
+                                <span class="page-btn disabled" aria-disabled="true">&lsaquo; Anterior</span>
+                            {% endif %}
+
+                            <!-- Números de Página con Elipses -->
+                            {% for p in log_page_range %}
+                                {% if p == logs_recientes.number %}
+                                    <span class="page-btn active">{{ p }}</span>
+                                {% elif p == '…' or p == '...' %}
+                                    <span class="page-btn page-ellipsis">&hellip;</span>
+                                {% else %}
+                                    <a href="?log_page={{ p }}&log_per_page={{ log_per_page }}#registro-auditoria" class="page-btn">{{ p }}</a>
+                                {% endif %}
+                            {% endfor %}
+
+                            <!-- Botón Siguiente y Última Página -->
+                            {% if logs_recientes.has_next %}
+                                <a href="?log_page={{ logs_recientes.next_page_number }}&log_per_page={{ log_per_page }}#registro-auditoria" class="page-btn" title="Página siguiente">Siguiente &rsaquo;</a>
+                                <a href="?log_page={{ logs_recientes.paginator.num_pages }}&log_per_page={{ log_per_page }}#registro-auditoria" class="page-btn" title="Ir a la última página">&raquo;</a>
+                            {% else %}
+                                <span class="page-btn disabled" aria-disabled="true">Siguiente &rsaquo;</span>
+                                <span class="page-btn disabled" aria-disabled="true">&raquo;</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% elif total_logs > 0 %}
+                    <div class="pagination-wrap">
+                        <div class="pagination-info">
+                            Mostrando <strong>{{ total_logs }}</strong> registro{{ total_logs|pluralize:"s" }}
+                        </div>
+                    </div>
+                    {% endif %}
                 </div>
 
             </div>
@@ -1263,6 +1445,14 @@
                 cerrarModalEditar();
             }
         });
+        // Cambiar cantidad de registros por página en auditoría
+        function cambiarLogPerPage(nuevoValor) {
+            const url = new URL(window.location.href);
+            url.searchParams.set('log_per_page', nuevoValor);
+            url.searchParams.set('log_page', '1');
+            url.hash = 'registro-auditoria';
+            window.location.href = url.toString();
+        }
     </script>
 
 </body>

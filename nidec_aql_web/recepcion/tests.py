@@ -1,7 +1,12 @@
 from django.test import TestCase, RequestFactory
 from django.urls import reverse
+from django.core.files.uploadedfile import SimpleUploadedFile
 import json
-from recepcion.views import api_actualizar_material
+from unittest.mock import patch
+
+import pandas as pd
+
+from recepcion.views import api_actualizar_material, api_analizar_archivo_excel
 
 
 class RecepcionSecurityAndValidationTestCase(TestCase):
@@ -92,3 +97,29 @@ class RecepcionSecurityAndValidationTestCase(TestCase):
         )
         response = api_actualizar_material(request)
         self.assertEqual(response.status_code, 400)
+
+    def test_06_analisis_mantiene_filas_repetidas_separadas(self):
+        """Cada fila repetida debe aparecer de forma independiente para asignarle prioridad y planta."""
+        archivo = SimpleUploadedFile('materiales.xlsx', b'contenido')
+        request = self.rf.post(
+            reverse('recepcion:api_analizar_archivo'),
+            {'archivo_excel': archivo}
+        )
+        dataframe = pd.DataFrame({
+            'Item': ['PARTE-1', 'PARTE-1', 'PARTE-2'],
+            'Quantity': [10, 20, 30],
+            'Supplier': ['Proveedor A', 'Proveedor B', 'Proveedor C'],
+        })
+
+        with patch('recepcion.views.pd.read_excel', return_value=dataframe):
+            response = api_analizar_archivo_excel(request)
+
+        data = json.loads(response.content.decode('utf-8'))
+        self.assertEqual(data['total_partes'], 2)
+        self.assertEqual(data['total_filas'], 3)
+        self.assertEqual([fila['item'] for fila in data['filas']], ['PARTE-1', 'PARTE-1', 'PARTE-2'])
+        self.assertEqual([fila['indice'] for fila in data['filas']], [0, 1, 2])
+        self.assertEqual([fila['cantidad'] for fila in data['filas']], [10, 20, 30])
+        self.assertEqual([fila['proveedor'] for fila in data['filas']], [
+            'Proveedor A', 'Proveedor B', 'Proveedor C'
+        ])

@@ -23,11 +23,13 @@ def enviar_etiqueta_zebra(ip, zpl_codigo, puerto=9100):
             s.sendall(zpl_codigo.encode('utf-8'))
         return True, "Etiqueta enviada correctamente a la impresora."
     except socket.timeout:
-        return False, f"Tiempo de espera agotado al conectar con la impresora ({ip}:{puerto}). Verifique que esté encendida y conectada a la red."
+        return False, "Tiempo de espera agotado al conectar con la impresora. Verifique que esté encendida y conectada a la red."
     except ConnectionRefusedError:
-        return False, f"Conexión rechazada en el puerto {puerto} de la impresora ({ip})."
+        return False, "Conexión rechazada por la impresora. Verifique la conexión de red."
     except Exception as e:
-        return False, f"Error al conectar con la impresora: {str(e)}"
+        import logging
+        logging.getLogger(__name__).error(f"Error al conectar con la impresora: {e}")
+        return False, "Error al conectar con la impresora. Verifique que esté encendida y conectada a la red."
 
 
 def imprimir_etiqueta_ajax(request):
@@ -68,58 +70,53 @@ def imprimir_etiqueta_ajax(request):
             zpl_individual = f"""^XA
 ^PW600
 ^LL375
-^FO0,18^A0N,48,46^FB600,1,0,C^FDMOTORES REYNOSA^FS
-^FO0,70^A0N,32,30^FB600,1,0,C^FDCONTROL DE CALIDAD^FS
-^FO0,120^A0N,56,58^FB600,1,0,C^FDAPROBADO PARA^FS
-^FO40,178^GB520,3,3^FS
-^FO0,188^A0N,56,58^FB600,1,0,C^FDPRODUCCION^FS
-^FO80,246^GB440,3,3^FS
-^FO30,268^GB540,3,3^FS
-^FO30,285^A0N,32,28^FDLOTE: {lote}^FS
-^FO30,328^A0N,32,28^FD{conteo}^FS
-^FO250,285^A0N,32,28^FB320,1,0,R^FDFECHA {fecha_formateada}^FS
-^FO250,328^A0N,32,28^FB320,1,0,R^FDFIR-004^FS
+^FO0,14^A0N,44,42^FB600,1,0,C^FDMOTORES REYNOSA^FS
+^FO0,62^A0N,30,28^FB600,1,0,C^FDCONTROL DE CALIDAD^FS
+^FO30,102^GB540,150,5^FS
+^FO0,116^A0N,60,62^FB600,1,0,C^FDAPROBADO PARA^FS
+^FO0,182^A0N,60,62^FB600,1,0,C^FDPRODUCCION^FS
+^FO30,270^GB540,3,3^FS
+^FO30,294^A0N,28,24^FDLOTE: {lote}^FS
+^FO30,334^A0N,28,24^FD{conteo}^FS
+^FO200,294^A0N,28,24^FB370,1,0,R^FDFECHA {fecha_formateada}^FS
+^FO200,334^A0N,28,24^FB370,1,0,R^FDFIR-004^FS
 ^XZ"""
         elif tamano_etiqueta == '2.5x1.5':
             # Tamaño 2.5" x 1.5" (750 x 450 dots @ 300 DPI)
             zpl_individual = f"""^XA
 ^PW750
 ^LL450
-^FO0,22^A0N,58,56^FB750,1,0,C^FDMOTORES REYNOSA^FS
-^FO0,85^A0N,40,38^FB750,1,0,C^FDCONTROL DE CALIDAD^FS
-^FO0,145^A0N,68,70^FB750,1,0,C^FDAPROBADO PARA^FS
-^FO50,215^GB650,4,4^FS
-^FO0,227^A0N,68,70^FB750,1,0,C^FDPRODUCCION^FS
-^FO100,297^GB550,4,4^FS
-^FO40,323^GB670,3,3^FS
-^FO40,344^A0N,38,34^FDLOTE: {lote}^FS
-^FO40,395^A0N,38,34^FD{conteo}^FS
-^FO300,344^A0N,38,34^FB410,1,0,R^FDFECHA {fecha_formateada}^FS
-^FO300,395^A0N,38,34^FB410,1,0,R^FDFIR-004^FS
+^FO0,18^A0N,56,54^FB750,1,0,C^FDMOTORES REYNOSA^FS
+^FO0,78^A0N,38,36^FB750,1,0,C^FDCONTROL DE CALIDAD^FS
+^FO35,128^GB680,180,6^FS
+^FO0,145^A0N,74,76^FB750,1,0,C^FDAPROBADO PARA^FS
+^FO0,227^A0N,74,76^FB750,1,0,C^FDPRODUCCION^FS
+^FO35,325^GB680,3,3^FS
+^FO35,352^A0N,34,30^FDLOTE: {lote}^FS
+^FO35,402^A0N,34,30^FD{conteo}^FS
+^FO250,352^A0N,34,30^FB465,1,0,R^FDFECHA {fecha_formateada}^FS
+^FO250,402^A0N,34,30^FB465,1,0,R^FDFIR-004^FS
 ^XZ"""
         else:
             # Tamaño 80.10 mm de largo x 53.64 mm de ancho (946 x 634 dots @ 300 DPI)
             # Estilo fiel a etiqueta física FIR-004:
-            # - Centrado simétrico vertical y horizontal
-            # - Letras más grandes, amplias y en negrita (proporción expandida)
-            # - Mensaje de aprobación destacado: APROBADO PARA PRODUCCION (92x94 dots)
-            # - Encabezado MOTORES REYNOSA (78x76 dots) y CONTROL DE CALIDAD (54x50 dots)
-            # - Subrayados calibrados al ancho del texto (grosor 5 dots)
-            # - Línea divisoria y distribución inferior: LOTE, Fecha, Conteo y FIR-004 (50x46 dots)
+            # - Mensaje de aprobación destacado dentro de un rectángulo de borde grueso (8 dots): APROBADO PARA PRODUCCION (102x102 dots)
+            # - Encabezado MOTORES REYNOSA (76x74 dots) y CONTROL DE CALIDAD (52x48 dots)
+            # - Subrayados eliminados según solicitud
+            # - Línea divisoria y pie con fuente reducida -2 pt (44x40 dots) reposicionado más abajo: LOTE, Conteo, Fecha y FIR-004
             zpl_individual = f"""^XA
 ^PW946
 ^LL634
-^FO0,30^A0N,78,76^FB946,1,0,C^FDMOTORES REYNOSA^FS
-^FO0,114^A0N,54,50^FB946,1,0,C^FDCONTROL DE CALIDAD^FS
-^FO0,202^A0N,92,94^FB946,1,0,C^FDAPROBADO PARA^FS
-^FO60,298^GB826,5,5^FS
-^FO0,318^A0N,92,94^FB946,1,0,C^FDPRODUCCION^FS
-^FO130,414^GB686,5,5^FS
-^FO50,450^GB846,4,4^FS
-^FO50,478^A0N,50,46^FDLOTE: {lote}^FS
-^FO50,550^A0N,50,46^FD{conteo}^FS
-^FO400,478^A0N,50,46^FB496,1,0,R^FDFECHA {fecha_formateada}^FS
-^FO400,550^A0N,50,46^FB496,1,0,R^FDFIR-004^FS
+^FO0,24^A0N,76,74^FB946,1,0,C^FDMOTORES REYNOSA^FS
+^FO0,105^A0N,52,48^FB946,1,0,C^FDCONTROL DE CALIDAD^FS
+^FO45,168^GB856,256,8^FS
+^FO0,192^A0N,102,102^FB946,1,0,C^FDAPROBADO PARA^FS
+^FO0,302^A0N,102,102^FB946,1,0,C^FDPRODUCCION^FS
+^FO45,455^GB856,4,4^FS
+^FO45,492^A0N,44,40^FDLOTE: {lote}^FS
+^FO45,558^A0N,44,40^FD{conteo}^FS
+^FO400,492^A0N,44,40^FB501,1,0,R^FDFECHA {fecha_formateada}^FS
+^FO400,558^A0N,44,40^FB501,1,0,R^FDFIR-004^FS
 ^XZ"""
 
         zpl_etiquetas.append(zpl_individual)
@@ -129,9 +126,14 @@ def imprimir_etiqueta_ajax(request):
     exito, mensaje = enviar_etiqueta_zebra(ip_impresora, zpl_codigo, puerto_impresora)
 
     if exito:
+        mensaje_exito = (
+            "Etiqueta enviada correctamente a la impresora."
+            if cantidad == 1
+            else f"{cantidad} etiquetas enviadas correctamente a la impresora."
+        )
         return JsonResponse({
             'status': 'success',
-            'message': f"{cantidad} etiqueta(s) enviada(s) correctamente a la impresora ({ip_impresora})."
+            'message': mensaje_exito
         })
     else:
         return JsonResponse({

@@ -113,7 +113,7 @@
                             <span>Analizando materiales en el archivo Excel... Detectando números de parte y conteo de filas...</span>
                         </div>
 
-                        <!-- SECCIÓN DINÁMICA: DETECCIÓN Y CONFIGURACIÓN POR NÚMERO DE PARTE -->
+                        <!-- SECCIÓN DINÁMICA: DETECCIÓN Y CONFIGURACIÓN POR FILA -->
                         <div id="contenedor-analisis-partes" class="analisis-partes-container" style="display: none;">
                             <div class="analisis-partes-header">
                                 <div>
@@ -122,7 +122,7 @@
                                         <span id="analisis-titulo-texto">Materiales Detectados en el Archivo</span>
                                     </h4>
                                     <p class="analisis-partes-subtitle">
-                                        Seleccione para cada número de parte si es Urgente/Normal y la Planta correspondiente:
+                                        Asigne prioridad y planta individualmente a cada fila del archivo:
                                     </p>
                                 </div>
                                 <div class="analisis-bulk-actions">
@@ -138,9 +138,9 @@
                                 <table class="tabla-partes-detectadas">
                                     <thead>
                                         <tr>
+                                            <th style="text-align: center;">FILA</th>
                                             <th>ITEM (NÚMERO DE PARTE)</th>
-                                            <th style="text-align: center;">FILAS DETECTADAS</th>
-                                            <th style="text-align: right;">CANTIDAD TOTAL</th>
+                                            <th style="text-align: right;">CANTIDAD</th>
                                             <th>PROVEEDOR</th>
                                             <th style="width: 140px; text-align: center;">PRIORIDAD</th>
                                             <th style="width: 155px; text-align: center;">TIPO / PLANTA</th>

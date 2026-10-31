@@ -273,17 +273,17 @@ body {
 }
 
 .seleccion-body {
-    padding: 18px 20px;
+    padding: 16px 20px;
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     justify-content: space-between;
-    gap: 20px;
+    gap: 16px;
     flex-wrap: wrap;
 }
 
 .seleccion-campos {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     gap: 14px;
     flex-wrap: wrap;
     flex: 1;
@@ -306,9 +306,12 @@ body {
     text-transform: uppercase;
     color: var(--text-secondary);
     letter-spacing: 0.5px;
+    line-height: 1.2;
 }
 
 .input-display {
+    height: 44px;
+    box-sizing: border-box;
     padding: 10px 14px;
     background-color: #f8fafc;
     border: 1px solid var(--border-subtle);
@@ -338,13 +341,16 @@ body {
 }
 
 .badge-prioridad {
-    padding: 8px 16px;
+    height: 44px;
+    box-sizing: border-box;
+    padding: 0 16px;
     border-radius: var(--radius-pill);
     font-size: 12px;
     font-weight: 800;
     text-transform: uppercase;
-    display: inline-block;
-    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 }
 
 .badge-prioridad.prioridad-urgente {
@@ -361,35 +367,37 @@ body {
 
 .seleccion-acciones {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     gap: 10px;
+    height: 44px;
 }
 
 .btn-inspeccionar {
+    height: 44px;
+    box-sizing: border-box;
     background: #009b4a;
     color: white;
     border: none;
     border-radius: var(--radius-md);
-    padding: 12px 26px;
-    font-size: 15.5px;
+    padding: 0 24px;
+    font-size: 15px;
     font-weight: 800;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 8px;
     box-shadow: 0 4px 12px rgba(0, 155, 74, 0.3);
     transition: all 0.2s ease;
+    white-space: nowrap;
 }
 
 .btn-inspeccionar:not(:disabled):hover {
     background: #00823e;
     transform: translateY(-2px);
     box-shadow: 0 6px 16px rgba(0, 155, 74, 0.4);
-    box-shadow: 0 6px 14px rgba(0, 128, 0, 0.4);
     background: linear-gradient(135deg, #009900 0%, #007000 100%);
 }
-    
- 
 
 .btn-inspeccionar:disabled {
     background: #cbd5e1;
@@ -400,15 +408,21 @@ body {
 }
 
 .btn-limpiar {
+    height: 44px;
+    box-sizing: border-box;
     background: transparent;
     border: 1px solid #cbd5e1;
     color: #64748b;
     border-radius: var(--radius-md);
-    padding: 10px 14px;
+    padding: 0 16px;
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     transition: all 0.15s ease;
+    white-space: nowrap;
 }
 
 .btn-limpiar:hover {
@@ -433,10 +447,71 @@ body {
     background-color: #ffffff;
     border-bottom: 1px solid var(--border-subtle);
     display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.toolbar-fila-superior {
+    display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 16px;
     flex-wrap: wrap;
+}
+
+.toolbar-filtros-grid {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.filtro-grupo {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1 1 140px;
+    min-width: 130px;
+}
+
+.filtro-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    letter-spacing: 0.5px;
+}
+
+.select-filtro-auto {
+    width: 100%;
+}
+
+.filtro-grupo-btn {
+    flex: 0 0 auto;
+    min-width: auto;
+}
+
+.btn-limpiar-filtros {
+    height: 38px;
+    padding: 0 14px;
+    background-color: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    color: #475569;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+}
+
+.btn-limpiar-filtros:hover {
+    background-color: #e2e8f0;
+    color: #0f172a;
+    border-color: #94a3b8;
 }
 
 .toolbar-izq {
@@ -682,4 +757,98 @@ body {
 
 .btn-empty-action:hover {
     background-color: var(--nidec-green-dark);
+}
+
+/* =============================================================================
+   5. PAGINACIÓN DE TABLA
+   ============================================================================= */
+.tabla-paginacion {
+    padding: 12px 20px;
+    background-color: #ffffff;
+    border-top: 1px solid var(--border-subtle);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+.paginacion-info {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.paginacion-tamano {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.select-tamano {
+    padding: 4px 8px;
+    font-size: 12px;
+    border-radius: var(--radius-sm);
+    height: 32px;
+}
+
+.paginacion-controles {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.paginacion-numeros {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.btn-pag {
+    min-width: 32px;
+    height: 32px;
+    padding: 0 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border-subtle);
+    background-color: #ffffff;
+    color: var(--text-primary);
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    user-select: none;
+}
+
+.btn-pag:hover:not(:disabled) {
+    background-color: #f1f5f9;
+    border-color: #cbd5e1;
+    color: var(--nidec-green-dark);
+}
+
+.btn-pag.pag-activa {
+    background-color: var(--nidec-green);
+    border-color: var(--nidec-green);
+    color: #ffffff;
+    font-weight: 700;
+    box-shadow: 0 2px 4px rgba(0, 155, 74, 0.25);
+}
+
+.btn-pag:disabled {
+    background-color: #f8fafc;
+    border-color: #e2e8f0;
+    color: #94a3b8;
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+.pag-puntos {
+    padding: 0 4px;
+    color: #94a3b8;
+    font-weight: 700;
 }

@@ -241,3 +241,40 @@ class SecurityAndRBACTestCase(TestCase):
         # El superusuario sigue existiendo
         self.assertTrue(User.objects.filter(id=self.admin.id).exists())
 
+    def test_11_paginacion_registro_auditoria(self):
+        """Verifica la paginación correcta del registro de auditoría y trazabilidad en gestión de cuentas."""
+        from django.contrib.contenttypes.models import ContentType
+        ct = ContentType.objects.get_for_model(User)
+
+        # Crear 15 entradas de log
+        for i in range(15):
+            LogEntry.objects.create(
+                user=self.admin,
+                content_type=ct,
+                object_id=str(self.admin.id),
+                object_repr='ADMIN01',
+                action_flag=2,
+                change_message=f'Acción de auditoría de prueba #{i+1}'
+            )
+
+        # Página 1 con 10 por página
+        request_p1 = self.rf.get(reverse('main:gestion_cuentas') + '?log_page=1&log_per_page=10')
+        request_p1 = self._prepare_request(request_p1, user=self.admin)
+        resp_p1 = gestion_cuentas_view(request_p1)
+        self.assertEqual(resp_p1.status_code, 200)
+
+        logs_page = resp_p1.context_data.get('logs_recientes') if hasattr(resp_p1, 'context_data') and resp_p1.context_data else None
+        # En render() normal se pasa a context
+        self.assertIn('pagination-wrap', resp_p1.content.decode('utf-8'))
+        self.assertIn('selectLogPerPage', resp_p1.content.decode('utf-8'))
+
+        # Página 2
+        request_p2 = self.rf.get(reverse('main:gestion_cuentas') + '?log_page=2&log_per_page=10')
+        request_p2 = self._prepare_request(request_p2, user=self.admin)
+        resp_p2 = gestion_cuentas_view(request_p2)
+        self.assertEqual(resp_p2.status_code, 200)
+        content_p2 = resp_p2.content.decode('utf-8')
+        self.assertIn('page-btn active', content_p2)
+        self.assertIn('registro-auditoria', content_p2)
+
+

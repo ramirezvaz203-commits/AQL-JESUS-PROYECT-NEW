@@ -227,8 +227,6 @@ def listado_registros_view(request):
     querystring_export = params_copia.urlencode()
 
     usuario_actual = obtener_usuario_actual(request)
-    ip_impresora = getattr(settings, 'IP_IMPRESORA_ZEBRA', '10.112.137.70')
-    puerto_impresora = getattr(settings, 'PUERTO_IMPRESORA_ZEBRA', 9100)
 
     hay_filtros_activos = bool(
         f_lote or f_parte or f_proveedor or f_inspector or f_estado or
@@ -259,8 +257,6 @@ def listado_registros_view(request):
         'querystring_sin_page': querystring_sin_page,
         'querystring_export': querystring_export,
         'usuario_actual': usuario_actual,
-        'ip_impresora': ip_impresora,
-        'puerto_impresora': puerto_impresora,
     }
 
     return render(request, 'reportes/listado_registros.html', context)
