@@ -1,0 +1,340 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nidec AQL — Herramientas Disponibles (Inspección Recibos)</title>
+
+    <!-- Tipografía Corporativa Space Grotesk -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Gestor Global de Tema Oscuro/Claro -->
+    <script src="{% static 'main/js/theme.js' %}"></script>
+
+    <!-- Estilos del Módulo -->
+    <link rel="stylesheet" href="{% static 'herramientas/css/herramientas.css' %}">
+</head>
+<body>
+
+    <!-- ========================================== -->
+    <!-- BARRA SUPERIOR CORPORATIVA NIDEC           -->
+    <!-- ========================================== -->
+    <header class="topbar-nidec">
+        <div class="topbar-left">
+            <a href="{% url 'main:index' %}" class="btn-volver-menu" title="Volver al Portal Principal">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="19" y1="12" x2="5" y2="12"></line>
+                    <polyline points="12 19 5 12 12 5"></polyline>
+                </svg>
+                <span>Menú Principal</span>
+            </a>
+            <div class="topbar-divider"></div>
+            <div class="topbar-brand">
+                <span class="brand-badge">NIDEC</span>
+                <div class="brand-titles">
+                    <h1>Herramientas e Instrumentos de Medición</h1>
+                    <p>Inventario y Disponibilidad en Área de Inspección Recibos</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="topbar-right">
+            <button type="button" class="btn-nueva-herramienta-top" onclick="abrirModalNuevaHerramienta()">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+                Agregar Herramienta
+            </button>
+
+            <button type="button" class="btn-theme-toggle" onclick="toggleNidecTheme()" title="Cambiar Modo Claro / Oscuro">
+                <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                </svg>
+                <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="5"></circle>
+                    <line x1="12" y1="1" x2="12" y2="3"></line>
+                    <line x1="12" y1="21" x2="12" y2="23"></line>
+                    <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                    <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                    <line x1="1" y1="12" x2="3" y2="12"></line>
+                    <line x1="21" y1="12" x2="23" y2="12"></line>
+                    <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                    <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- ========================================== -->
+    <!-- CONTENEDOR PRINCIPAL                       -->
+    <!-- ========================================== -->
+    <main class="main-wrapper">
+
+        <!-- TARJETAS KPI -->
+        <section class="kpi-grid">
+            <div class="kpi-card">
+                <div class="kpi-icon kpi-green">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
+                    </svg>
+                </div>
+                <div class="kpi-info">
+                    <span class="kpi-label">Instrumentos Registrados</span>
+                    <span class="kpi-value" id="kpi-total-tipos">{{ kpi_total_tipos }}</span>
+                    <span class="kpi-sub">Tipos de herramienta en catálogo</span>
+                </div>
+            </div>
+
+            <div class="kpi-card">
+                <div class="kpi-icon kpi-blue">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+                        <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+                    </svg>
+                </div>
+                <div class="kpi-info">
+                    <span class="kpi-label">Total Unidades en Recibos</span>
+                    <span class="kpi-value" id="kpi-total-unidades">{{ kpi_total_unidades }}</span>
+                    <span class="kpi-sub">Disponibles en Inspección Recibos</span>
+                </div>
+            </div>
+
+            <div class="kpi-card">
+                <div class="kpi-icon kpi-emerald">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                        <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                    </svg>
+                </div>
+                <div class="kpi-info">
+                    <span class="kpi-label">Con Disponibilidad Activa</span>
+                    <span class="kpi-value" id="kpi-con-stock">{{ kpi_con_stock }}</span>
+                    <span class="kpi-sub">Listas para inspección en piso</span>
+                </div>
+            </div>
+
+            <div class="kpi-card">
+                <div class="kpi-icon kpi-amber">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="8" x2="12" y2="12"></line>
+                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                    </svg>
+                </div>
+                <div class="kpi-info">
+                    <span class="kpi-label">Sin Stock Disponible</span>
+                    <span class="kpi-value" id="kpi-sin-stock">{{ kpi_sin_stock }}</span>
+                    <span class="kpi-sub">Con 0 unidades en el área</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- BARRA DE FILTROS Y ACCIONES -->
+        <section class="panel-card">
+            <div class="toolbar-filtros">
+                <form method="GET" action="{% url 'herramientas:panel_herramientas' %}" class="form-filtros">
+                    <div class="search-box">
+                        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="11" cy="11" r="8"></circle>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                        </svg>
+                        <input
+                            type="text"
+                            name="q"
+                            value="{{ q }}"
+                            placeholder="Buscar herramienta (ej. VERNIER, MICROMETRO, COMPARADOR...)"
+                            class="input-busqueda"
+                        >
+                    </div>
+
+                    <select name="disponibilidad" class="select-filtro" onchange="this.form.submit()">
+                        <option value="TODOS" {% if filtro_disp == 'TODOS' %}selected{% endif %}>Todas las herramientas</option>
+                        <option value="DISPONIBLES" {% if filtro_disp == 'DISPONIBLES' %}selected{% endif %}>Disponibles en Recibos (> 0)</option>
+                        <option value="AGOTADAS" {% if filtro_disp == 'AGOTADAS' %}selected{% endif %}>Sin unidades disponibles (0)</option>
+                    </select>
+
+                    <button type="submit" class="btn-filtrar">Filtrar</button>
+                    {% if q or filtro_disp != 'TODOS' %}
+                    <a href="{% url 'herramientas:panel_herramientas' %}" class="btn-limpiar-filtro">Limpiar</a>
+                    {% endif %}
+                </form>
+
+                <button type="button" class="btn-agregar-inline" onclick="abrirModalNuevaHerramienta()">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4">
+                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                    </svg>
+                    Nueva Herramienta
+                </button>
+            </div>
+
+            <!-- TABLA DE HERRAMIENTAS DISPONIBLES -->
+            <div class="tabla-responsive">
+                <table class="tabla-herramientas" id="tabla-herramientas">
+                    <thead>
+                        <tr>
+                            <th style="width: 90px;">ID</th>
+                            <th>Herramienta / Instrumento de Medición</th>
+                            <th style="width: 280px; text-align: center;">Cantidad Disponible en Inspección Recibos</th>
+                            <th style="width: 190px; text-align: center;">Estado en Área</th>
+                            <th style="width: 160px; text-align: center;">Personalizar / Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for h in herramientas_page %}
+                        <tr id="fila-herramienta-{{ h.id_herramienta }}" data-id="{{ h.id_herramienta }}">
+                            <td class="col-id">#{{ h.id_herramienta }}</td>
+                            <td class="col-descripcion">
+                                <div class="herramienta-nombre-wrap">
+                                    <span class="herramienta-dot {% if h.cantidad_disponible > 0 %}dot-ok{% else %}dot-zero{% endif %}" id="dot-{{ h.id_herramienta }}"></span>
+                                    <span class="herramienta-nombre" id="nombre-{{ h.id_herramienta }}">{{ h.descripcion }}</span>
+                                </div>
+                            </td>
+                            <td class="col-cantidad">
+                                <div class="cantidad-stepper">
+                                    <button type="button" class="btn-step" onclick="ajustarCantidadRapida({{ h.id_herramienta }}, -1)" title="Disminuir 1 unidad">−</button>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        id="input-cant-{{ h.id_herramienta }}"
+                                        class="input-cantidad-inline"
+                                        value="{{ h.cantidad_disponible|default:0 }}"
+                                        onchange="guardarCantidadDirecta({{ h.id_herramienta }})"
+                                    >
+                                    <button type="button" class="btn-step" onclick="ajustarCantidadRapida({{ h.id_herramienta }}, 1)" title="Aumentar 1 unidad">+</button>
+                                </div>
+                            </td>
+                            <td class="col-estado" id="estado-cell-{{ h.id_herramienta }}">
+                                {% if h.cantidad_disponible > 0 %}
+                                <span class="badge-disp badge-disponible">
+                                    Disponible ({{ h.cantidad_disponible }})
+                                </span>
+                                {% else %}
+                                <span class="badge-disp badge-agotado">
+                                    No Disponible (0)
+                                </span>
+                                {% endif %}
+                            </td>
+                            <td class="col-acciones">
+                                <button
+                                    type="button"
+                                    class="btn-accion-tabla btn-editar"
+                                    onclick="abrirModalEditarHerramienta({{ h.id_herramienta }}, '{{ h.descripcion|escapejs }}', {{ h.cantidad_disponible|default:0 }})"
+                                    title="Editar nombre o cantidad disponible"
+                                >
+                                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                                    </svg>
+                                    Editar
+                                </button>
+                                <button
+                                    type="button"
+                                    class="btn-accion-tabla btn-eliminar"
+                                    onclick="confirmarEliminarHerramienta({{ h.id_herramienta }}, '{{ h.descripcion|escapejs }}')"
+                                    title="Eliminar herramienta del catálogo"
+                                >
+                                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+                                        <polyline points="3 6 5 6 21 6"></polyline>
+                                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                                    </svg>
+                                </button>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5" class="empty-state">
+                                No se encontraron herramientas registradas con los criterios actuales.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- PAGINACIÓN -->
+            {% if herramientas_page.has_other_pages %}
+            <div class="paginacion-bar">
+                <span class="paginacion-info">
+                    Mostrando página {{ herramientas_page.number }} de {{ herramientas_page.paginator.num_pages }}
+                    ({{ herramientas_page.paginator.count }} herramientas)
+                </span>
+                <div class="paginacion-links">
+                    {% if herramientas_page.has_previous %}
+                    <a href="?page={{ herramientas_page.previous_page_number }}&q={{ q }}&disponibilidad={{ filtro_disp }}" class="btn-pag">&laquo; Anterior</a>
+                    {% endif %}
+                    {% if herramientas_page.has_next %}
+                    <a href="?page={{ herramientas_page.next_page_number }}&q={{ q }}&disponibilidad={{ filtro_disp }}" class="btn-pag">Siguiente &raquo;</a>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+        </section>
+    </main>
+
+    <!-- ========================================== -->
+    <!-- MODAL AGREGAR / PERSONALIZAR HERRAMIENTA   -->
+    <!-- ========================================== -->
+    <div id="modal-herramienta" class="modal-overlay oculto">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 id="modal-titulo">Agregar Nueva Herramienta</h2>
+                <button type="button" class="btn-cerrar-modal" onclick="cerrarModalHerramienta()">&times;</button>
+            </div>
+            <form id="form-herramienta" onsubmit="guardarModalHerramienta(event)">
+                <input type="hidden" id="modal-id-herramienta" value="">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="modal-descripcion">Nombre / Descripción de la Herramienta:</label>
+                        <input
+                            type="text"
+                            id="modal-descripcion"
+                            class="form-control"
+                            placeholder="Ej. VERNIER DIGITAL 8 PULG, MICRÓMETRO EXTERIOR..."
+                            maxlength="150"
+                            required
+                        >
+                        <small class="help-text">Se guardará en mayúsculas y estará disponible en el catálogo de métodos de inspección.</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="modal-cantidad">Cantidad Disponible en Área de Inspección Recibos:</label>
+                        <input
+                            type="number"
+                            id="modal-cantidad"
+                            class="form-control"
+                            min="0"
+                            step="1"
+                            value="1"
+                            required
+                        >
+                        <small class="help-text">Indique el número de unidades físicas operativas en el área de Inspección Recibos.</small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-secundario" onclick="cerrarModalHerramienta()">Cancelar</button>
+                    <button type="submit" class="btn-primario" id="btn-submit-modal">Guardar Herramienta</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- CONTENEDOR DE NOTIFICACIONES TOAST -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- CONFIGURACIÓN DE ENDPOINTS PARA JS -->
+    <script>
+        window.HERRAMIENTAS_CONFIG = {
+            urlAgregar: "{% url 'herramientas:agregar_herramienta_ajax' %}",
+            urlActualizar: "{% url 'herramientas:actualizar_herramienta_ajax' %}",
+            urlEliminar: "{% url 'herramientas:eliminar_herramienta_ajax' %}"
+        };
+    </script>
+    <script src="{% static 'herramientas/js/herramientas.js' %}"></script>
+</body>
+</html>
+

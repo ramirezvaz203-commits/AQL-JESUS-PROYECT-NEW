@@ -104,8 +104,16 @@
                                 <span>Archivo preparado: </span>
                                 <strong class="archivo-nombre" id="archivo-nombre-texto"></strong>
                             </div>
-                            <span id="archivo-status-tag" style="color: var(--nidec-green); font-weight: bold;">✔ Cargado</span>
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <span id="archivo-status-tag" style="color: var(--nidec-green); font-weight: bold;">✔ Cargado</span>
+                                <button type="button" class="btn-descartar-archivo" onclick="descartarArchivoSeleccionado()" title="Descartar archivo cargado y limpiar selección">
+                                    &times; Descartar archivo
+                                </button>
+                            </div>
                         </div>
+
+                        <!-- Inputs ocultos para registrar las filas descartadas por el usuario -->
+                        <div id="inputs-filas-descartadas"></div>
 
                         <!-- Banner de carga mientras se analiza el archivo -->
                         <div id="analisis-loading" class="analisis-loading-box" style="display: none;">
@@ -122,10 +130,13 @@
                                         <span id="analisis-titulo-texto">Materiales Detectados en el Archivo</span>
                                     </h4>
                                     <p class="analisis-partes-subtitle">
-                                        Asigne prioridad y planta individualmente a cada fila del archivo:
+                                        Asigne prioridad y planta individualmente a cada fila del archivo o descarte las filas que no desee importar:
                                     </p>
                                 </div>
                                 <div class="analisis-bulk-actions">
+                                    <button type="button" id="btn-restaurar-filas-excel" class="btn-bulk-mini btn-bulk-restaurar" style="display: none;" onclick="restaurarFilasDescartadasExcel()">
+                                        ↺ Restaurar descartadas (<span id="conteo-descartadas-excel">0</span>)
+                                    </button>
                                     <button type="button" class="btn-bulk-mini" onclick="aplicarPrioridadTodos(2)">Todos Normal</button>
                                     <button type="button" class="btn-bulk-mini btn-bulk-urgente" onclick="aplicarPrioridadTodos(1)">Todos Urgente</button>
                                     <span class="bulk-divider">|</span>
@@ -144,6 +155,7 @@
                                             <th>PROVEEDOR</th>
                                             <th style="width: 140px; text-align: center;">PRIORIDAD</th>
                                             <th style="width: 155px; text-align: center;">TIPO / PLANTA</th>
+                                            <th style="width: 110px; text-align: center;">DESCARTAR</th>
                                         </tr>
                                     </thead>
                                     <tbody id="tbody-partes-detectadas">
@@ -427,7 +439,10 @@
 
             <!-- Contenedor con Scroll Horizontal para la Tabla -->
             <div class="tabla-container">
-                <table class="tabla-recepcion" id="tabla-materiales" data-api-url="{% url 'recepcion:api_actualizar_material' %}">
+                <table class="tabla-recepcion"
+                       id="tabla-materiales"
+                       data-api-url="{% url 'recepcion:api_actualizar_material' %}"
+                       data-delete-url="{% url 'recepcion:api_eliminar_material' %}">
                     <thead>
                         <tr>
                             <th style="width: 70px;">ID</th>
@@ -440,11 +455,12 @@
                             <th style="width: 150px; text-align: center;">PRIORIDAD</th>
                             <th style="width: 160px;">FECHA RECIBO</th>
                             <th style="width: 190px; text-align: center;">ESTADO</th>
+                            <th style="width: 115px; text-align: center;">ACCIONES</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for reg in registros %}
-                        <tr {% if reg.id in ultimos_ids %}class="fila-recien-importada"{% endif %}>
+                        <tr id="fila-recepcion-{{ reg.id }}" {% if reg.id in ultimos_ids %}class="fila-recien-importada"{% endif %}>
                             <!-- ID (Solo Lectura) -->
                             <td>
                                 <span class="badge-id">#{{ reg.id }}</span>
@@ -578,10 +594,30 @@
                                     </span>
                                 {% endif %}
                             </td>
+
+                            <!-- ACCIONES: ELIMINAR LOTE RECIBIDO EN BASE DE DATOS -->
+                            <td style="text-align: center;">
+                                <button type="button"
+                                        class="btn-eliminar-lote"
+                                        data-id="{{ reg.id }}"
+                                        data-mat-id="{{ reg.mat_id|default:'' }}"
+                                        data-item="{{ reg.Item }}"
+                                        data-qty="{{ reg.qty }}"
+                                        onclick="confirmarEliminarLote(this)"
+                                        title="Eliminar este lote recibido de la base de datos">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                                        <polyline points="3 6 5 6 21 6"></polyline>
+                                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                                        <line x1="10" y1="11" x2="10" y2="17"></line>
+                                        <line x1="14" y1="11" x2="14" y2="17"></line>
+                                    </svg>
+                                    <span>Eliminar</span>
+                                </button>
+                            </td>
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="10" style="text-align: center; padding: 48px 20px; color: #94a3b8;">
+                            <td colspan="11" style="text-align: center; padding: 48px 20px; color: #94a3b8;">
                                 <div style="font-size: 36px; margin-bottom: 8px;">🔍</div>
                                 <div style="font-weight: 700; font-size: 16px; color: #334155;">No se encontraron registros de recepción con los filtros aplicados</div>
                                 <div style="font-size: 13px; margin-top: 4px;">Intente ajustar los parámetros de búsqueda o presione "Limpiar".</div>
@@ -638,6 +674,41 @@
         </section>
 
     </main>
+
+    <!-- Modal Corporativo de Confirmación para Eliminar Lote Recibido -->
+    <div id="modal-confirmar-eliminar" class="modal-recepcion-overlay" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="modal-eliminar-titulo">
+        <div class="modal-recepcion-box">
+            <div class="modal-recepcion-header">
+                <div class="modal-recepcion-icon-danger">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="3 6 5 6 21 6"></polyline>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h4 id="modal-eliminar-titulo" class="modal-recepcion-title">Eliminar Lote Recibido</h4>
+                    <p class="modal-recepcion-subtitle">Esta acción eliminará el registro de las tablas de la base de datos</p>
+                </div>
+                <button type="button" class="modal-recepcion-close" onclick="cerrarModalEliminarLote()" aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="modal-recepcion-body">
+                <p style="margin: 0 0 12px 0;">
+                    ¿Está seguro de que desea eliminar permanentemente el siguiente lote recibido?
+                </p>
+                <div class="modal-eliminar-resumen">
+                    <div><span>ID Recepción:</span> <strong id="modal-elim-id">#0</strong></div>
+                    <div><span>Item (No. Parte):</span> <strong id="modal-elim-item">---</strong></div>
+                    <div><span>Cantidad:</span> <strong id="modal-elim-qty">0</strong></div>
+                </div>
+            </div>
+            <div class="modal-recepcion-footer">
+                <button type="button" class="btn-modal-cancelar" onclick="cerrarModalEliminarLote()">Cancelar</button>
+                <button type="button" id="btn-confirmar-eliminar-db" class="btn-modal-eliminar" onclick="ejecutarEliminarLote()">
+                    Sí, Eliminar Lote
+                </button>
+            </div>
+        </div>
+    </div>
 
     <!-- Contenedor flotante para Notificaciones Toast -->
     <div id="toast-container" class="toast-container"></div>

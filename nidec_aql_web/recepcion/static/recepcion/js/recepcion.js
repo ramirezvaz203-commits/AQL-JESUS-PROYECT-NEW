@@ -15,7 +15,13 @@ document.addEventListener('DOMContentLoaded', function () {
     initDobleSubmitPrevention();
     initFileSelectorFeedback();
     initInlineEditing();
+    initModalEliminarListeners();
 });
+
+// Estado global de previsualización de filas de Excel y modal de eliminación
+let filasExcelCache = [];
+let indicesFilasDescartadas = new Set();
+let lotePendienteEliminar = null;
 
 /**
  * Obtiene el token CSRF de las cookies o del input oculto de Django.
@@ -51,6 +57,12 @@ function initDobleSubmitPrevention() {
         if (!inputArchivo || !inputArchivo.files || inputArchivo.files.length === 0) {
             e.preventDefault();
             mostrarToast('Por favor seleccione un archivo Excel (.xlsx o .xls) antes de importar.', 'error');
+            return false;
+        }
+
+        if (filasExcelCache.length > 0 && indicesFilasDescartadas.size >= filasExcelCache.length) {
+            e.preventDefault();
+            mostrarToast('Ha descartado todas las filas del archivo. Restaure al menos una fila para importar.', 'error');
             return false;
         }
 
@@ -117,11 +129,21 @@ function analizarArchivoExcel(archivo) {
     const tbodyPartes = document.getElementById('tbody-partes-detectadas');
     const tituloTexto = document.getElementById('analisis-titulo-texto');
     const fallbackBox = document.getElementById('opciones-generales-fallback');
+    const inputsDescartadasWrap = document.getElementById('inputs-filas-descartadas');
+    const btnImportar = document.getElementById('btn-importar');
 
     if (!loadingBox || !contenedorPartes || !tbodyPartes) return;
 
     loadingBox.style.display = 'flex';
     contenedorPartes.style.display = 'none';
+    filasExcelCache = [];
+    indicesFilasDescartadas.clear();
+    if (inputsDescartadasWrap) {
+        inputsDescartadasWrap.innerHTML = '';
+    }
+    if (btnImportar) {
+        btnImportar.disabled = false;
+    }
 
     const formData = new FormData();
     formData.append('archivo_excel', archivo);
@@ -139,42 +161,8 @@ function analizarArchivoExcel(archivo) {
         loadingBox.style.display = 'none';
 
         if (data.status === 'success' && data.filas && data.filas.length > 0) {
-            tituloTexto.innerHTML = `Materiales Detectados en el Archivo: <strong>${data.total_partes}</strong> números de parte distintos (<strong>${data.total_filas}</strong> filas en total)`;
-
-            tbodyPartes.innerHTML = '';
-            data.filas.forEach(fila => {
-                const tr = document.createElement('tr');
-                tr.innerHTML = `
-                    <td>
-                        <span class="badge-filas-detectadas">Fila ${fila.fila_excel}</span>
-                    </td>
-                    <td>
-                        <div class="parte-detectada-item">
-                            <span class="icon-chip">🔹</span>
-                            <strong>${escaparHtml(fila.item)}</strong>
-                        </div>
-                    </td>
-                    <td style="text-align: right; font-weight: 700; color: #0f172a;">
-                        ${Number(fila.cantidad).toLocaleString('en-US')}
-                    </td>
-                    <td style="font-size: 13px; color: #475569;">
-                        ${escaparHtml(fila.proveedor || 'N/A')}
-                    </td>
-                    <td style="text-align: center;">
-                        <select name="prio_fila_${fila.indice}" class="select-parte-config select-prio-item" onchange="actualizarEstiloSelectPrio(this)">
-                            <option value="2" selected>NORMAL</option>
-                            <option value="1">🔥 URGENTE</option>
-                        </select>
-                    </td>
-                    <td style="text-align: center;">
-                        <select name="tipo_fila_${fila.indice}" class="select-parte-config select-tipo-item">
-                            <option value="10" selected>10 - Reynosa</option>
-                            <option value="20">20 - Embraco Mty</option>
-                        </select>
-                    </td>
-                `;
-                tbodyPartes.appendChild(tr);
-            });
+            filasExcelCache = data.filas;
+            renderizarFilasDetectadasExcel();
 
             contenedorPartes.style.display = 'block';
             if (fallbackBox) {
@@ -191,6 +179,200 @@ function analizarArchivoExcel(archivo) {
         if (fallbackBox) fallbackBox.style.display = 'block';
         console.error('Error al analizar archivo:', err);
     });
+}
+
+/**
+ * Renderiza las filas activas (no descartadas) en la tabla de pre-análisis del archivo Excel.
+ */
+function renderizarFilasDetectadasExcel() {
+    const tbodyPartes = document.getElementById('tbody-partes-detectadas');
+    if (!tbodyPartes) return;
+
+    // Preservar selecciones previas de Prioridad y Tipo antes de re-renderizar
+    const prioPrevias = {};
+    const tipoPrevios = {};
+    tbodyPartes.querySelectorAll('.select-prio-item').forEach(sel => {
+        prioPrevias[sel.name] = sel.value;
+    });
+    tbodyPartes.querySelectorAll('.select-tipo-item').forEach(sel => {
+        tipoPrevios[sel.name] = sel.value;
+    });
+
+    tbodyPartes.innerHTML = '';
+
+    const filasActivas = filasExcelCache.filter(f => !indicesFilasDescartadas.has(f.indice));
+
+    if (filasActivas.length === 0) {
+        const trVacio = document.createElement('tr');
+        trVacio.innerHTML = `
+            <td colspan="7" style="text-align: center; padding: 28px 16px; color: #64748b;">
+                <div style="font-weight: 700; color: #334155; margin-bottom: 6px;">Todas las filas del archivo fueron descartadas</div>
+                <button type="button" class="btn-bulk-mini btn-bulk-restaurar" onclick="restaurarFilasDescartadasExcel()">
+                    ↺ Restaurar todas las filas (${filasExcelCache.length})
+                </button>
+            </td>
+        `;
+        tbodyPartes.appendChild(trVacio);
+    } else {
+        filasActivas.forEach(fila => {
+            const prioKey = `prio_fila_${fila.indice}`;
+            const tipoKey = `tipo_fila_${fila.indice}`;
+            const prioVal = prioPrevias[prioKey] || '2';
+            const tipoVal = tipoPrevios[tipoKey] || '10';
+
+            const tr = document.createElement('tr');
+            tr.id = `fila-excel-preview-${fila.indice}`;
+            tr.dataset.indice = fila.indice;
+            tr.dataset.item = fila.item;
+            tr.innerHTML = `
+                <td style="text-align: center;">
+                    <span class="badge-filas-detectadas">Fila ${fila.fila_excel}</span>
+                </td>
+                <td>
+                    <div class="parte-detectada-item">
+                        <span class="icon-chip">🔹</span>
+                        <strong>${escaparHtml(fila.item)}</strong>
+                    </div>
+                </td>
+                <td style="text-align: right; font-weight: 700; color: #0f172a;">
+                    ${Number(fila.cantidad).toLocaleString('en-US')}
+                </td>
+                <td style="font-size: 13px; color: #475569;">
+                    ${escaparHtml(fila.proveedor || 'N/A')}
+                </td>
+                <td style="text-align: center;">
+                    <select name="${prioKey}" class="select-parte-config select-prio-item ${prioVal === '1' ? 'prio-urgente-activa' : ''}" onchange="actualizarEstiloSelectPrio(this)">
+                        <option value="2" ${prioVal !== '1' ? 'selected' : ''}>NORMAL</option>
+                        <option value="1" ${prioVal === '1' ? 'selected' : ''}>🔥 URGENTE</option>
+                    </select>
+                </td>
+                <td style="text-align: center;">
+                    <select name="${tipoKey}" class="select-parte-config select-tipo-item">
+                        <option value="10" ${tipoVal !== '20' ? 'selected' : ''}>10 - Reynosa</option>
+                        <option value="20" ${tipoVal === '20' ? 'selected' : ''}>20 - Embraco Mty</option>
+                    </select>
+                </td>
+                <td style="text-align: center;">
+                    <button type="button"
+                            class="btn-descartar-fila"
+                            onclick="descartarFilaExcel(${fila.indice}, ${fila.fila_excel}, '${escaparHtml(fila.item)}')"
+                            title="Descartar esta fila para que no sea importada">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                        <span>Descartar</span>
+                    </button>
+                </td>
+            `;
+            tbodyPartes.appendChild(tr);
+        });
+    }
+
+    actualizarResumenFilasDetectadas();
+}
+
+/**
+ * Descarta una fila específica en la previsualización del Excel para que no se cargue en BD.
+ */
+function descartarFilaExcel(indice, filaExcel, itemNombre) {
+    indicesFilasDescartadas.add(Number(indice));
+
+    const inputsDescartadasWrap = document.getElementById('inputs-filas-descartadas');
+    if (inputsDescartadasWrap && !document.getElementById(`input-descartada-${indice}`)) {
+        const inputHidden = document.createElement('input');
+        inputHidden.type = 'hidden';
+        inputHidden.name = 'filas_descartadas';
+        inputHidden.id = `input-descartada-${indice}`;
+        inputHidden.value = String(indice);
+        inputsDescartadasWrap.appendChild(inputHidden);
+    }
+
+    const filaDom = document.getElementById(`fila-excel-preview-${indice}`);
+    if (filaDom) {
+        filaDom.classList.add('fila-anim-descartar');
+        setTimeout(() => {
+            renderizarFilasDetectadasExcel();
+        }, 180);
+    } else {
+        renderizarFilasDetectadasExcel();
+    }
+
+    mostrarToast(`Fila ${filaExcel} (${itemNombre}) descartada del lote a importar.`, 'success');
+}
+
+/**
+ * Restaura todas las filas descartadas en la tabla de previsualización del Excel.
+ */
+function restaurarFilasDescartadasExcel() {
+    const cantidadRestaurada = indicesFilasDescartadas.size;
+    indicesFilasDescartadas.clear();
+
+    const inputsDescartadasWrap = document.getElementById('inputs-filas-descartadas');
+    if (inputsDescartadasWrap) {
+        inputsDescartadasWrap.innerHTML = '';
+    }
+
+    renderizarFilasDetectadasExcel();
+    if (cantidadRestaurada > 0) {
+        mostrarToast(`Se restauraron ${cantidadRestaurada} fila(s) en la previsualización.`, 'success');
+    }
+}
+
+/**
+ * Actualiza los contadores de filas activas, partes únicas, botón de restaurar y botón de importar.
+ */
+function actualizarResumenFilasDetectadas() {
+    const tituloTexto = document.getElementById('analisis-titulo-texto');
+    const btnRestaurar = document.getElementById('btn-restaurar-filas-excel');
+    const spanConteoDescartadas = document.getElementById('conteo-descartadas-excel');
+    const btnImportar = document.getElementById('btn-importar');
+
+    const filasActivas = filasExcelCache.filter(f => !indicesFilasDescartadas.has(f.indice));
+    const partesUnicasActivas = new Set(filasActivas.map(f => String(f.item || '').trim().toUpperCase())).size;
+    const totalDescartadas = indicesFilasDescartadas.size;
+
+    if (tituloTexto) {
+        const notaDescartadas = totalDescartadas > 0
+            ? ` <span class="badge-descartadas-resumen">${totalDescartadas} descartada(s)</span>`
+            : '';
+        tituloTexto.innerHTML = `Materiales Detectados en el Archivo: <strong>${partesUnicasActivas}</strong> números de parte distintos (<strong>${filasActivas.length}</strong> filas a importar)${notaDescartadas}`;
+    }
+
+    if (btnRestaurar && spanConteoDescartadas) {
+        spanConteoDescartadas.textContent = String(totalDescartadas);
+        btnRestaurar.style.display = totalDescartadas > 0 ? 'inline-flex' : 'none';
+    }
+
+    if (btnImportar) {
+        btnImportar.disabled = (filasExcelCache.length > 0 && filasActivas.length === 0);
+    }
+}
+
+/**
+ * Permite descartar por completo el archivo Excel seleccionado y volver al estado inicial.
+ */
+function descartarArchivoSeleccionado() {
+    const inputArchivo = document.getElementById('input-archivo-excel');
+    const infoContainer = document.getElementById('archivo-info');
+    const contenedorPartes = document.getElementById('contenedor-analisis-partes');
+    const tbodyPartes = document.getElementById('tbody-partes-detectadas');
+    const fallbackBox = document.getElementById('opciones-generales-fallback');
+    const inputsDescartadasWrap = document.getElementById('inputs-filas-descartadas');
+    const btnImportar = document.getElementById('btn-importar');
+
+    if (inputArchivo) inputArchivo.value = '';
+    if (infoContainer) infoContainer.style.display = 'none';
+    if (contenedorPartes) contenedorPartes.style.display = 'none';
+    if (tbodyPartes) tbodyPartes.innerHTML = '';
+    if (fallbackBox) fallbackBox.style.display = 'block';
+    if (inputsDescartadasWrap) inputsDescartadasWrap.innerHTML = '';
+    if (btnImportar) btnImportar.disabled = false;
+
+    filasExcelCache = [];
+    indicesFilasDescartadas.clear();
+
+    mostrarToast('Archivo Excel descartado.', 'success');
 }
 
 function escaparHtml(valor) {
@@ -394,6 +576,188 @@ function manejarErrorActualizacion(elemento, mensajeError) {
     setTimeout(() => elemento.classList.remove('guardado-error'), 2000);
 
     mostrarToast(mensajeError, 'error');
+}
+
+/**
+ * ==============================================================================
+ * ELIMINACIÓN DE LOTE RECIBIDO EN LA SECCIÓN PAGINADA Y BASE DE DATOS
+ * ==============================================================================
+ */
+function initModalEliminarListeners() {
+    const modal = document.getElementById('modal-confirmar-eliminar');
+    if (modal) {
+        modal.addEventListener('click', function (e) {
+            if (e.target === modal) {
+                cerrarModalEliminarLote();
+            }
+        });
+    }
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            const modalActivo = document.getElementById('modal-confirmar-eliminar');
+            if (modalActivo && modalActivo.style.display !== 'none') {
+                cerrarModalEliminarLote();
+            }
+        }
+    });
+}
+
+function confirmarEliminarLote(boton) {
+    if (!boton) return;
+
+    const idHist = boton.dataset.id || '';
+    const idMat = boton.dataset.matId || '';
+    const itemNombre = boton.dataset.item || 'N/A';
+    const qtyVal = boton.dataset.qty || '0';
+
+    lotePendienteEliminar = {
+        id: idHist,
+        mat_id: idMat,
+        item: itemNombre,
+        qty: qtyVal,
+        boton: boton
+    };
+
+    const modal = document.getElementById('modal-confirmar-eliminar');
+    const spanId = document.getElementById('modal-elim-id');
+    const spanItem = document.getElementById('modal-elim-item');
+    const spanQty = document.getElementById('modal-elim-qty');
+    const btnConfirmar = document.getElementById('btn-confirmar-eliminar-db');
+
+    if (spanId) spanId.textContent = `#${idHist}`;
+    if (spanItem) spanItem.textContent = itemNombre;
+    if (spanQty) spanQty.textContent = Number(qtyVal).toLocaleString('en-US');
+    if (btnConfirmar) {
+        btnConfirmar.disabled = false;
+        btnConfirmar.innerHTML = 'Sí, Eliminar Lote';
+    }
+
+    if (modal) {
+        modal.style.display = 'flex';
+    }
+}
+
+function cerrarModalEliminarLote() {
+    const modal = document.getElementById('modal-confirmar-eliminar');
+    if (modal) {
+        modal.style.display = 'none';
+    }
+    lotePendienteEliminar = null;
+}
+
+function ejecutarEliminarLote() {
+    if (!lotePendienteEliminar) return;
+
+    const tabla = document.getElementById('tabla-materiales');
+    const deleteUrl = (tabla && tabla.dataset.deleteUrl) || '/recepcion/api/eliminar-material/';
+    const btnConfirmar = document.getElementById('btn-confirmar-eliminar-db');
+    const datosLote = { ...lotePendienteEliminar };
+
+    if (btnConfirmar) {
+        btnConfirmar.disabled = true;
+        btnConfirmar.innerHTML = '<span class="spinner-btn"></span> Eliminando...';
+    }
+
+    fetch(deleteUrl, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCsrfToken(),
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: JSON.stringify({
+            id: datosLote.id,
+            mat_id: datosLote.mat_id
+        })
+    })
+    .then(response => {
+        return response.json().then(data => ({
+            ok: response.ok,
+            status: response.status,
+            data: data
+        }));
+    })
+    .then(res => {
+        if (res.ok && res.data.status === 'success') {
+            cerrarModalEliminarLote();
+
+            const filaTr = document.getElementById(`fila-recepcion-${datosLote.id}`)
+                || (datosLote.boton ? datosLote.boton.closest('tr') : null);
+            if (filaTr) {
+                filaTr.classList.add('fila-anim-eliminar');
+            }
+
+            mostrarToast(res.data.mensaje || `Lote #${datosLote.id} eliminado correctamente.`, 'success');
+
+            // Refrescar la tabla paginada, controles de paginación y métricas desde el servidor
+            setTimeout(() => {
+                refrescarTablaPaginada();
+            }, 220);
+        } else {
+            if (btnConfirmar) {
+                btnConfirmar.disabled = false;
+                btnConfirmar.innerHTML = 'Sí, Eliminar Lote';
+            }
+            mostrarToast((res.data && res.data.mensaje) || 'No se pudo eliminar el lote.', 'error');
+        }
+    })
+    .catch(err => {
+        if (btnConfirmar) {
+            btnConfirmar.disabled = false;
+            btnConfirmar.innerHTML = 'Sí, Eliminar Lote';
+        }
+        console.error('Error al eliminar lote:', err);
+        mostrarToast('Error de conexión al intentar eliminar el lote.', 'error');
+    });
+}
+
+/**
+ * Re-consulta la página actual en segundo plano para re-iterar la tabla paginada,
+ * los contadores de paginación y las tarjetas de métricas tras eliminar un lote en BD.
+ */
+function refrescarTablaPaginada() {
+    fetch(window.location.href, {
+        method: 'GET',
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(res => res.text())
+    .then(html => {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(html, 'text/html');
+
+        const nuevoTbody = doc.querySelector('#tabla-materiales tbody');
+        const actualTbody = document.querySelector('#tabla-materiales tbody');
+        if (nuevoTbody && actualTbody) {
+            actualTbody.innerHTML = nuevoTbody.innerHTML;
+        }
+
+        const nuevaPaginacion = doc.querySelector('.pagination-wrap');
+        const actualPaginacion = document.querySelector('.pagination-wrap');
+        if (nuevaPaginacion && actualPaginacion) {
+            actualPaginacion.innerHTML = nuevaPaginacion.innerHTML;
+        }
+
+        const nuevaSubbar = doc.querySelector('.filtros-subbar');
+        const actualSubbar = document.querySelector('.filtros-subbar');
+        if (nuevaSubbar && actualSubbar) {
+            actualSubbar.innerHTML = nuevaSubbar.innerHTML;
+        }
+
+        const nuevasMetricas = doc.querySelector('.metricas-column');
+        const actualesMetricas = document.querySelector('.metricas-column');
+        if (nuevasMetricas && actualesMetricas) {
+            actualesMetricas.innerHTML = nuevasMetricas.innerHTML;
+        }
+
+        initInlineEditing();
+    })
+    .catch(err => {
+        console.error('Error al refrescar tabla paginada:', err);
+        window.location.reload();
+    });
 }
 
 /**

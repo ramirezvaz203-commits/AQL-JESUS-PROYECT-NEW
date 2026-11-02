@@ -317,7 +317,42 @@
             </div>
 
             <!-- ------------------------------------------------------------
-                 MÓDULO 5: SEGURIDAD Y CONTROL DE USUARIOS
+                 MÓDULO 5: HERRAMIENTAS DISPONIBLES (INSPECCIÓN RECIBOS)
+                 ------------------------------------------------------------ -->
+            <div class="module-card {% if not permisos.herramientas %}module-restricted{% endif %}">
+                <div class="module-top">
+                    <div class="module-icon-wrap icon-principal">🛠️</div>
+                    {% if permisos.herramientas %}
+                    <span class="module-stage-badge badge-etapa-3">Instrumentos &bull; Recibos</span>
+                    {% else %}
+                    <span class="badge-locked">🔒 Restringido</span>
+                    {% endif %}
+                </div>
+
+                <div class="module-content">
+                    <h3 class="module-title">HERRAMIENTAS</h3>
+                    <p class="module-desc">
+                        Catálogo y visualización de instrumentos de medición disponibles en el área de Inspección Recibos, con registro de nuevas herramientas y control de unidades.
+                    </p>
+                </div>
+
+                {% if permisos.herramientas %}
+                <a href="{% url 'herramientas:panel_herramientas' %}" class="btn-module-action">
+                    Ver Herramientas
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                        <polyline points="12 5 19 12 12 19"></polyline>
+                    </svg>
+                </a>
+                {% else %}
+                <button class="btn-module-action btn-module-disabled" disabled>
+                    Acceso Restringido
+                </button>
+                {% endif %}
+            </div>
+
+            <!-- ------------------------------------------------------------
+                 MÓDULO 6: SEGURIDAD Y CONTROL DE USUARIOS
                  ------------------------------------------------------------ -->
             <div class="module-card {% if not permisos.gestionar_cuentas %}module-restricted{% endif %}">
                 <div class="module-top">

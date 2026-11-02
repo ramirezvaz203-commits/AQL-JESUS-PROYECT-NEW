@@ -10,6 +10,10 @@ document.addEventListener('DOMContentLoaded', function () {
     const inputLote = document.getElementById('no_lote');
     const selectUom = document.getElementById('tipo_uom');
     const btnIniciar = document.getElementById('btn-iniciar-verificacion');
+    const selectProveedorManual = document.getElementById('select_proveedor_manual');
+    const inputProveedorLote = document.getElementById('input_proveedor_lote');
+    const sinCaracteristicasEl = document.getElementById('sin_caracteristicas_flag');
+    const numParteActivoEl = document.getElementById('num_parte_activo');
 
     // 2. Capturamos los contenedores y los Iframes
     const listaCaracteristicas = document.getElementById('lista-caracteristicas');
@@ -21,6 +25,17 @@ document.addEventListener('DOMContentLoaded', function () {
     const spanMedibles = document.getElementById('malos-medibles');
     const spanVisuales = document.getElementById('malos-visuales');
     const hiddenIdPrincipal = document.getElementById('id_principal');
+
+    const sinCaracteristicas = (sinCaracteristicasEl && sinCaracteristicasEl.value === 'true') ||
+        document.querySelectorAll('.item-caracteristica').length === 0;
+    const numParteActivo = numParteActivoEl ? numParteActivoEl.value : '';
+
+    // Alerta nativa de JS si el Número de Parte no tiene características asignadas para evaluar
+    if (sinCaracteristicas) {
+        setTimeout(function () {
+            alert(`⚠️ Atención: El Número de Parte "${numParteActivo}" no tiene características para evaluar asignadas en el catálogo.`);
+        }, 120);
+    }
 
     let caractSeleccionada = null;
     let permitirNavegacion = false;
@@ -46,12 +61,34 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     // --- PASO 1: EL CANDADO DE SEGURIDAD OPERATIVO ---
+    function esProveedorValido() {
+        if (!selectProveedorManual) return true;
+        return selectProveedorManual.value.trim() !== '';
+    }
+
+    function obtenerProveedorActual() {
+        if (selectProveedorManual && selectProveedorManual.value.trim() !== '') {
+            return selectProveedorManual.value.trim();
+        }
+        return inputProveedorLote ? inputProveedorLote.value.trim() : '';
+    }
+
     function validarCandado() {
+        if (!btnIniciar) return;
+
+        if (sinCaracteristicas) {
+            btnIniciar.disabled = true;
+            btnIniciar.classList.remove('activo');
+            btnIniciar.innerHTML = `<span>🔒</span> Sin características asignadas para evaluar`;
+            return;
+        }
+
+        const proveedorValido = esProveedorValido();
         const loteValido = inputLote && inputLote.value.trim() !== '';
         const uomValido = selectUom && selectUom.value !== '';
         const caractValida = caractSeleccionada !== null;
 
-        if (loteValido && uomValido && caractValida) {
+        if (proveedorValido && loteValido && uomValido && caractValida) {
             btnIniciar.disabled = false;
             btnIniciar.classList.add('activo');
             btnIniciar.innerHTML = `<span>▶</span> Iniciar Verificación: <strong>${caractSeleccionada.nombre}</strong>`;
@@ -59,12 +96,109 @@ document.addEventListener('DOMContentLoaded', function () {
             btnIniciar.disabled = true;
             btnIniciar.classList.remove('activo');
             let mensajePendiente = "Complete Lote, UOM y seleccione característica";
-            if (!loteValido) mensajePendiente = "Ingrese el No. de Lote físico";
+            if (!proveedorValido) mensajePendiente = "Seleccione el Proveedor asociado al No. de Parte";
+            else if (!loteValido) mensajePendiente = "Ingrese el No. de Lote físico";
             else if (!uomValido) mensajePendiente = "Seleccione la Unidad de Medida (UOM)";
             else if (!caractValida) mensajePendiente = "Seleccione una característica de la lista";
 
             btnIniciar.innerHTML = `<span>🔒</span> ${mensajePendiente}`;
         }
+    }
+
+    // Selección obligatoria de Proveedor cuando no fue identificado en el archivo de recepción
+    if (selectProveedorManual) {
+        selectProveedorManual.addEventListener('change', function () {
+            const provElegido = selectProveedorManual.value.trim();
+            if (!provElegido) {
+                validarCandado();
+                return;
+            }
+
+            const optSel = selectProveedorManual.options[selectProveedorManual.selectedIndex];
+            const aqlMedOpt = optSel ? optSel.getAttribute('data-aql-med') : null;
+            const aqlVisOpt = optSel ? optSel.getAttribute('data-aql-vis') : null;
+            const mMedOpt = optSel ? optSel.getAttribute('data-muestra-med') : null;
+            const mVisOpt = optSel ? optSel.getAttribute('data-muestra-vis') : null;
+
+            // Actualizar visualmente el selector de proveedor de rojo a identificado
+            selectProveedorManual.classList.remove('input-proveedor-error', 'select-error-rojo');
+            selectProveedorManual.classList.add('select-ok-verde');
+
+            const contenedorCampoProv = document.getElementById('contenedor-campo-proveedor');
+            if (contenedorCampoProv) {
+                contenedorCampoProv.classList.remove('campo-proveedor-no-identificado');
+            }
+
+            const notaProv = document.getElementById('nota-proveedor-error');
+            if (notaProv) {
+                notaProv.remove();
+            }
+
+            // Actualizar chips de AQL y muestras inmediatamente
+            const chipAqlMed = document.getElementById('aql-medible-chip-val');
+            const chipAqlVis = document.getElementById('aql-visual-chip-val');
+            if (chipAqlMed && aqlMedOpt) chipAqlMed.textContent = aqlMedOpt;
+            if (chipAqlVis && aqlVisOpt) chipAqlVis.textContent = aqlVisOpt;
+
+            if (mMedOpt !== null) {
+                document.querySelectorAll('[id="muestra_medible_val"]').forEach(el => { el.value = mMedOpt; });
+            }
+            if (mVisOpt !== null) {
+                document.querySelectorAll('[id="muestra_visual_val"]').forEach(el => { el.value = mVisOpt; });
+            }
+
+            // Actualizar proveedor en modales
+            const repProvEl = document.getElementById('rep-proveedor-val');
+            if (repProvEl) {
+                repProvEl.textContent = provElegido;
+                repProvEl.title = provElegido;
+            }
+            const skProvEl = document.getElementById('skiplot-proveedor-val');
+            if (skProvEl) {
+                skProvEl.textContent = provElegido;
+                skProvEl.title = provElegido;
+            }
+
+            validarCandado();
+
+            // Persistir proveedor en backend y recalcular Skip-Lot para ese proveedor
+            const urlActProv = document.getElementById('url_actualizar_proveedor') ? document.getElementById('url_actualizar_proveedor').value : '';
+            const idPrincipal = hiddenIdPrincipal ? hiddenIdPrincipal.value : '';
+            const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]') ? document.querySelector('[name=csrfmiddlewaretoken]').value : '';
+
+            if (urlActProv && idPrincipal) {
+                const fd = new FormData();
+                fd.append('id_principal', idPrincipal);
+                fd.append('proveedor', provElegido);
+
+                fetch(urlActProv, {
+                    method: 'POST',
+                    body: fd,
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrfToken }
+                })
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.status === 'success') {
+                            if (data.aql_medible !== undefined && chipAqlMed) chipAqlMed.textContent = data.aql_medible;
+                            if (data.aql_visual !== undefined && chipAqlVis) chipAqlVis.textContent = data.aql_visual;
+                            if (data.muestra_medible !== undefined) {
+                                document.querySelectorAll('[id="muestra_medible_val"]').forEach(el => { el.value = data.muestra_medible; });
+                            }
+                            if (data.muestra_visual !== undefined) {
+                                document.querySelectorAll('[id="muestra_visual_val"]').forEach(el => { el.value = data.muestra_visual; });
+                            }
+                            datosSkiplot = data.skiplot || null;
+
+                            const loteVal = inputLote ? inputLote.value.trim() : '';
+                            const uomVal = selectUom ? selectUom.value : '';
+                            if (loteVal !== '' && uomVal !== '') {
+                                verificarSkipLotAlSeleccionarCaracteristica(loteVal, uomVal);
+                            }
+                        }
+                    })
+                    .catch(err => console.warn("Aviso al sincronizar proveedor:", err));
+            }
+        });
     }
 
     if (inputLote) {
@@ -76,8 +210,24 @@ document.addEventListener('DOMContentLoaded', function () {
             salteoDescartadoVoluntario = false;
             validarCandado();
         });
+        inputLote.addEventListener('change', function () {
+            const loteVal = inputLote.value.trim();
+            const uomVal = selectUom ? selectUom.value : '';
+            if (loteVal !== '' && uomVal !== '') {
+                verificarSkipLotAlSeleccionarCaracteristica(loteVal, uomVal);
+            }
+        });
     }
-    if (selectUom) selectUom.addEventListener('change', validarCandado);
+    if (selectUom) {
+        selectUom.addEventListener('change', function () {
+            validarCandado();
+            const loteVal = inputLote ? inputLote.value.trim() : '';
+            const uomVal = selectUom.value;
+            if (loteVal !== '' && uomVal !== '') {
+                verificarSkipLotAlSeleccionarCaracteristica(loteVal, uomVal);
+            }
+        });
+    }
 
     // --- BOTÓN DE DIBUJO TÉCNICO (ABRIR PDF DESDE RED UNC) ---
     const btnDibujo = document.getElementById('btn-dibujo');
@@ -305,30 +455,34 @@ document.addEventListener('DOMContentLoaded', function () {
         const defMed = Number(dictamenData.malos_medibles ?? 0);
         const defVis = Number(dictamenData.malos_visuales ?? 0);
 
-        // 1.2 Calcular Partes Por Millón (PPM) y Porcentajes de Rechazo (Paso 1 al 4)
-        const ppmMed = (defMed > 0 && muestraMedible > 0)
-            ? (defMed / muestraMedible) * 1000000
-            : Number(dictamenData.ppm_medible || 0);
+        // 1.2 Calcular Partes Por Millón (PPM) y Porcentajes de Rechazo acotados al 100% de la muestra
+        const defMedAcotado = muestraMedible > 0 ? Math.min(defMed, muestraMedible) : 0;
+        const defVisAcotado = muestraVisual > 0 ? Math.min(defVis, muestraVisual) : 0;
+        const muestraCombinada = muestraMedible + muestraVisual;
 
-        const pctMed = (defMed > 0 && muestraMedible > 0)
-            ? (defMed / muestraMedible) * 100
-            : Number(dictamenData.pct_medible || dictamenData.porcentaje_medible || 0);
+        const ppmMed = (defMedAcotado > 0 && muestraMedible > 0)
+            ? Math.min(1000000, (defMedAcotado / muestraMedible) * 1000000)
+            : Math.min(1000000, Number(dictamenData.ppm_medible || 0));
 
-        const ppmVis = (defVis > 0 && muestraVisual > 0)
-            ? (defVis / muestraVisual) * 1000000
-            : Number(dictamenData.ppm_visual || 0);
+        const pctMed = (defMedAcotado > 0 && muestraMedible > 0)
+            ? Math.min(100, (defMedAcotado / muestraMedible) * 100)
+            : Math.min(100, Number(dictamenData.pct_medible || dictamenData.porcentaje_medible || 0));
 
-        const pctVis = (defVis > 0 && muestraVisual > 0)
-            ? (defVis / muestraVisual) * 100
-            : Number(dictamenData.pct_visual || dictamenData.porcentaje_visual || 0);
+        const ppmVis = (defVisAcotado > 0 && muestraVisual > 0)
+            ? Math.min(1000000, (defVisAcotado / muestraVisual) * 1000000)
+            : Math.min(1000000, Number(dictamenData.ppm_visual || 0));
 
-        const ppmTot = (dictamenData.ppm_total !== undefined && Number(dictamenData.ppm_total) > 0)
-            ? Number(dictamenData.ppm_total)
-            : (ppmMed + ppmVis);
+        const pctVis = (defVisAcotado > 0 && muestraVisual > 0)
+            ? Math.min(100, (defVisAcotado / muestraVisual) * 100)
+            : Math.min(100, Number(dictamenData.pct_visual || dictamenData.porcentaje_visual || 0));
 
-        const pctTot = (dictamenData.pct_total !== undefined && Number(dictamenData.pct_total) > 0)
-            ? Number(dictamenData.pct_total)
-            : (pctMed + pctVis);
+        const ppmTot = ((defMedAcotado + defVisAcotado) > 0 && muestraCombinada > 0)
+            ? Math.min(1000000, ((defMedAcotado + defVisAcotado) / muestraCombinada) * 1000000)
+            : Math.min(1000000, Number(dictamenData.ppm_total || 0));
+
+        const pctTot = ((defMedAcotado + defVisAcotado) > 0 && muestraCombinada > 0)
+            ? Math.min(100, ((defMedAcotado + defVisAcotado) / muestraCombinada) * 100)
+            : Math.min(100, Number(dictamenData.pct_total || 0));
 
         // Formateador con redondeo a 2 decimales para recuadros simétricos
         const formatearPpm = (val) => Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -391,6 +545,10 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         // 2. Personalización según veredicto (Aceptado o Rechazado)
+        const cardPpmMed = document.getElementById('card-ppm-med');
+        const cardPpmVis = document.getElementById('card-ppm-vis');
+        const cardPpmTot = document.getElementById('card-ppm-tot');
+
         if (dictamenData.veredicto === 'RECHAZADO') {
             cartel.className = 'cartel-estado cartel-rechazado';
             texto.textContent = 'LOTE RECHAZADO';
@@ -401,6 +559,14 @@ document.addEventListener('DOMContentLoaded', function () {
             
             camposRechazo.classList.remove('oculto');
             if (seccionEtiquetas) seccionEtiquetas.classList.add('oculto');
+
+            // Mostrar tarjetas de PPM únicamente en lotes RECHAZADOS
+            [cardPpmMed, cardPpmVis, cardPpmTot].forEach(card => {
+                if (card) {
+                    card.classList.remove('oculto');
+                    card.style.display = '';
+                }
+            });
 
             btnFinal.style.background = 'linear-gradient(135deg, #b91c1c 0%, #dc2626 100%)';
             btnFinal.innerHTML = `
@@ -421,6 +587,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
             camposRechazo.classList.add('oculto');
             if (seccionEtiquetas) seccionEtiquetas.classList.remove('oculto');
+
+            // Ocultar tarjetas de PPM en lotes ACEPTADOS (exclusivas para lotes rechazados)
+            [cardPpmMed, cardPpmVis, cardPpmTot].forEach(card => {
+                if (card) {
+                    card.classList.add('oculto');
+                    card.style.display = 'none';
+                }
+            });
 
             btnFinal.style.background = 'linear-gradient(135deg, #15803d 0%, #16a34a 100%)';
             btnFinal.innerHTML = `
@@ -515,6 +689,7 @@ document.addEventListener('DOMContentLoaded', function () {
             formDataCierre.append('id_principal', idPrincipal);
             formDataCierre.append('lote', inputLoteVal);
             formDataCierre.append('estado', dictamenData.veredicto);
+            formDataCierre.append('proveedor', obtenerProveedorActual());
 
             const mMedEl = document.getElementById('muestra_medible_val');
             const mVisEl = document.getElementById('muestra_visual_val');
@@ -538,8 +713,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 .then(res => res.json())
                 .then(resData => {
                     if (resData.status === 'success') {
-                        permitirNavegacion = true; // Desactiva alerta beforeunload para redirigir
-                        window.location.href = resData.url_redireccion;
+                        permitirNavegacion = true; // Desactiva alerta beforeunload
+                        mostrarModalPostInspeccion(resData, dictamenData.veredicto, inputLoteVal);
                     } else {
                         alert("Error al guardar el cierre del lote: " + (resData.message || 'Error desconocido'));
                         btnFinal.disabled = false;
@@ -554,6 +729,7 @@ document.addEventListener('DOMContentLoaded', function () {
         // Candado en la pantalla de fondo: bloquear cambios si el dictamen ya está listo
         if (inputLote) inputLote.readOnly = true;
         if (selectUom) selectUom.disabled = true;
+        if (selectProveedorManual) selectProveedorManual.disabled = true;
         if (btnIniciar) {
             btnIniciar.disabled = true;
             btnIniciar.classList.remove('activo');
@@ -714,11 +890,11 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }
 
-        const loteFinal = loteVal || (inputLote ? inputLote.value.trim() : '---');
-        const uomFinal = uomVal || (selectUom ? selectUom.value : 'Piezas');
+        const loteFinal = loteVal || (inputLote ? inputLote.value.trim() : '');
+        const uomFinal = uomVal || (selectUom ? selectUom.value : '');
 
         const loteValEl = document.getElementById('skiplot-lote-val');
-        if (loteValEl) loteValEl.textContent = loteFinal;
+        if (loteValEl) loteValEl.textContent = loteFinal || '---';
 
         const uomValEl = document.getElementById('skiplot-uom-val');
         if (uomValEl) uomValEl.textContent = uomFinal;
@@ -752,29 +928,47 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // --- RESTAURACIÓN AUTOMÁTICA DEL MODAL SKIP-LOT TRAS RECARGA (F5) ---
+    // Solo se restaura si el auditor YA había capturado manualmente el No. de Lote y el Tipo de UOM
     if (datosSkiplot && (datosSkiplot.decision === 'SALTAR' || datosSkiplot.es_skiplot) && !salteoDescartadoVoluntario && (!dictamenPrevio || !dictamenPrevio.concluido)) {
         const lotePreCargado = (inputLote && inputLote.value.trim()) || datosSkiplot.lote || '';
         const uomPreCargado = (selectUom && selectUom.value) || datosSkiplot.uom || '';
 
-        if (datosSkiplot.recuperado || (lotePreCargado !== '' && uomPreCargado !== '')) {
-            if (inputLote && lotePreCargado && !inputLote.value) {
+        if (datosSkiplot.recuperado && lotePreCargado !== '' && uomPreCargado !== '') {
+            if (inputLote && !inputLote.value) {
                 inputLote.value = lotePreCargado;
             }
-            if (selectUom && uomPreCargado && !selectUom.value) {
+            if (selectUom && !selectUom.value) {
                 selectUom.value = uomPreCargado;
             }
             validarCandado();
-            mostrarModalSkipLot(datosSkiplot, lotePreCargado, uomPreCargado, Boolean(datosSkiplot.recuperado));
+            mostrarModalSkipLot(datosSkiplot, lotePreCargado, uomPreCargado, true);
         }
     }
 
     function verificarSkipLotAlSeleccionarCaracteristica(loteVal, uomVal) {
         if (salteoDescartadoVoluntario) return false;
+        if (sinCaracteristicas || !esProveedorValido()) return false;
+        if (!loteVal || !uomVal) return false;
 
         // 1. Evaluación instantánea con los datos pre-calculados del servidor
         if (datosSkiplot) {
             if (datosSkiplot.decision === 'SALTAR' || datosSkiplot.es_skiplot) {
                 mostrarModalSkipLot(datosSkiplot, loteVal, uomVal, false);
+                // Persistir en segundo plano el Lote y UOM capturados por el auditor para soporte F5
+                const urlEvaluar = document.getElementById('url_evaluar_skiplot') ? document.getElementById('url_evaluar_skiplot').value : '';
+                const idPrincipal = hiddenIdPrincipal ? hiddenIdPrincipal.value : '';
+                const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]') ? document.querySelector('[name=csrfmiddlewaretoken]').value : '';
+                if (urlEvaluar && idPrincipal) {
+                    const fd = new FormData();
+                    fd.append('id_principal', idPrincipal);
+                    fd.append('lote', loteVal);
+                    fd.append('uom', uomVal);
+                    fetch(urlEvaluar, {
+                        method: 'POST',
+                        body: fd,
+                        headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrfToken }
+                    }).catch(() => {});
+                }
                 return true;
             }
             return false;
@@ -929,7 +1123,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         sessionStorage.removeItem('skiplot_descartado_' + currentId);
                     }
                     permitirNavegacion = true;
-                    window.location.href = resData.url_redireccion;
+                    mostrarModalPostInspeccion(resData, 'SKIPLOT', loteVal);
                 })
                 .catch(err => {
                     console.error("Error en aprobación Skip-Lot:", err);
@@ -973,6 +1167,114 @@ document.addEventListener('DOMContentLoaded', function () {
                 }).catch(e => console.warn("Aviso: No se pudo registrar descarte en backend:", e));
             }
         });
+    }
+
+    // =========================================================================
+    // MODAL DE NAVEGACIÓN POST-INSPECCIÓN (SIGUIENTE LOTE / PRIORIDADES / REPORTES)
+    // =========================================================================
+    function mostrarModalPostInspeccion(resData, veredictoModo, loteTexto) {
+        const modalVeredicto = document.getElementById('modal-veredicto');
+        const modalSkiplot = document.getElementById('modal-skiplot');
+        const modalPost = document.getElementById('modal-post-inspeccion');
+
+        if (modalVeredicto) modalVeredicto.classList.add('oculto');
+        if (modalSkiplot) modalSkiplot.classList.add('oculto');
+
+        if (!modalPost) {
+            window.location.href = resData.url_prioridades || resData.url_redireccion;
+            return;
+        }
+
+        const bannerEl = document.getElementById('post-inspeccion-banner');
+        const bannerIcono = document.getElementById('post-banner-icono');
+        const bannerTitulo = document.getElementById('post-banner-titulo');
+        const bannerSub = document.getElementById('post-banner-sub');
+
+        if (veredictoModo === 'RECHAZADO') {
+            if (bannerEl) bannerEl.className = 'post-inspeccion-banner post-banner-rechazado';
+            if (bannerIcono) bannerIcono.textContent = '✖';
+            if (bannerTitulo) bannerTitulo.textContent = `Lote ${loteTexto || ''} registrado como RECHAZADO`;
+            if (bannerSub) bannerSub.textContent = 'El dictamen de rechazo y métricas PPM han sido guardados en el historial.';
+        } else if (veredictoModo === 'SKIPLOT') {
+            if (bannerEl) bannerEl.className = 'post-inspeccion-banner post-banner-skiplot';
+            if (bannerIcono) bannerIcono.textContent = '⚡';
+            if (bannerTitulo) bannerTitulo.textContent = `Lote ${loteTexto || ''} liberado por Skip-Lot (ISO 2859-3)`;
+            if (bannerSub) bannerSub.textContent = 'El lote fue aprobado automáticamente a inventario disponible.';
+        } else {
+            if (bannerEl) bannerEl.className = 'post-inspeccion-banner post-banner-aceptado';
+            if (bannerIcono) bannerIcono.textContent = '✔';
+            if (bannerTitulo) bannerTitulo.textContent = `Lote ${loteTexto || ''} registrado como ACEPTADO`;
+            if (bannerSub) bannerSub.textContent = 'El dictamen de aprobación ha sido guardado exitosamente en el historial.';
+        }
+
+        const sigInfo = resData.siguiente_lote || {};
+        const haySiguiente = Boolean(resData.hay_siguiente_lote && sigInfo.hay_siguiente);
+
+        const badgeCola = document.getElementById('post-cola-badge');
+        const restantesEl = document.getElementById('post-cola-restantes');
+        const detalleColaEl = document.getElementById('post-cola-detalle');
+        const lblSigTitulo = document.getElementById('lbl-post-siguiente-titulo');
+        const lblSigSub = document.getElementById('lbl-post-siguiente-sub');
+
+        if (haySiguiente) {
+            if (badgeCola) {
+                badgeCola.textContent = sigInfo.es_urgente ? '🔥 SIGUIENTE EN COLA (URGENTE)' : '📦 SIGUIENTE EN COLA';
+                badgeCola.className = sigInfo.es_urgente ? 'post-cola-badge badge-urgente' : 'post-cola-badge';
+            }
+            if (restantesEl) {
+                restantesEl.textContent = `${sigInfo.total_restantes} lote(s) pendiente(s)`;
+            }
+            if (detalleColaEl) {
+                detalleColaEl.innerHTML = `
+                    Próximo lote listo: <strong>#${sigInfo.id_siguiente} &bull; Parte ${sigInfo.num_parte_siguiente}</strong>
+                    (Proveedor: <strong>${sigInfo.proveedor_siguiente}</strong> &bull; Cantidad: <strong>${sigInfo.cantidad_siguiente}</strong>)
+                `;
+            }
+            if (lblSigTitulo) lblSigTitulo.textContent = `Ir al Siguiente Lote a Evaluar (${sigInfo.num_parte_siguiente})`;
+            if (lblSigSub) lblSigSub.textContent = `Continuar inmediatamente con el Lote #${sigInfo.id_siguiente} en la estación de inspección`;
+        } else {
+            if (badgeCola) {
+                badgeCola.textContent = '✔ COLA COMPLETADA';
+                badgeCola.className = 'post-cola-badge badge-completada';
+            }
+            if (restantesEl) {
+                restantesEl.textContent = '0 lotes pendientes';
+            }
+            if (detalleColaEl) {
+                detalleColaEl.innerHTML = `No hay más lotes en espera de inspección en este momento. Al elegir siguiente lote se recargará <strong>Prioridades Asignadas</strong>.`;
+            }
+            if (lblSigTitulo) lblSigTitulo.textContent = 'Siguiente Lote (Cola vacía — Ir a Prioridades Asignadas)';
+            if (lblSigSub) lblSigSub.textContent = 'Ya no hay más lotes por inspeccionar; se recargará la página de Prioridades Asignadas';
+        }
+
+        const btnPostSiguiente = document.getElementById('btn-post-siguiente-lote');
+        const btnPostPrioridades = document.getElementById('btn-post-prioridades');
+        const btnPostReportes = document.getElementById('btn-post-reportes');
+
+        const urlSiguiente = resData.url_siguiente_lote || resData.url_prioridades;
+        const urlPrioridades = resData.url_prioridades || '/prioridades/';
+        const urlReportes = resData.url_reportes || resData.url_redireccion;
+
+        if (btnPostSiguiente) {
+            btnPostSiguiente.onclick = function () {
+                permitirNavegacion = true;
+                window.location.href = urlSiguiente;
+            };
+        }
+        if (btnPostPrioridades) {
+            btnPostPrioridades.onclick = function () {
+                permitirNavegacion = true;
+                window.location.href = urlPrioridades;
+            };
+        }
+        if (btnPostReportes) {
+            btnPostReportes.onclick = function () {
+                permitirNavegacion = true;
+                window.location.href = urlReportes;
+            };
+        }
+
+        modalPost.classList.remove('oculto');
     }
 });
 ;

@@ -169,7 +169,8 @@ def calcular_ppm_y_porcentaje(defectos, tamano_muestra, decimales=2):
     if muestra <= 0 or cant_defectos <= 0:
         return 0.0, 0.0
 
-    proporcion = cant_defectos / muestra
+    defectos_acotados = min(cant_defectos, muestra)
+    proporcion = min(1.0, defectos_acotados / muestra)
     ppm = proporcion * 1_000_000.0
     porcentaje = proporcion * 100.0
 
@@ -191,8 +192,12 @@ def calcular_metricas_rechazo(malos_medibles, muestra_medible, malos_visuales, m
     ppm_med, pct_med = calcular_ppm_y_porcentaje(malos_medibles, muestra_medible, decimales)
     ppm_vis, pct_vis = calcular_ppm_y_porcentaje(malos_visuales, muestra_visual, decimales)
 
-    ppm_tot = round(ppm_med + ppm_vis, decimales)
-    pct_tot = round(pct_med + pct_vis, decimales)
+    def_med_acotado = min(max(0.0, float(malos_medibles or 0)), max(0.0, float(muestra_medible or 0))) if float(muestra_medible or 0) > 0 else 0.0
+    def_vis_acotado = min(max(0.0, float(malos_visuales or 0)), max(0.0, float(muestra_visual or 0))) if float(muestra_visual or 0) > 0 else 0.0
+    muestra_combinada = max(0.0, float(muestra_medible or 0)) + max(0.0, float(muestra_visual or 0))
+    prop_tot = min(1.0, (def_med_acotado + def_vis_acotado) / muestra_combinada) if ((def_med_acotado + def_vis_acotado) > 0 and muestra_combinada > 0) else 0.0
+    ppm_tot = round(prop_tot * 1_000_000.0, decimales)
+    pct_tot = round(prop_tot * 100.0, decimales)
 
     try:
         med_def = int(malos_medibles or 0)

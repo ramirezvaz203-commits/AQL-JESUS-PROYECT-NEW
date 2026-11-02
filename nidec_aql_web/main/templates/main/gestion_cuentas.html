@@ -973,17 +973,25 @@
                             </label>
 
                             <label class="checkbox-item" for="chk_reportes">
-                                <input type="checkbox" name="perm_reportes" id="chk_reportes">
+                                <input type="checkbox" name="perm_reportes" id="chk_reportes" checked>
                                 <div>
                                     <span class="checkbox-label-title">Módulo 4: Reportes e Historial</span>
                                     <span class="checkbox-label-desc">Consulta histórica de dictámenes Aceptado/Rechazado, SCAR y trazabilidad.</span>
                                 </div>
                             </label>
 
+                            <label class="checkbox-item" for="chk_herramientas">
+                                <input type="checkbox" name="perm_herramientas" id="chk_herramientas" checked>
+                                <div>
+                                    <span class="checkbox-label-title">Módulo 5: Herramientas Disponibles</span>
+                                    <span class="checkbox-label-desc">Visualización y control de herramientas disponibles en el área de Inspección Recibos.</span>
+                                </div>
+                            </label>
+
                             <label class="checkbox-item" for="chk_admin">
                                 <input type="checkbox" name="perm_admin" id="chk_admin">
                                 <div>
-                                    <span class="checkbox-label-title">Módulo 5: Gestión de Usuarios y Seguridad</span>
+                                    <span class="checkbox-label-title">Módulo 6: Gestión de Usuarios y Seguridad</span>
                                     <span class="checkbox-label-desc">Permite administrar usuarios por NMC, perfiles de auditores y control de accesos.</span>
                                 </div>
                             </label>
@@ -1058,8 +1066,9 @@
                                             {% if u.has_listado %}<span class="tag-perm active-listado" title="Listado Inspección">Listado</span>{% endif %}
                                             {% if u.has_principal %}<span class="tag-perm active-principal" title="Adm. Números">Adm. Números</span>{% endif %}
                                             {% if u.has_reportes %}<span class="tag-perm active-reportes" title="Reportes / Historial">Reportes</span>{% endif %}
+                                            {% if u.has_herramientas %}<span class="tag-perm active-principal" title="Herramientas Disponibles">Herramientas</span>{% endif %}
                                             {% if u.has_admin %}<span class="tag-perm active-admin" title="Gestión de Cuentas">Admin</span>{% endif %}
-                                            {% if not u.has_recepcion and not u.has_listado and not u.has_principal and not u.has_reportes and not u.has_admin %}
+                                            {% if not u.has_recepcion and not u.has_listado and not u.has_principal and not u.has_reportes and not u.has_herramientas and not u.has_admin %}
                                             <span style="font-size:11px; color:#94a3b8;">Sin módulos</span>
                                             {% endif %}
                                         </div>
@@ -1088,6 +1097,7 @@
                                                     {{ u.has_listado|yesno:'true,false' }}, 
                                                     {{ u.has_principal|yesno:'true,false' }}, 
                                                     {{ u.has_reportes|yesno:'true,false' }}, 
+                                                    {{ u.has_herramientas|yesno:'true,false' }}, 
                                                     {{ u.has_admin|yesno:'true,false' }},
                                                     '{{ u.planta_codigo }}'
                                                 )"
@@ -1342,10 +1352,17 @@
                             </div>
                         </label>
 
+                        <label class="checkbox-item" for="modal_chk_herramientas">
+                            <input type="checkbox" name="perm_herramientas" id="modal_chk_herramientas">
+                            <div>
+                                <span class="checkbox-label-title">Módulo 5: Herramientas Disponibles</span>
+                            </div>
+                        </label>
+
                         <label class="checkbox-item" for="modal_chk_admin">
                             <input type="checkbox" name="perm_admin" id="modal_chk_admin">
                             <div>
-                                <span class="checkbox-label-title">Módulo 5: Gestión de Cuentas y Seguridad</span>
+                                <span class="checkbox-label-title">Módulo 6: Gestión de Cuentas y Seguridad</span>
                             </div>
                         </label>
                     </div>
@@ -1366,10 +1383,10 @@
     <!-- Scripts de Interacción RBAC -->
     <script>
         const ROLES_MAP = {
-            'Administrador': ['recepcion', 'listado', 'principal', 'reportes', 'admin'],
-            'Supervisor_Calidad': ['recepcion', 'listado', 'principal', 'reportes'],
-            'Auditor_Calidad': ['listado', 'principal'],
-            'Consulta_Reportes': ['reportes']
+            'Almacen': ['recepcion', 'reportes', 'herramientas'],
+            'Auditor': ['listado', 'reportes', 'herramientas'],
+            'Gerente/Supervisor': ['recepcion', 'listado', 'principal', 'reportes', 'herramientas'],
+            'Administrador': ['recepcion', 'listado', 'principal', 'reportes', 'herramientas', 'admin']
         };
 
         function actualizarCheckboxesPorRol(rolId) {
@@ -1382,6 +1399,7 @@
                 document.getElementById('chk_listado').checked = perms.includes('listado');
                 document.getElementById('chk_principal').checked = perms.includes('principal');
                 document.getElementById('chk_reportes').checked = perms.includes('reportes');
+                document.getElementById('chk_herramientas').checked = perms.includes('herramientas');
                 document.getElementById('chk_admin').checked = perms.includes('admin');
             }
         }
@@ -1396,6 +1414,7 @@
                 document.getElementById('modal_chk_listado').checked = perms.includes('listado');
                 document.getElementById('modal_chk_principal').checked = perms.includes('principal');
                 document.getElementById('modal_chk_reportes').checked = perms.includes('reportes');
+                document.getElementById('modal_chk_herramientas').checked = perms.includes('herramientas');
                 document.getElementById('modal_chk_admin').checked = perms.includes('admin');
             }
         }
@@ -1413,7 +1432,7 @@
             });
         });
 
-        function abrirModalEditar(id, nmc, firstName, lastName, email, rolId, hasRecepcion, hasListado, hasPrincipal, hasReportes, hasAdmin, plantaCodigo) {
+        function abrirModalEditar(id, nmc, firstName, lastName, email, rolId, hasRecepcion, hasListado, hasPrincipal, hasReportes, hasHerramientas, hasAdmin, plantaCodigo) {
             document.getElementById('modal_user_id').value = id;
             document.getElementById('modal_display_nmc').innerText = nmc;
             document.getElementById('modal_first_name').value = firstName;
@@ -1427,6 +1446,7 @@
             document.getElementById('modal_chk_listado').checked = hasListado;
             document.getElementById('modal_chk_principal').checked = hasPrincipal;
             document.getElementById('modal_chk_reportes').checked = hasReportes;
+            document.getElementById('modal_chk_herramientas').checked = hasHerramientas;
             document.getElementById('modal_chk_admin').checked = hasAdmin;
 
             document.getElementById('modal_rol_id').value = rolId || '';

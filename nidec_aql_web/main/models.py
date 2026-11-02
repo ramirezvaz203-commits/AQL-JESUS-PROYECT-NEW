@@ -29,6 +29,7 @@ class ModuloPermisos(models.Model):
             ('acceso_principal', 'Puede acceder al módulo Principal / Adm. Números'),
             ('acceso_activar', 'Puede activar lotes y prioridades de inspección'),
             ('acceso_reportes', 'Puede acceder al módulo de Reportes e Historial'),
+            ('acceso_herramientas', 'Puede acceder al módulo de Herramientas Disponibles'),
             ('gestionar_cuentas', 'Puede administrar usuarios y roles del sistema'),
         ]
 

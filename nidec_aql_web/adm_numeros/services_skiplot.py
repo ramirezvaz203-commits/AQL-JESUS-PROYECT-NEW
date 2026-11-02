@@ -396,7 +396,8 @@ def procesar_salteo_automatico(
     lote_str: str = "0",
     inspector_nombre: str = "Sistema Skip-Lot (ISO 2859-3)",
     usuario_django=None,
-    id_material=None
+    id_material=None,
+    uom_str: str = ""
 ) -> Any:
     """
     Ejecuta la aprobación inmediata para el inventario cuando la fase 'SKIP_LOT'
@@ -418,7 +419,7 @@ def procesar_salteo_automatico(
     lote_int = parse_lote_int(lote_str)
 
     cant_lote = str(getattr(material_inspec, 'qty', None) or getattr(material_inspec, 'cantidad_confirmada', None) or 0)
-    uom_lote = str(getattr(material_inspec, 'UOm', None) or getattr(material_inspec, 'uom_capturado', None) or 'Each')
+    uom_lote = str((uom_str or '').strip() or getattr(material_inspec, 'uom_capturado', None) or getattr(material_inspec, 'UOm', None) or 'Each')
     aql_med = str(getattr(partprov, 'aql_actual_medible', None) or getattr(partprov, 'aql_orig_medible', None) or '1.0')
     aql_vis = str(getattr(partprov, 'aql_actual_visual', None) or getattr(partprov, 'aql_orig_visual', None) or '1.0')
     f_manuf = getattr(material_inspec, 'DateT', None) or getattr(material_inspec, 'Fecha', None) or datetime.now()

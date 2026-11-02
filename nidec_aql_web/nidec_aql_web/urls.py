@@ -40,4 +40,7 @@ urlpatterns = [
 
     # Módulo de Reportes, Historial y Trazabilidad de Inspecciones Concluidas
     path('reportes/', include('reportes.urls')),
+
+    # Módulo de Herramientas e Instrumentos Disponibles (Inspección Recibos)
+    path('herramientas/', include('herramientas.urls')),
 ]

@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     'listado_inspeccion.apps.ListadoInspeccionConfig',
     'adm_numeros.apps.AdmNumerosConfig',
     'reportes.apps.ReportesConfig',
+    'herramientas.apps.HerramientasConfig',
 ]
 
 

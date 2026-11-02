@@ -16,7 +16,7 @@ class RegistroInspeccion(models.Model):
     num_or = models.IntegerField(db_column='Num_OR', null=True, blank=True)
     num_desviacion = models.IntegerField(db_column='Num_Desviacion', null=True, blank=True)
     num_scar = models.IntegerField(db_column='Num_sir', null=True, blank=True)
-    descripcion = models.CharField(max_length=50, db_column='descripcion', null=True, blank=True)
+    descripcion = models.CharField(max_length=500, db_column='descripcion', null=True, blank=True)
     inspector = models.CharField(max_length=100, db_column='inspector')
     lote = models.CharField(max_length=100, db_column='lote')
     proveedor = models.CharField(max_length=150, db_column='proveedor', null=True, blank=True)

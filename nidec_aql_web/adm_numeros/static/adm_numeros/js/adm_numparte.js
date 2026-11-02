@@ -5,9 +5,7 @@
  * ==========================================================================
  */
 
-const API_BASE = (window.location.pathname.includes('/adm-numeros') || window.location.pathname.includes('/adm_numeros'))
-    ? '/adm-numeros/api/'
-    : '/modulo_principal/administrar-numeros-parte/api/';
+const API_BASE = '/adm-numeros/api/';
 
 document.addEventListener('DOMContentLoaded', function () {
     // Inicializar componentes al cargar el DOM
@@ -821,7 +819,7 @@ function inicializarBotonDibujo() {
 
     btnDibujo.addEventListener('click', function () {
         const urlBuscarInput = document.getElementById('url_buscar_dibujo');
-        const urlBuscar = urlBuscarInput ? urlBuscarInput.value : '/modulo_principal/inspeccion/buscar-dibujo/';
+        const urlBuscar = urlBuscarInput ? urlBuscarInput.value : '/listado-inspeccion/inspeccion/buscar-dibujo/';
 
         // Identificar el número de parte activo (desde dataset, campo general o buscador)
         const npGeneral = document.getElementById('np_general');

@@ -72,28 +72,70 @@ def inspeccion_view(request, id_principal):
     componente = catalogo.descripcion if (catalogo and catalogo.descripcion) else "N/A"
 
     # 4. Consultar datos de Proveedor, AQL y Skip Lot (tblrec_partprov)
-    partprov = tblrec_partprov.objects.filter(num_parte=num_parte, proveedor=proveedor_actual).first()
-    if not partprov:
-        partprov = tblrec_partprov.objects.filter(num_parte=num_parte, proveedor__iexact=proveedor_actual).first()
-    if not partprov:
-        partprov = tblrec_partprov.objects.filter(num_parte=num_parte, proveedor__icontains=proveedor_actual).first()
-    if not partprov:
-        partprov = tblrec_partprov.objects.filter(num_parte=num_parte).first()
+    # NOTA: No se asigna un proveedor al azar si el proveedor de recepción no coincide con tblrec_partprov.
+    inspecciones_proceso_all = request.session.get('inspecciones_proceso', {})
+    datos_proceso_actual = inspecciones_proceso_all.get(str(id_principal), {})
+    proveedor_sesion = (datos_proceso_actual.get('proveedor_seleccionado') or '').strip()
 
-    if not partprov or partprov.aql_actual_medible is None or partprov.aql_actual_visual is None:
-        messages.error(
-            request, 
-            f"No se ha encontrado configuración de AQL para el Número de Parte '{num_parte}' y Proveedor '{proveedor_actual}'. "
-            f"Por favor configure las reglas de calidad en Administración de Números de Parte."
-        )
-        return redirect('adm_numeros:adm_num_parte')
+    partprov = None
+    if proveedor_sesion:
+        partprov = tblrec_partprov.objects.filter(num_parte=num_parte, proveedor__iexact=proveedor_sesion).first()
+        if partprov and registro_base and registro_base.Supplier != partprov.proveedor:
+            registro_base.Supplier = partprov.proveedor
+            registro_base.save(update_fields=['Supplier'])
+            proveedor_actual = partprov.proveedor
 
-    aql_medible_nivel = partprov.aql_actual_medible
-    aql_visual_nivel = partprov.aql_actual_visual
+    if not partprov and proveedor_actual and proveedor_actual.upper() not in ('N/A', 'DESCONOCIDO', '---', ''):
+        partprov = tblrec_partprov.objects.filter(num_parte=num_parte, proveedor=proveedor_actual).first()
+        if not partprov:
+            partprov = tblrec_partprov.objects.filter(num_parte=num_parte, proveedor__iexact=proveedor_actual).first()
+        if not partprov:
+            partprov = tblrec_partprov.objects.filter(num_parte=num_parte, proveedor__icontains=proveedor_actual).first()
 
-    # 5. Cálculos AQL C=0
-    muestra_medible = obtener_muestra_aql(cantidad_lote_confirmada, aql_medible_nivel)
-    muestra_visual = obtener_muestra_aql(cantidad_lote_confirmada, aql_visual_nivel)
+    proveedor_identificado = partprov is not None
+
+    # Construir lista de proveedores asociados a este Número de Parte para el dropdown obligatorio
+    proveedores_parte_qs = tblrec_partprov.objects.filter(num_parte=num_parte).order_by('proveedor')
+    proveedores_asociados = []
+    proveedores_vistos = set()
+    for pp in proveedores_parte_qs:
+        nom_prov = (pp.proveedor or '').strip()
+        if nom_prov and nom_prov.upper() not in proveedores_vistos:
+            proveedores_vistos.add(nom_prov.upper())
+            aql_m = pp.aql_actual_medible if pp.aql_actual_medible is not None else (pp.aql_orig_medible if pp.aql_orig_medible is not None else 1.0)
+            aql_v = pp.aql_actual_visual if pp.aql_actual_visual is not None else (pp.aql_orig_visual if pp.aql_orig_visual is not None else 1.0)
+            proveedores_asociados.append({
+                'proveedor': nom_prov,
+                'aql_medible': aql_m,
+                'aql_visual': aql_v,
+                'muestra_medible': obtener_muestra_aql(cantidad_lote_confirmada, aql_m),
+                'muestra_visual': obtener_muestra_aql(cantidad_lote_confirmada, aql_v),
+            })
+
+    if not proveedores_asociados:
+        for nom_prov in tblrec_partprov.objects.values_list('proveedor', flat=True).distinct().order_by('proveedor'):
+            nom_clean = (nom_prov or '').strip()
+            if nom_clean and nom_clean.upper() not in proveedores_vistos:
+                proveedores_vistos.add(nom_clean.upper())
+                proveedores_asociados.append({
+                    'proveedor': nom_clean,
+                    'aql_medible': 1.0,
+                    'aql_visual': 1.0,
+                    'muestra_medible': obtener_muestra_aql(cantidad_lote_confirmada, 1.0),
+                    'muestra_visual': obtener_muestra_aql(cantidad_lote_confirmada, 1.0),
+                })
+
+    # 5. Cálculos AQL C=0 (Si el proveedor fue identificado; de lo contrario se actualiza al elegir del dropdown)
+    if partprov:
+        aql_medible_nivel = partprov.aql_actual_medible if partprov.aql_actual_medible is not None else (partprov.aql_orig_medible or 1.0)
+        aql_visual_nivel = partprov.aql_actual_visual if partprov.aql_actual_visual is not None else (partprov.aql_orig_visual or 1.0)
+        muestra_medible = obtener_muestra_aql(cantidad_lote_confirmada, aql_medible_nivel)
+        muestra_visual = obtener_muestra_aql(cantidad_lote_confirmada, aql_visual_nivel)
+    else:
+        aql_medible_nivel = None
+        aql_visual_nivel = None
+        muestra_medible = 0
+        muestra_visual = 0
 
     # 5.1 Evaluación de Skip-Lot (ISO 2859-3)
     resultado_skiplot = None
@@ -103,15 +145,17 @@ def inspeccion_view(request, id_principal):
 
     # 6. Obtener características normalizadas del Número de Parte (tblrec_caracteristicas)
     caracteristicas_lista = tblrec_caracteristicas.objects.filter(num_parte=num_parte).order_by('id_caracteristica')
+    sin_caracteristicas = not caracteristicas_lista.exists()
 
     # 7. Recuperar estado de la inspección en curso o concluida desde ColaInspeccion (o sesión)
+    # NOTA: No se precargan valores por defecto para lote ni UOM; el auditor debe ingresarlos manualmente.
     if item_cola:
         malos_medibles_previos = item_cola.malos_medibles
         malos_visuales_previos = item_cola.malos_visuales
         caracteristicas_evaluadas = [str(x) for x in (item_cola.caracteristicas_evaluadas or [])]
         dictamen_concluido = item_cola.dictamen_concluido
-        lote_guardado = item_cola.lote_capturado or item_cola.fecha_auditor or ''
-        uom_guardado = item_cola.uom_capturado or (registro_base.UOm if registro_base else '') or 'Each'
+        lote_guardado = (item_cola.lote_capturado or '').strip()
+        uom_guardado = (item_cola.uom_capturado or '').strip()
         veredicto_previo = item_cola.veredicto or 'ACEPTADO'
         total_defectos_previo = item_cola.total_defectos or (malos_medibles_previos + malos_visuales_previos)
     else:
@@ -122,8 +166,8 @@ def inspeccion_view(request, id_principal):
         malos_visuales_previos = datos_proceso.get('malos_visuales', 0)
         caracteristicas_evaluadas = [str(x) for x in datos_proceso.get('caracteristicas_evaluadas', [])]
         dictamen_concluido = datos_proceso.get('dictamen_concluido', False)
-        lote_guardado = datos_proceso.get('lote', '')
-        uom_guardado = datos_proceso.get('uom', '')
+        lote_guardado = (datos_proceso.get('lote', '') or '').strip()
+        uom_guardado = (datos_proceso.get('uom', '') or '').strip()
         veredicto_previo = datos_proceso.get('veredicto', 'ACEPTADO')
         total_defectos_previo = datos_proceso.get('total_defectos', malos_medibles_previos + malos_visuales_previos)
 
@@ -149,17 +193,17 @@ def inspeccion_view(request, id_principal):
             **metricas_ppm
         }
 
-    # 7.1 Persistencia ante recarga (F5) para modal Skip-Lot si ya estaba en curso
+    # 7.1 Persistencia ante recarga (F5) para modal Skip-Lot solo si el auditor ya ingresó Lote y UOM
     if resultado_skiplot and resultado_skiplot.get('decision') == 'SALTAR':
         str_id = str(id_principal)
         inspecciones = request.session.get('inspecciones_proceso', {})
         datos_sesion_sk = inspecciones.get(str_id, {})
         skiplot_descartado = datos_sesion_sk.get('skiplot_descartado', False)
-        lote_cand = (item_cola.lote_capturado if item_cola else '') or datos_sesion_sk.get('lote', '') or lote_guardado
-        uom_cand = (item_cola.uom_capturado if item_cola else '') or datos_sesion_sk.get('uom', '') or uom_guardado
+        lote_cand = ((item_cola.lote_capturado if item_cola else '') or datos_sesion_sk.get('lote', '') or lote_guardado).strip()
+        uom_cand = ((item_cola.uom_capturado if item_cola else '') or datos_sesion_sk.get('uom', '') or uom_guardado).strip()
 
         if not skiplot_descartado and not dictamen_concluido:
-            if lote_cand or datos_sesion_sk.get('skiplot_activo'):
+            if lote_cand and uom_cand and datos_sesion_sk.get('skiplot_activo'):
                 aviso_mostrado = datos_sesion_sk.get('skiplot_aviso_recuperacion_mostrado', False)
                 resultado_skiplot['recuperado'] = not aviso_mostrado
                 resultado_skiplot['lote'] = lote_cand
@@ -179,7 +223,11 @@ def inspeccion_view(request, id_principal):
         'descripcion': componente,
         'cantidad_lote': cantidad_lote_confirmada,
         'fecha_inspeccion': datetime.now().strftime("%m/%d/%Y"),
-        'proveedor': partprov.proveedor if partprov else proveedor_actual,
+        'proveedor': partprov.proveedor if partprov else 'Proveedor no identificado',
+        'proveedor_original': proveedor_actual,
+        'proveedor_identificado': proveedor_identificado,
+        'proveedores_asociados': proveedores_asociados,
+        'sin_caracteristicas': sin_caracteristicas,
         
         # Datos AQL y Muestreo
         'aql_medible': aql_medible_nivel,
@@ -228,11 +276,11 @@ def evaluar_medicion_ajax(request):
     if es_medible:
         try:
             val = float(valor_capturado)
-            limite_min = -abs(float(carac.menos)) if carac.menos is not None else 0.0
-            limite_max = abs(float(carac.mas)) if carac.mas is not None else 0.0
+            limite_min = carac.limite_min
+            limite_max = carac.limite_max
             
-            # Validación: valor dentro de la tolerancia [min, max]
-            if not (limite_min <= val <= limite_max):
+            # Validación: valor dentro del rango de especificación [nominal - |menos|, nominal + |mas|]
+            if not ((limite_min - 1e-9) <= val <= (limite_max + 1e-9)):
                 resultado = "rechazada"
         except (ValueError, TypeError):
             resultado = "rechazada"
@@ -564,9 +612,14 @@ def guardar_cierre_lote_ajax(request):
     num_scar = request.POST.get('num_scar', '')
     num_desviacion = request.POST.get('num_desviacion', '')
     comentarios = request.POST.get('comentarios', '').strip()
+    proveedor_post = (request.POST.get('proveedor') or '').strip()
 
     registro_base = MaterialInspec.objects.filter(pk=id_principal).first()
-    proveedor_item = (registro_base.Supplier or "N/A").strip() if registro_base else 'N/A'
+    if proveedor_post and registro_base and registro_base.Supplier != proveedor_post:
+        registro_base.Supplier = proveedor_post
+        registro_base.save(update_fields=['Supplier'])
+
+    proveedor_item = proveedor_post or ((registro_base.Supplier or "N/A").strip() if registro_base else 'N/A')
     numero_parte_inspeccionado = (registro_base.Item or 'Desconocido').strip() if registro_base else 'Desconocido'
 
     # Consultar datos del catálogo normalizado
@@ -582,7 +635,7 @@ def guardar_cierre_lote_ajax(request):
 
     # Si hay comentarios del auditor se registran; para lotes inspeccionados manualmente
     # NO debe marcarse 'SKIPLOT' (solo aplica cuando la inspección se salta vía aprobar_skiplot_lote_ajax)
-    descripcion_final = comentarios[:50] if comentarios else ""
+    descripcion_final = comentarios[:500] if comentarios else ""
 
     # Identificar inspector en turno
     user = getattr(request, 'user', None)
@@ -606,10 +659,17 @@ def guardar_cierre_lote_ajax(request):
     uom_val = str((item_cola.uom_capturado if item_cola and item_cola.uom_capturado else '') or (registro_base.UOm if registro_base else '') or 'Each')
     aql_med_val = str(partprov.aql_actual_medible if partprov and partprov.aql_actual_medible is not None else (partprov.aql_orig_medible if partprov else '1.0'))
     aql_vis_val = str(partprov.aql_actual_visual if partprov and partprov.aql_actual_visual is not None else (partprov.aql_orig_visual if partprov else '1.0'))
-    ppm_med = str(datos_sesion.get('ppm_medibles_str') or datos_sesion.get('ppm_medibles') or '0.00 PPM')
-    ppm_tot = str(datos_sesion.get('ppm_totales_str') or datos_sesion.get('ppm_totales') or '0.00 PPM')
-    m_med = parse_int_or_none(request.POST.get('muestra_medible')) or datos_sesion.get('muestra_medible')
-    m_vis = parse_int_or_none(request.POST.get('muestra_visual')) or datos_sesion.get('muestra_visual')
+    m_med = parse_int_or_none(request.POST.get('muestra_medible')) or datos_sesion.get('muestra_medible') or 0
+    m_vis = parse_int_or_none(request.POST.get('muestra_visual')) or datos_sesion.get('muestra_visual') or 0
+    if str(estado).strip().upper() == 'RECHAZADO':
+        malos_med_cierre = item_cola.malos_medibles if item_cola else datos_sesion.get('malos_medibles', 0)
+        malos_vis_cierre = item_cola.malos_visuales if item_cola else datos_sesion.get('malos_visuales', 0)
+        metricas_cierre = calcular_metricas_rechazo(malos_med_cierre, m_med, malos_vis_cierre, m_vis, decimales=2)
+        ppm_med = f"{metricas_cierre['ppm_medible']:,.2f} PPM"
+        ppm_tot = f"{metricas_cierre['ppm_total']:,.2f} PPM"
+    else:
+        ppm_med = '0.00 PPM'
+        ppm_tot = '0.00 PPM'
     f_manuf = getattr(registro_base, 'DateT', None) or getattr(registro_base, 'Fecha', None) or datetime.now()
 
     # Insertar en tblrec_registros con campos numéricos sanitizados e información acumulada completa
@@ -621,7 +681,7 @@ def guardar_cierre_lote_ajax(request):
             num_or=parse_int_or_none(num_or),
             num_desviacion=parse_int_or_none(num_desviacion),
             num_scar=parse_int_or_none(num_scar),
-            descripcion=descripcion_final[:50],
+            descripcion=descripcion_final[:500],
             inspector=inspector_nombre[:50],
             lote=str(parse_int_or_none(lote) or lote or '0')[:50],
             proveedor=proveedor_item[:50],
@@ -697,8 +757,178 @@ def guardar_cierre_lote_ajax(request):
         MaterialInspec.objects.filter(pk=id_principal).delete()
 
     url_nueva_pagina = reverse('reportes:listado')
+    url_prioridades = reverse('listado_inspeccion:prioridades')
+    info_siguiente = obtener_siguiente_lote_cola(request, excluir_id=id_principal)
 
-    return JsonResponse({'status': 'success', 'url_redireccion': url_nueva_pagina})
+    return JsonResponse({
+        'status': 'success',
+        'url_redireccion': url_nueva_pagina,
+        'url_reportes': url_nueva_pagina,
+        'url_prioridades': url_prioridades,
+        'url_siguiente_lote': info_siguiente['url_siguiente'],
+        'hay_siguiente_lote': info_siguiente['hay_siguiente'],
+        'siguiente_lote': info_siguiente,
+    })
+
+
+def obtener_siguiente_lote_cola(request, excluir_id=None):
+    """
+    Determina el siguiente lote pendiente por evaluar siguiendo exactamente
+    la misma lógica de prioridades_asignadas_view:
+    1. Urgentes (Prioridad == 1) primero.
+    2. Orden FIFO por DateT (fecha de recepción).
+    Si ya no hay más lotes pendientes, retorna hay_siguiente=False y la URL de prioridades.
+    """
+    from django.utils import timezone
+
+    qs_cola = ColaInspeccion.objects.filter(
+        estado__in=['PENDIENTE', 'EN_PROCESO']
+    ).select_related('material')
+
+    candidatos = []
+    ids_vistos = set()
+    if excluir_id is not None:
+        ids_vistos.add(str(excluir_id))
+
+    for item in qs_cola:
+        orig = item.material
+        id_cand = orig.id if orig else item.material_id_orig
+        if not id_cand or str(id_cand) in ids_vistos:
+            continue
+        if not orig:
+            orig = MaterialInspec.objects.filter(pk=id_cand).first()
+            if not orig:
+                continue
+        ids_vistos.add(str(id_cand))
+        candidatos.append({
+            'id_principal': id_cand,
+            'num_parte': (orig.Item if orig and orig.Item else item.num_parte) or 'N/A',
+            'proveedor': (orig.Supplier if orig and orig.Supplier else 'N/A'),
+            'cantidad': item.cantidad_confirmada or (orig.qty if orig else 0) or 0,
+            'prioridad': orig.Prioridad if (orig and orig.Prioridad) else 2,
+            'fecha': orig.DateT if orig else None,
+        })
+
+    session = getattr(request, 'session', None)
+    if session:
+        items_sesion = session.get('items_auditados', {})
+        for id_ses, datos_ses in items_sesion.items():
+            if str(id_ses) in ids_vistos or not str(id_ses).isdigit():
+                continue
+            orig = MaterialInspec.objects.filter(pk=int(id_ses), tipo=10).first()
+            if orig:
+                ids_vistos.add(str(id_ses))
+                candidatos.append({
+                    'id_principal': orig.id,
+                    'num_parte': orig.Item or 'N/A',
+                    'proveedor': orig.Supplier or 'N/A',
+                    'cantidad': datos_ses.get('SubT_Car', orig.qty or 0),
+                    'prioridad': orig.Prioridad or 2,
+                    'fecha': orig.DateT,
+                })
+
+    default_dt = timezone.now()
+    candidatos.sort(
+        key=lambda x: (0 if x.get('prioridad') == 1 else 1, x.get('fecha') or default_dt)
+    )
+
+    url_prioridades = reverse('listado_inspeccion:prioridades')
+    if candidatos:
+        sig = candidatos[0]
+        return {
+            'hay_siguiente': True,
+            'id_siguiente': sig['id_principal'],
+            'num_parte_siguiente': sig['num_parte'],
+            'proveedor_siguiente': sig['proveedor'],
+            'cantidad_siguiente': sig['cantidad'],
+            'es_urgente': sig['prioridad'] == 1,
+            'total_restantes': len(candidatos),
+            'url_siguiente': reverse('listado_inspeccion:inspeccion', args=[sig['id_principal']]),
+            'url_prioridades': url_prioridades,
+        }
+
+    return {
+        'hay_siguiente': False,
+        'id_siguiente': None,
+        'num_parte_siguiente': None,
+        'proveedor_siguiente': None,
+        'cantidad_siguiente': 0,
+        'es_urgente': False,
+        'total_restantes': 0,
+        'url_siguiente': url_prioridades,
+        'url_prioridades': url_prioridades,
+    }
+
+
+@login_required(login_url='main:login')
+@permiso_modulo_requerido('acceso_listado')
+def actualizar_proveedor_lote_ajax(request):
+    """
+    Actualiza el proveedor seleccionado manualmente por el auditor cuando el proveedor
+    del archivo de recepción no coincidía con los proveedores asociados al Número de Parte.
+    Recalcula AQL, tamaños de muestra y estado Skip-Lot para el proveedor elegido.
+    """
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'message': 'Método no permitido'}, status=405)
+
+    id_principal = request.POST.get('id_principal')
+    proveedor_sel = (request.POST.get('proveedor') or '').strip()
+
+    if not id_principal or not proveedor_sel:
+        return JsonResponse({'status': 'error', 'message': 'ID de lote y proveedor son obligatorios.'}, status=400)
+
+    registro_base = MaterialInspec.objects.filter(pk=id_principal).first()
+    item_cola = ColaInspeccion.objects.filter(
+        Q(material_id=id_principal) | Q(material_id_orig=id_principal)
+    ).first()
+
+    if not registro_base and item_cola:
+        registro_base = item_cola.material or MaterialInspec.objects.filter(pk=item_cola.material_id_orig).first()
+
+    if not registro_base and not item_cola:
+        return JsonResponse({'status': 'error', 'message': 'No se encontró el lote en proceso.'}, status=404)
+
+    if registro_base:
+        registro_base.Supplier = proveedor_sel
+        registro_base.save(update_fields=['Supplier'])
+
+    num_parte = ((registro_base.Item if registro_base else item_cola.num_parte) or '').strip()
+    cantidad_lote = (item_cola.cantidad_confirmada if item_cola and item_cola.cantidad_confirmada else (registro_base.qty if registro_base else 0)) or 0
+
+    partprov = tblrec_partprov.objects.filter(num_parte=num_parte, proveedor=proveedor_sel).first()
+    if not partprov:
+        partprov = tblrec_partprov.objects.filter(num_parte=num_parte, proveedor__iexact=proveedor_sel).first()
+
+    aql_med = partprov.aql_actual_medible if (partprov and partprov.aql_actual_medible is not None) else (partprov.aql_orig_medible if partprov and partprov.aql_orig_medible is not None else 1.0)
+    aql_vis = partprov.aql_actual_visual if (partprov and partprov.aql_actual_visual is not None) else (partprov.aql_orig_visual if partprov and partprov.aql_orig_visual is not None else 1.0)
+    muestra_med = obtener_muestra_aql(cantidad_lote, aql_med)
+    muestra_vis = obtener_muestra_aql(cantidad_lote, aql_vis)
+
+    resultado_sk = None
+    if partprov and partprov.skip_lot_habilitado:
+        from adm_numeros.services_skiplot import evaluar_lote_skiplot
+        resultado_sk = evaluar_lote_skiplot(partprov, cantidad_lote=cantidad_lote)
+
+    session = getattr(request, 'session', None)
+    if session is not None:
+        inspecciones = session.setdefault('inspecciones_proceso', {})
+        str_id = str(id_principal)
+        datos_lote = inspecciones.setdefault(str_id, {})
+        datos_lote['proveedor_seleccionado'] = proveedor_sel
+        datos_lote['muestra_medible'] = muestra_med
+        datos_lote['muestra_visual'] = muestra_vis
+        if hasattr(session, 'modified'):
+            session.modified = True
+
+    return JsonResponse({
+        'status': 'success',
+        'proveedor': proveedor_sel,
+        'aql_medible': aql_med,
+        'aql_visual': aql_vis,
+        'muestra_medible': muestra_med,
+        'muestra_visual': muestra_vis,
+        'skiplot': resultado_sk,
+    })
 
 
 def buscar_dibujo_ajax(request):
@@ -927,7 +1157,8 @@ def aprobar_skiplot_lote_ajax(request):
             lote_str=lote or "0",
             inspector_nombre=inspector_nombre,
             usuario_django=request.user,
-            id_material=id_principal
+            id_material=id_principal,
+            uom_str=uom
         )
     except Exception as e:
         import traceback
@@ -951,9 +1182,18 @@ def aprobar_skiplot_lote_ajax(request):
         f"Lote {lote} ({num_parte}) liberado y aprobado automáticamente a inventario disponible por regla Skip-Lot (ISO 2859-3)."
     )
 
+    url_reportes = reverse('reportes:listado')
+    url_prioridades = reverse('listado_inspeccion:prioridades')
+    info_siguiente = obtener_siguiente_lote_cola(request, excluir_id=id_principal)
+
     return JsonResponse({
         'status': 'success',
         'message': f'Lote {lote} aprobado y liberado exitosamente.',
-        'url_redireccion': reverse('listado_inspeccion:prioridades'),
+        'url_redireccion': url_prioridades,
+        'url_reportes': url_reportes,
+        'url_prioridades': url_prioridades,
+        'url_siguiente_lote': info_siguiente['url_siguiente'],
+        'hay_siguiente_lote': info_siguiente['hay_siguiente'],
+        'siguiente_lote': info_siguiente,
     })
 

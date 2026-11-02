@@ -342,8 +342,11 @@
                                         ⚡ SKIPLOT
                                     </span>
                                 {% elif fila.descripcion_legible %}
-                                    <div class="comentario-wrap" title="{{ fila.descripcion_legible }}">
+                                    <div class="comentario-wrap" title="Clic para expandir/contraer: {{ fila.descripcion_legible }}" onclick="toggleComentarioCompleto(this)">
                                         <span class="comentario-texto">{{ fila.descripcion_legible }}</span>
+                                        {% if fila.descripcion_legible|length > 50 %}
+                                            <button type="button" class="btn-ver-comentario">Ver completo ▾</button>
+                                        {% endif %}
                                         {% if fila.autor_modificacion %}
                                             <span class="comentario-autor" title="Autorizado por {{ fila.autor_modificacion }}">
                                                 👤 {{ fila.autor_modificacion }}
@@ -961,9 +964,13 @@
                         // Actualizar descripción legible (sin 'Mod:')
                         const descLimpia = (data.registro.descripcion || motivo || '').trim();
                         if (descLimpia) {
+                            const btnExpandirHtml = descLimpia.length > 50
+                                ? `<button type="button" class="btn-ver-comentario">Ver completo ▾</button>`
+                                : '';
                             celdaDesc.innerHTML = `
-                                <div class="comentario-wrap" title="${descLimpia}">
+                                <div class="comentario-wrap" title="Clic para expandir/contraer: ${descLimpia.replace(/"/g, '&quot;')}" onclick="toggleComentarioCompleto(this)">
                                     <span class="comentario-texto">${descLimpia}</span>
+                                    ${btnExpandirHtml}
                                     <span class="comentario-autor" title="Autorizado por ${autorizadoPor}">👤 ${autorizadoPor}</span>
                                 </div>
                             `;
@@ -1118,6 +1125,33 @@
                 mostrarToast('Error de conexión con la impresora de etiquetas.', 'error');
             });
         }
+
+        // ====================================================================
+        // EXPANSIÓN / CONTRACCIÓN DE COMENTARIOS COMPLETOS SIN ROMPER EL DISEÑO
+        // ====================================================================
+        function toggleComentarioCompleto(contenedor) {
+            if (!contenedor) return;
+            const expandido = contenedor.classList.toggle('expandido');
+            const btn = contenedor.querySelector('.btn-ver-comentario');
+            if (btn) {
+                btn.textContent = expandido ? 'Contraer ▴' : 'Ver completo ▾';
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('.comentario-wrap').forEach(wrap => {
+                const textoEl = wrap.querySelector('.comentario-texto');
+                if (textoEl && textoEl.scrollHeight > textoEl.clientHeight + 2) {
+                    if (!wrap.querySelector('.btn-ver-comentario')) {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'btn-ver-comentario';
+                        btn.textContent = 'Ver completo ▾';
+                        textoEl.insertAdjacentElement('afterend', btn);
+                    }
+                }
+            });
+        });
     </script>
 </body>
 </html>

@@ -37,5 +37,6 @@ urlpatterns = [
     path('inspeccion/evaluar-skiplot/', views_inspeccion.evaluar_skiplot_lote_ajax, name='evaluar_skiplot_lote'),
     path('inspeccion/aprobar-skiplot/', views_inspeccion.aprobar_skiplot_lote_ajax, name='aprobar_skiplot_lote'),
     path('inspeccion/descartar-skiplot/', views_inspeccion.descartar_skiplot_ajax, name='descartar_skiplot'),
+    path('inspeccion/actualizar-proveedor/', views_inspeccion.actualizar_proveedor_lote_ajax, name='actualizar_proveedor_lote'),
 ]
 

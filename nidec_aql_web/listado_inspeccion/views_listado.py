@@ -3,7 +3,7 @@ from django.http import JsonResponse
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.cache import never_cache
-from django.db.models import Case, When, Value, IntegerField, Q
+from django.db.models import Case, When, Value, IntegerField, Q, Exists, OuterRef
 from main.decorators import permiso_modulo_requerido
 from listado_inspeccion.models import MaterialInspec, ColaInspeccion
 
@@ -46,6 +46,8 @@ def listado_view(request):
                         'cantidad_confirmada': cant_val,
                         'auditor': auditor_nombre,
                         'estado': 'PENDIENTE',
+                        'lote_capturado': '',
+                        'uom_capturado': '',
                     }
                 )
 
@@ -68,19 +70,16 @@ def listado_view(request):
 
         return redirect('listado_inspeccion:listado')
 
-    # Obtener IDs en cola activa desde la Base de Datos (compartida para todos los usuarios)
-    ids_en_cola = list(
-        ColaInspeccion.objects.filter(estado__in=['PENDIENTE', 'EN_PROCESO'])
-        .values_list('material_id', flat=True)
+    # Subconsulta SQL directa para excluir materiales que ya están en la cola activa
+    en_cola_subquery = ColaInspeccion.objects.filter(
+        Q(material_id=OuterRef('pk')) | Q(material_id_orig=OuterRef('pk')),
+        estado__in=['PENDIENTE', 'EN_PROCESO']
     )
-    ids_orig = list(
-        ColaInspeccion.objects.filter(estado__in=['PENDIENTE', 'EN_PROCESO'], material_id_orig__isnull=False)
-        .values_list('material_id_orig', flat=True)
-    )
-    ids_procesados = list(set([i for i in (ids_en_cola + ids_orig) if i is not None]))
 
     # Solo números de parte de Reynosa (tipo = 10) no asignados aún a la cola
-    registros = MaterialInspec.objects.filter(tipo=10).exclude(pk__in=ids_procesados).annotate(
+    registros = MaterialInspec.objects.filter(tipo=10).exclude(
+        Exists(en_cola_subquery)
+    ).annotate(
         es_urgente=Case(
             When(Prioridad=1, then=Value(0)),
             default=Value(1),
@@ -91,10 +90,8 @@ def listado_view(request):
     item_seleccionado = request.GET.get('item_id')
     detalle = None
 
-    if (item_seleccionado is not None and 
-            str(item_seleccionado).strip().isdigit() and 
-            int(item_seleccionado) not in ids_procesados):
-        detalle = MaterialInspec.objects.filter(pk=int(item_seleccionado), tipo=10).first()
+    if item_seleccionado is not None and str(item_seleccionado).strip().isdigit():
+        detalle = registros.filter(pk=int(item_seleccionado)).first()
 
     context = {'registros': registros, 'detalle': detalle}
     return render(request, 'listado_inspeccion/listado.html', context)

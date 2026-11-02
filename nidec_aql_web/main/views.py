@@ -18,34 +18,62 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
-from main.models import PerfilUsuario
+from main.models import ModuloPermisos, PerfilUsuario
 
 
 # -----------------------------------------------------------------------------
 # HELPER: INICIALIZACIÓN DE ROLES (auth_group) Y PERMISOS (auth_permission)
 # -----------------------------------------------------------------------------
 ROLES_PREDEFINIDOS = {
+    'Almacen': [
+        'acceso_recepcion', 'acceso_reportes', 'acceso_herramientas'
+    ],
+    'Auditor': [
+        'acceso_listado', 'acceso_activar', 'acceso_reportes', 'acceso_herramientas'
+    ],
+    'Gerente/Supervisor': [
+        'acceso_recepcion', 'acceso_listado', 'acceso_activar',
+        'acceso_principal', 'acceso_reportes', 'acceso_herramientas'
+    ],
     'Administrador': [
-        'acceso_recepcion', 'acceso_listado', 'acceso_principal', 'acceso_activar',
-        'acceso_reportes', 'gestionar_cuentas'
+        'acceso_recepcion', 'acceso_listado', 'acceso_activar',
+        'acceso_principal', 'acceso_reportes', 'acceso_herramientas', 'gestionar_cuentas'
     ],
-    'Supervisor_Calidad': [
-        'acceso_recepcion', 'acceso_listado', 'acceso_principal', 'acceso_activar', 'acceso_reportes'
-    ],
-    'Auditor_Calidad': [
-        'acceso_listado', 'acceso_principal', 'acceso_activar'
-    ],
-    'Consulta_Reportes': [
-        'acceso_reportes'
-    ],
+}
+
+MAPA_MIGRACION_ROLES_LEGACY = {
+    'Supervisor_Calidad': 'Gerente/Supervisor',
+    'Auditor_Calidad': 'Auditor',
+    'Consulta_Reportes': 'Almacen',
 }
 
 
 def asegurar_roles_y_permisos():
     """
-    Verifica que los grupos predeterminados existan en la tabla auth_group y
-    tengan vinculados sus respectivos permisos en auth_group_permissions.
+    Verifica que todos los permisos modulares (incluyendo acceso_herramientas)
+    existan en auth_permission, migra nombres de grupos legacy si existen y
+    sincroniza los 4 roles predefinidos en auth_group.
     """
+    try:
+        ct = ContentType.objects.get_for_model(ModuloPermisos)
+        for codename, name in ModuloPermisos._meta.permissions:
+            Permission.objects.get_or_create(
+                codename=codename,
+                content_type=ct,
+                defaults={'name': name}
+            )
+    except Exception:
+        pass
+
+    # Migrar grupos antiguos a los 4 nuevos nombres si existían en BD
+    for rol_viejo, rol_nuevo in MAPA_MIGRACION_ROLES_LEGACY.items():
+        grp_viejo = Group.objects.filter(name=rol_viejo).first()
+        if grp_viejo:
+            grp_nuevo, _ = Group.objects.get_or_create(name=rol_nuevo)
+            for u in grp_viejo.user_set.all():
+                u.groups.add(grp_nuevo)
+            grp_viejo.delete()
+
     for rol_nombre, codenames in ROLES_PREDEFINIDOS.items():
         grupo, _ = Group.objects.get_or_create(name=rol_nombre)
         perms = Permission.objects.filter(codename__in=codenames, content_type__app_label='main')
@@ -166,6 +194,7 @@ def index_view(request):
     - Gestión de Cuentas (gestionar_cuentas)
     """
     user = request.user
+    asegurar_roles_y_permisos()
 
     # Verificación de permisos nativos (heredados por auth_group o auth_user_user_permissions)
     permisos_modulos = {
@@ -174,6 +203,7 @@ def index_view(request):
         'principal': user.has_perm('main.acceso_principal') or user.is_superuser,
         'activar': user.has_perm('main.acceso_activar') or user.has_perm('main.acceso_listado') or user.is_superuser,
         'reportes': user.has_perm('main.acceso_reportes') or user.is_superuser,
+        'herramientas': user.has_perm('main.acceso_herramientas') or user.is_superuser,
         'gestionar_cuentas': user.has_perm('main.gestionar_cuentas') or user.is_staff or user.is_superuser,
     }
 
@@ -233,6 +263,7 @@ def gestion_cuentas_view(request):
             perm_listado = 'perm_listado' in request.POST
             perm_principal = 'perm_principal' in request.POST
             perm_reportes = 'perm_reportes' in request.POST
+            perm_herramientas = 'perm_herramientas' in request.POST
             perm_admin = 'perm_admin' in request.POST
 
             # Validaciones básicas
@@ -272,6 +303,8 @@ def gestion_cuentas_view(request):
                     codenames_seleccionados.append('acceso_principal')
                 if perm_reportes:
                     codenames_seleccionados.append('acceso_reportes')
+                if perm_herramientas:
+                    codenames_seleccionados.append('acceso_herramientas')
                 if perm_admin:
                     codenames_seleccionados.append('gestionar_cuentas')
 
@@ -332,6 +365,7 @@ def gestion_cuentas_view(request):
             perm_listado = 'perm_listado' in request.POST
             perm_principal = 'perm_principal' in request.POST
             perm_reportes = 'perm_reportes' in request.POST
+            perm_herramientas = 'perm_herramientas' in request.POST
             perm_admin = 'perm_admin' in request.POST
 
             with transaction.atomic():
@@ -361,6 +395,8 @@ def gestion_cuentas_view(request):
                     codenames_seleccionados.append('acceso_principal')
                 if perm_reportes:
                     codenames_seleccionados.append('acceso_reportes')
+                if perm_herramientas:
+                    codenames_seleccionados.append('acceso_herramientas')
                 if perm_admin:
                     codenames_seleccionados.append('gestionar_cuentas')
 
@@ -437,6 +473,7 @@ def gestion_cuentas_view(request):
             'has_listado': ('main.acceso_listado' in user_all_perms) or u.is_superuser,
             'has_principal': ('main.acceso_principal' in user_all_perms) or u.is_superuser,
             'has_reportes': ('main.acceso_reportes' in user_all_perms) or u.is_superuser,
+            'has_herramientas': ('main.acceso_herramientas' in user_all_perms) or u.is_superuser,
             'has_admin': ('main.gestionar_cuentas' in user_all_perms) or u.is_staff or u.is_superuser,
         })
 

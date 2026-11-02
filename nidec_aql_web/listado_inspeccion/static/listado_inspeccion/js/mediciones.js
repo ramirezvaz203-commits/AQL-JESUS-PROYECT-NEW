@@ -30,8 +30,8 @@ document.addEventListener('DOMContentLoaded', function () {
         if (isNaN(lectura)) { alert("Ingrese un valor numérico."); return; }
 
         let esMalo = false;
-        if (!isNaN(minVal) && lectura < minVal) esMalo = true;
-        if (!isNaN(maxVal) && lectura > maxVal) esMalo = true;
+        if (!isNaN(minVal) && lectura < (minVal - 1e-9)) esMalo = true;
+        if (!isNaN(maxVal) && lectura > (maxVal + 1e-9)) esMalo = true;
 
         // 2. CANDADO ANTI-ERROR DE DEDO
         if (esMalo) {

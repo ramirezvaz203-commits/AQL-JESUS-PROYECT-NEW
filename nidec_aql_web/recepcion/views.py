@@ -30,7 +30,7 @@ from openpyxl.utils import get_column_letter
 
 from main.decorators import permiso_modulo_requerido
 from recepcion.models import HistRecibos
-from listado_inspeccion.models import MaterialInspec
+from listado_inspeccion.models import MaterialInspec, ColaInspeccion
 from reportes.models import RegistroInspeccion
 
 
@@ -168,11 +168,10 @@ class RegistroRecepcionDecorado:
             self.es_inspeccionado = False
 
 
-def obtener_registros_recepcion_resueltos(params=None, request=None):
+def construir_queryset_hist_recibos(params=None, request=None):
     """
-    Obtiene los registros históricos de recepción (tblrec_histrecibos),
-    aplica filtros de búsqueda y resuelve el estado de inspección cruzando
-    con tblrec_materialinspeccion y tblrec_registros de forma optimizada.
+    Construye el QuerySet base de HistRecibos aplicando todos los filtros
+    que pueden resolverse directamente a nivel SQL.
     """
     if params is None:
         params = {}
@@ -181,23 +180,17 @@ def obtener_registros_recepcion_resueltos(params=None, request=None):
     f_fecha = params.get('fecha', '').strip()
     f_proveedor = params.get('proveedor', '').strip()
     f_transaction = params.get('transaction', '').strip()
-    f_prioridad = params.get('prioridad', '').strip()
-    f_tipo = params.get('tipo', '').strip()
-    f_estado = params.get('estado', '').strip()
     f_recientes = params.get('recientes', '').strip()
     busqueda_general = params.get('q', '').strip()
 
-    # 1. Base Queryset de HistRecibos
     hist_qs = HistRecibos.objects.all().order_by('-id_material')
 
-    # Filtro: Solo recién importados en la sesión actual
     ultimos_ids = []
     if request and hasattr(request, 'session'):
         ultimos_ids = request.session.get('ultimos_ids_importados', [])
         if f_recientes == '1' and ultimos_ids:
             hist_qs = hist_qs.filter(id_material__in=ultimos_ids)
 
-    # Filtros a nivel SQL en HistRecibos
     if f_item:
         hist_qs = hist_qs.filter(item__icontains=f_item)
 
@@ -221,44 +214,71 @@ def obtener_registros_recepcion_resueltos(params=None, request=None):
             Q(transaction__icontains=busqueda_general)
         )
 
-    # 2. Cargar registros en memoria para cruce eficiente
-    hists_lista = list(hist_qs)
+    return hist_qs, ultimos_ids
 
-    # Extraer items y cantidades únicas para pre-cargar MaterialInspec y RegistroInspeccion
-    items_unicos = set()
-    for h in hists_lista:
-        if h.item:
-            items_unicos.add(h.item.strip().upper())
 
-    # Pre-cargar MaterialInspec activos
+def decorar_lote_hist_recibos(hists_lista, hist_qs_base=None):
+    """
+    Enriquece únicamente el subconjunto de registros de HistRecibos recibido
+    cruzando contra MaterialInspec y RegistroInspeccion en bloque (O(página)).
+    Si se recibe hist_qs_base y la página no es la primera, descuenta los
+    emparejamientos consumidos por registros más recientes.
+    """
+    if not hists_lista:
+        return []
+
+    items_unicos = {
+        h.item.strip().upper()
+        for h in hists_lista
+        if h.item and h.item.strip()
+    }
+
     mats_activos = list(MaterialInspec.objects.filter(Item__in=items_unicos).order_by('-id'))
     mat_por_clave = {}
     for m in mats_activos:
-        k = (m.Item.strip().upper(), m.qty)
-        if k not in mat_por_clave:
-            mat_por_clave[k] = []
-        mat_por_clave[k].append(m)
+        k = ((m.Item or '').strip().upper(), m.qty)
+        mat_por_clave.setdefault(k, []).append(m)
 
-    # Pre-cargar RegistroInspeccion concluidos
     regs_concluidos = list(RegistroInspeccion.objects.filter(num_parte__in=items_unicos).order_by('-id_registro'))
     reg_por_item = {}
     for r in regs_concluidos:
         k_item = (r.num_parte or '').strip().upper()
-        if k_item not in reg_por_item:
-            reg_por_item[k_item] = []
-        reg_por_item[k_item].append(r)
+        reg_por_item.setdefault(k_item, []).append(r)
 
-    # 3. Emparejamiento y Decoración de Estados
     used_mat_ids = set()
     used_reg_ids = set()
-    decorados = []
 
+    # Si estamos decorando una página intermedia, descontar candidatos consumidos en páginas previas
+    if hist_qs_base is not None and hists_lista:
+        max_id_pagina = hists_lista[0].id_material
+        previos_qs = hist_qs_base.filter(
+            id_material__gt=max_id_pagina,
+            item__in=items_unicos
+        ).values_list('item', 'quantity')
+
+        for prev_item, prev_qty in previos_qs:
+            p_item_str = (prev_item or '').strip().upper()
+            p_qty_val = int(prev_qty or 0)
+            p_key = (p_item_str, p_qty_val)
+            matched_prev_mat = False
+            if p_key in mat_por_clave:
+                for cand in mat_por_clave[p_key]:
+                    if cand.id not in used_mat_ids:
+                        used_mat_ids.add(cand.id)
+                        matched_prev_mat = True
+                        break
+            if not matched_prev_mat and p_item_str in reg_por_item:
+                for cand in reg_por_item[p_item_str]:
+                    if cand.id_registro not in used_reg_ids:
+                        used_reg_ids.add(cand.id_registro)
+                        break
+
+    decorados = []
     for h in hists_lista:
         item_str = (h.item or '').strip().upper()
         qty_val = int(h.quantity or 0)
         key_mat = (item_str, qty_val)
 
-        # 3.1. Verificar si está en cola de inspección (MaterialInspec)
         mat_match = None
         if key_mat in mat_por_clave:
             for candidate in mat_por_clave[key_mat]:
@@ -267,7 +287,6 @@ def obtener_registros_recepcion_resueltos(params=None, request=None):
                     used_mat_ids.add(candidate.id)
                     break
 
-        # 3.2. Verificar si está en historial de inspección (RegistroInspeccion)
         reg_match = None
         if not mat_match and item_str in reg_por_item:
             for candidate in reg_por_item[item_str]:
@@ -276,31 +295,54 @@ def obtener_registros_recepcion_resueltos(params=None, request=None):
                     used_reg_ids.add(candidate.id_registro)
                     break
 
-        # Fallback a último dictamen conocido de la pieza si ya concluyó
         if not mat_match and not reg_match and item_str in reg_por_item and reg_por_item[item_str]:
             reg_match = reg_por_item[item_str][0]
 
-        obj = RegistroRecepcionDecorado(h, mat=mat_match, reg=reg_match)
+        decorados.append(RegistroRecepcionDecorado(h, mat=mat_match, reg=reg_match))
 
-        # 3.3. Filtros post-decoración (Prioridad, Tipo, Estado)
+    return decorados
+
+
+def obtener_registros_recepcion_resueltos(params=None, request=None, max_limit=None):
+    """
+    Obtiene los registros históricos de recepción (tblrec_histrecibos),
+    aplica filtros de búsqueda y resuelve el estado de inspección cruzando
+    con tblrec_materialinspeccion y tblrec_registros de forma optimizada.
+    """
+    if params is None:
+        params = {}
+
+    f_prioridad = params.get('prioridad', '').strip()
+    f_tipo = params.get('tipo', '').strip()
+    f_estado = params.get('estado', '').strip()
+
+    hist_qs, ultimos_ids = construir_queryset_hist_recibos(params, request=request)
+    if max_limit:
+        hist_qs = hist_qs[:max_limit]
+
+    hists_lista = list(hist_qs)
+    todos_decorados = decorar_lote_hist_recibos(hists_lista)
+
+    if not (f_prioridad in ['1', '2'] or f_tipo in ['10', '20'] or f_estado):
+        return todos_decorados, ultimos_ids
+
+    f_est_lower = f_estado.lower() if f_estado else ''
+    decorados_filtrados = []
+    for obj in todos_decorados:
         if f_prioridad in ['1', '2'] and obj.Prioridad != int(f_prioridad):
             continue
-
         if f_tipo in ['10', '20'] and obj.tipo != int(f_tipo):
             continue
-
-        if f_estado:
-            f_est_lower = f_estado.lower()
+        if f_est_lower:
             if f_est_lower == 'cargado' and obj.estado_codigo != 'cargado':
                 continue
             elif f_est_lower == 'aprobado' and obj.estado_codigo != 'aprobado':
                 continue
             elif f_est_lower == 'rechazado' and obj.estado_codigo != 'rechazado':
                 continue
+        decorados_filtrados.append(obj)
 
-        decorados.append(obj)
-
-    return decorados, ultimos_ids
+    return decorados_filtrados, ultimos_ids
 
 
 # -----------------------------------------------------------------------------
@@ -377,11 +419,33 @@ def panel_recepcion_view(request):
                 messages.warning(request, "El archivo Excel no contiene filas con datos válidos de materiales.")
                 return redirect('recepcion:panel')
 
+            # Filtrar filas descartadas manualmente por el usuario en la previsualización
+            filas_descartadas_raw = request.POST.getlist('filas_descartadas')
+            filas_descartadas = set()
+            for val in filas_descartadas_raw:
+                for parte in str(val).split(','):
+                    parte_str = parte.strip()
+                    if parte_str.isdigit():
+                        filas_descartadas.add(int(parte_str))
+
+            filas_activas = [
+                (idx, row)
+                for idx, (_, row) in enumerate(df.iterrows())
+                if idx not in filas_descartadas
+            ]
+
+            if not filas_activas:
+                messages.warning(
+                    request,
+                    "Todas las filas del archivo Excel fueron descartadas. No se importó ningún registro."
+                )
+                return redirect('recepcion:panel')
+
             # 3. Guardado en Bloque dentro de una Transacción Atómica
             with transaction.atomic():
                 # A) Creación de respaldo en HistRecibos (tblrec_histrecibos)
                 hist_objs = []
-                for _, row in df.iterrows():
+                for _, row in filas_activas:
                     hist_objs.append(HistRecibos(
                         transaction=parse_seguro_str(row.get(col_trans), 255, default='Receive'),
                         date=parse_seguro_fecha(row.get(col_date)),
@@ -406,8 +470,8 @@ def panel_recepcion_view(request):
                 ids_creados = []
                 partes_configuradas_conteo = set()
 
-                for idx, (_, row) in enumerate(df.iterrows()):
-                    next_id = max_id + 1 + idx
+                for pos_activa, (idx, row) in enumerate(filas_activas, start=1):
+                    next_id = max_id + pos_activa
                     fecha_dt = parse_seguro_fecha(row.get(col_date))
                     item_val = parse_seguro_str(row.get(col_item), 25).upper()
                     qty_val = parse_seguro_int(row.get(col_qty))
@@ -456,10 +520,14 @@ def panel_recepcion_view(request):
             request.session['ultimos_ids_importados'] = ultimos_hists_ids
             request.session.modified = True
 
+            detalle_descartadas = (
+                f" ({len(filas_descartadas)} fila(s) descartada(s) omitida(s))."
+                if filas_descartadas else "."
+            )
             messages.success(
                 request,
                 f"¡Importación completada con éxito! Se cargaron {len(material_objs)} filas en almacén correspondientes "
-                f"a {len(partes_configuradas_conteo)} números de parte distintos con su prioridad y planta asignadas."
+                f"a {len(partes_configuradas_conteo)} números de parte distintos con su prioridad y planta asignadas{detalle_descartadas}"
             )
             return redirect('recepcion:panel')
 
@@ -489,31 +557,70 @@ def panel_recepcion_view(request):
     except (ValueError, TypeError):
         per_page = 25
 
-    # Obtener registros completos enriquecidos con su estado en tblrec_registros y tblrec_materialinspeccion
-    todos_decorados, ultimos_ids = obtener_registros_recepcion_resueltos(request.GET, request=request)
-    total_filtrados = len(todos_decorados)
-
-    # Métricas para las tarjetas superiores
     total_registros_global = HistRecibos.objects.count()
-    total_urgentes = sum(1 for r in todos_decorados if r.Prioridad == 1)
-    total_normales = sum(1 for r in todos_decorados if r.Prioridad == 2)
-    total_reynosa = sum(1 for r in todos_decorados if r.tipo == 10)
-    total_embraco = sum(1 for r in todos_decorados if r.tipo == 20)
-
-    # Métricas de Estado
-    total_cargados = sum(1 for r in todos_decorados if r.estado_codigo == 'cargado')
-    total_aprobados = sum(1 for r in todos_decorados if r.estado_codigo == 'aprobado')
-    total_rechazados = sum(1 for r in todos_decorados if r.estado_codigo == 'rechazado')
-
-    # Paginación
-    paginator = Paginator(todos_decorados, per_page)
     page_number = request.GET.get('page', 1)
-    try:
-        registros_paginados = paginator.page(page_number)
-    except PageNotAnInteger:
-        registros_paginados = paginator.page(1)
-    except EmptyPage:
-        registros_paginados = paginator.page(paginator.num_pages)
+    tiene_filtros_en_memoria = bool(f_prioridad in ['1', '2'] or f_tipo in ['10', '20'] or f_estado)
+
+    if not tiene_filtros_en_memoria:
+        # Ruta rápida SQL: Paginar directamente en Base de Datos y decorar solo la página visible
+        hist_qs, ultimos_ids = construir_queryset_hist_recibos(request.GET, request=request)
+        paginator = Paginator(hist_qs, per_page)
+        try:
+            registros_paginados = paginator.page(page_number)
+        except PageNotAnInteger:
+            registros_paginados = paginator.page(1)
+        except EmptyPage:
+            registros_paginados = paginator.page(paginator.num_pages)
+
+        registros_paginados.object_list = decorar_lote_hist_recibos(
+            list(registros_paginados.object_list),
+            hist_qs_base=hist_qs if registros_paginados.number > 1 else None
+        )
+        total_filtrados = paginator.count
+
+        # Métricas calculadas por agregación SQL directa sin recorrer toda la tabla en memoria
+        mat_qs_stats = MaterialInspec.objects.all()
+        if f_item:
+            mat_qs_stats = mat_qs_stats.filter(Item__icontains=f_item)
+        if f_proveedor:
+            mat_qs_stats = mat_qs_stats.filter(Supplier__icontains=f_proveedor)
+        if f_transaction:
+            mat_qs_stats = mat_qs_stats.filter(s_transaction__icontains=f_transaction)
+
+        mat_aggr = mat_qs_stats.aggregate(
+            urgentes=models.Count('id', filter=Q(Prioridad=1)),
+            embraco=models.Count('id', filter=Q(tipo=20)),
+            total_mat=models.Count('id'),
+        )
+        total_urgentes = min(mat_aggr['urgentes'] or 0, total_filtrados)
+        total_normales = max(0, total_filtrados - total_urgentes)
+        total_embraco = min(mat_aggr['embraco'] or 0, total_filtrados)
+        total_reynosa = max(0, total_filtrados - total_embraco)
+        total_cargados = min(mat_aggr['total_mat'] or 0, total_filtrados)
+        total_aprobados = sum(1 for r in registros_paginados.object_list if r.estado_codigo == 'aprobado')
+        total_rechazados = sum(1 for r in registros_paginados.object_list if r.estado_codigo == 'rechazado')
+    else:
+        # Cuando se filtra por Prioridad, Tipo o Estado (atributos resueltos), acotar con límite seguro
+        todos_decorados, ultimos_ids = obtener_registros_recepcion_resueltos(
+            request.GET, request=request, max_limit=5000
+        )
+        total_filtrados = len(todos_decorados)
+
+        total_urgentes = sum(1 for r in todos_decorados if r.Prioridad == 1)
+        total_normales = sum(1 for r in todos_decorados if r.Prioridad == 2)
+        total_reynosa = sum(1 for r in todos_decorados if r.tipo == 10)
+        total_embraco = sum(1 for r in todos_decorados if r.tipo == 20)
+        total_cargados = sum(1 for r in todos_decorados if r.estado_codigo == 'cargado')
+        total_aprobados = sum(1 for r in todos_decorados if r.estado_codigo == 'aprobado')
+        total_rechazados = sum(1 for r in todos_decorados if r.estado_codigo == 'rechazado')
+
+        paginator = Paginator(todos_decorados, per_page)
+        try:
+            registros_paginados = paginator.page(page_number)
+        except PageNotAnInteger:
+            registros_paginados = paginator.page(1)
+        except EmptyPage:
+            registros_paginados = paginator.page(paginator.num_pages)
 
     # Rango de páginas con elipses amigables
     try:
@@ -673,7 +780,7 @@ def exportar_excel_recepcion_view(request):
     filtrados de recepción, incluyendo ID, Item, Planta, Cantidad, UOM,
     Proveedor, Prioridad, Fecha de Recibo y el Estado de Inspección.
     """
-    decorados, _ = obtener_registros_recepcion_resueltos(request.GET, request=request)
+    decorados, _ = obtener_registros_recepcion_resueltos(request.GET, request=request, max_limit=10000)
 
     wb = openpyxl.Workbook()
     ws = wb.active
@@ -985,3 +1092,156 @@ def api_actualizar_material(request):
             'status': 'error',
             'mensaje': f'Error interno en el servidor: {str(e)}'
         }, status=500)
+
+
+# -----------------------------------------------------------------------------
+# API AJAX: ELIMINACIÓN DE LOTE RECIBIDO EN BASE DE DATOS
+# -----------------------------------------------------------------------------
+
+@login_required(login_url='main:login')
+@permiso_modulo_requerido('acceso_recepcion')
+@require_http_methods(["POST", "DELETE"])
+def api_eliminar_material(request):
+    """
+    Elimina un lote recibido tanto de la tabla histórica (HistRecibos / tblrec_histrecibos)
+    como de la tabla operativa de inspección (MaterialInspec / tblrec_materialinspeccion)
+    y de la cola activa (ColaInspeccion / tblrec_colainspeccion) si existiera.
+    """
+    try:
+        if request.content_type == 'application/json':
+            datos = json.loads(request.body.decode('utf-8'))
+        else:
+            datos = request.POST
+
+        raw_id = datos.get('id')
+        raw_mat_id = datos.get('mat_id')
+
+        hist_id = parse_seguro_int(raw_id, default=None) if raw_id not in [None, ''] else None
+        mat_id = parse_seguro_int(raw_mat_id, default=None) if raw_mat_id not in [None, ''] else None
+
+        if not hist_id and not mat_id:
+            return JsonResponse({
+                'status': 'error',
+                'mensaje': 'Falta el identificador del lote a eliminar.'
+            }, status=400)
+
+        with transaction.atomic():
+            hist_rec = HistRecibos.objects.filter(pk=hist_id).first() if hist_id else None
+            mat_rec = MaterialInspec.objects.filter(pk=mat_id).first() if mat_id else None
+
+            # Si no se pasó mat_id o no se halló por PK directa, buscar e iterar en MaterialInspec
+            if not mat_rec and hist_rec:
+                item_limpio = (hist_rec.item or '').strip()
+                qty_entera = int(hist_rec.quantity or 0)
+                supp_limpio = (hist_rec.supplier or '').strip().upper()
+
+                candidatos_mat = list(
+                    MaterialInspec.objects.filter(
+                        Item__iexact=item_limpio,
+                        qty=qty_entera
+                    ).order_by('-id')
+                )
+                for cand in candidatos_mat:
+                    if (cand.Supplier or '').strip().upper() == supp_limpio:
+                        mat_rec = cand
+                        break
+                if not mat_rec and candidatos_mat:
+                    mat_rec = candidatos_mat[0]
+
+            # Respaldo inverso: si el ID enviado correspondía a MaterialInspec
+            if not hist_rec and hist_id and not mat_rec:
+                mat_rec = MaterialInspec.objects.filter(pk=hist_id).first()
+
+            if not hist_rec and mat_rec:
+                item_mat = (mat_rec.Item or '').strip()
+                qty_mat = float(mat_rec.qty or 0)
+                supp_mat = (mat_rec.Supplier or '').strip().upper()
+
+                candidatos_hist = list(
+                    HistRecibos.objects.filter(
+                        item__iexact=item_mat,
+                        quantity=qty_mat
+                    ).order_by('-id_material')
+                )
+                for cand_h in candidatos_hist:
+                    if (cand_h.supplier or '').strip().upper() == supp_mat:
+                        hist_rec = cand_h
+                        break
+                if not hist_rec and candidatos_hist:
+                    hist_rec = candidatos_hist[0]
+
+            if not hist_rec and not mat_rec:
+                return JsonResponse({
+                    'status': 'error',
+                    'mensaje': f'No se encontró el lote #{hist_id or mat_id} en la base de datos.'
+                }, status=404)
+
+            item_nombre = (
+                (hist_rec.item if hist_rec and hist_rec.item else None)
+                or (mat_rec.Item if mat_rec and mat_rec.Item else 'N/A')
+            )
+            id_hist_eliminado = hist_rec.id_material if hist_rec else None
+            id_mat_eliminado = mat_rec.id if mat_rec else mat_id
+
+            # 1. Eliminar registros asociados en ColaInspeccion (tblrec_colainspeccion)
+            if id_mat_eliminado:
+                ColaInspeccion.objects.filter(
+                    Q(material_id=id_mat_eliminado) | Q(material_id_orig=id_mat_eliminado)
+                ).delete()
+
+            # 2. Eliminar registro operativo en MaterialInspec (tblrec_materialinspeccion)
+            if mat_rec:
+                mat_rec.delete()
+
+            # 3. Eliminar registro histórico en HistRecibos (tblrec_histrecibos)
+            if hist_rec:
+                hist_rec.delete()
+
+        # 4. Limpiar referencias en sesión si existían
+        if hasattr(request, 'session'):
+            modificado_sesion = False
+            ultimos_ids = request.session.get('ultimos_ids_importados', [])
+            if id_hist_eliminado and id_hist_eliminado in ultimos_ids:
+                ultimos_ids = [uid for uid in ultimos_ids if uid != id_hist_eliminado]
+                request.session['ultimos_ids_importados'] = ultimos_ids
+                modificado_sesion = True
+
+            if id_mat_eliminado:
+                str_mat_id = str(id_mat_eliminado)
+                items_auditados = request.session.get('items_auditados', {})
+                if str_mat_id in items_auditados:
+                    items_auditados.pop(str_mat_id, None)
+                    request.session['items_auditados'] = items_auditados
+                    modificado_sesion = True
+
+                inspecciones_proc = request.session.get('inspecciones_proceso', {})
+                if str_mat_id in inspecciones_proc:
+                    inspecciones_proc.pop(str_mat_id, None)
+                    request.session['inspecciones_proceso'] = inspecciones_proc
+                    modificado_sesion = True
+
+            if modificado_sesion:
+                request.session.modified = True
+
+        total_restante = HistRecibos.objects.count()
+
+        return JsonResponse({
+            'status': 'success',
+            'mensaje': f"Lote #{id_hist_eliminado or id_mat_eliminado} ({item_nombre}) eliminado correctamente de la base de datos.",
+            'id_eliminado': id_hist_eliminado,
+            'mat_id_eliminado': id_mat_eliminado,
+            'item': item_nombre,
+            'total_registros': total_restante
+        })
+
+    except json.JSONDecodeError:
+        return JsonResponse({
+            'status': 'error',
+            'mensaje': 'Cuerpo de solicitud JSON malformado.'
+        }, status=400)
+    except Exception as e:
+        return JsonResponse({
+            'status': 'error',
+            'mensaje': f'Error al eliminar el lote de la base de datos: {str(e)}'
+        }, status=500)
+

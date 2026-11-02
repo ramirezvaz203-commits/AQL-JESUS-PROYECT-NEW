@@ -15,7 +15,8 @@ from django.shortcuts import render, get_object_or_404
 from django.http import JsonResponse, HttpResponse
 from django.views.decorators.http import require_POST
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
-from django.db.models import Q
+from django.core.cache import cache
+from django.db.models import Q, Count
 from django.contrib.auth.decorators import login_required
 from django.contrib.admin.models import LogEntry, CHANGE
 from django.contrib.contenttypes.models import ContentType
@@ -140,39 +141,50 @@ def listado_registros_view(request):
     """
     base_qs = RegistroInspeccion.objects.all().order_by('-id_registro')
 
-    # Métricas globales del sistema
-    total_registros_global = base_qs.count()
-    total_aceptados_global = base_qs.filter(Q(estado__iexact='ACEPTADO') | Q(estado__iexact='APROBADO')).count()
-    total_rechazados_global = base_qs.filter(estado__iexact='RECHAZADO').count()
-    total_desviaciones_global = base_qs.filter(num_desviacion__isnull=False).exclude(num_desviacion=0).count()
-
-    # Listas distintas para poblar los filtros desplegables de la BD
-    lista_partes = (
-        RegistroInspeccion.objects
-        .exclude(num_parte__isnull=True)
-        .exclude(num_parte='')
-        .values_list('num_parte', flat=True)
-        .distinct()
-        .order_by('num_parte')
+    # Métricas globales del sistema consolidadas en una sola consulta SQL
+    metricas_globales = RegistroInspeccion.objects.aggregate(
+        total=Count('id_registro'),
+        aceptados=Count('id_registro', filter=Q(estado__iexact='ACEPTADO') | Q(estado__iexact='APROBADO')),
+        rechazados=Count('id_registro', filter=Q(estado__iexact='RECHAZADO')),
+        desviaciones=Count('id_registro', filter=Q(num_desviacion__isnull=False) & ~Q(num_desviacion=0)),
     )
+    total_registros_global = metricas_globales['total'] or 0
+    total_aceptados_global = metricas_globales['aceptados'] or 0
+    total_rechazados_global = metricas_globales['rechazados'] or 0
+    total_desviaciones_global = metricas_globales['desviaciones'] or 0
 
-    lista_proveedores = (
-        RegistroInspeccion.objects
-        .exclude(proveedor__isnull=True)
-        .exclude(proveedor='')
-        .values_list('proveedor', flat=True)
-        .distinct()
-        .order_by('proveedor')
-    )
+    # Listas distintas para poblar los filtros desplegables (con caché de 60s y tope seguro de 1000)
+    filtros_cache = cache.get('reportes_filtros_desplegables')
+    if filtros_cache is not None:
+        lista_partes, lista_proveedores, lista_inspectores = filtros_cache
+    else:
+        lista_partes = list(
+            RegistroInspeccion.objects
+            .exclude(num_parte__isnull=True)
+            .exclude(num_parte='')
+            .values_list('num_parte', flat=True)
+            .distinct()
+            .order_by('num_parte')[:1000]
+        )
 
-    lista_inspectores = (
-        RegistroInspeccion.objects
-        .exclude(inspector__isnull=True)
-        .exclude(inspector='')
-        .values_list('inspector', flat=True)
-        .distinct()
-        .order_by('inspector')
-    )
+        lista_proveedores = list(
+            RegistroInspeccion.objects
+            .exclude(proveedor__isnull=True)
+            .exclude(proveedor='')
+            .values_list('proveedor', flat=True)
+            .distinct()
+            .order_by('proveedor')[:1000]
+        )
+
+        lista_inspectores = list(
+            RegistroInspeccion.objects
+            .exclude(inspector__isnull=True)
+            .exclude(inspector='')
+            .values_list('inspector', flat=True)
+            .distinct()
+            .order_by('inspector')[:500]
+        )
+        cache.set('reportes_filtros_desplegables', (lista_partes, lista_proveedores, lista_inspectores), 60)
 
     # Capturar parámetros de filtro
     f_lote = request.GET.get('lote', '').strip()
@@ -193,12 +205,10 @@ def listado_registros_view(request):
     except (ValueError, TypeError):
         per_page = 25
 
-    # Aplicar filtros
+    # Aplicar filtros y paginación directa en SQL (LIMIT / OFFSET)
     registros_filtrados = aplicar_filtros_registros(base_qs, request.GET)
-    total_filtrados = registros_filtrados.count()
-
-    # Paginación
     paginator = Paginator(registros_filtrados, per_page)
+    total_filtrados = paginator.count
     page_number = request.GET.get('page', 1)
     try:
         registros_paginados = paginator.page(page_number)
@@ -361,9 +371,9 @@ def exportar_excel_view(request):
         cell.alignment = align_center
         cell.border = borde_fino
 
-    # 3. Llenado de filas de datos
+    # 3. Llenado de filas de datos (acotado y en bloques para uso constante de RAM)
     fila_actual = 5
-    for r in registros:
+    for r in registros[:10000].iterator(chunk_size=1000):
         ws.row_dimensions[fila_actual].height = 20
 
         # Formatear fechas y horas
@@ -524,28 +534,44 @@ def modificar_estado_ajax(request):
     elif not num_scar:
         registro.num_scar = None
 
-    # Guardar comentario limpio y legible en descripcion (máx 50 caracteres en BD)
+    # Guardar comentario limpio y legible en descripcion (máx 500 caracteres en BD)
     if motivo:
-        nota = motivo[:50]
+        nota = motivo[:500]
     else:
-        nota = f"Cambio a {nuevo_estado}"[:50]
+        nota = f"Cambio a {nuevo_estado}"[:500]
 
     registro.descripcion = nota
 
+    resultado_skiplot = {'actualizado': False}
     try:
         registro.save()
+
+        # Sincronizar fase del ciclo Skip-Lot (INTERRUMPIDO <-> SKIP_LOT) en adm_numeros
+        try:
+            from adm_numeros.views import sincronizar_fase_skiplot_por_dictamen
+            resultado_skiplot = sincronizar_fase_skiplot_por_dictamen(
+                num_parte=registro.num_parte,
+                proveedor=registro.proveedor,
+                nuevo_estado=nuevo_estado,
+                estado_anterior=estado_anterior,
+            )
+        except Exception:
+            resultado_skiplot = {'actualizado': False}
 
         # Trazabilidad nativa en django_admin_log
         if request.user.is_authenticated:
             try:
                 ct = ContentType.objects.get_for_model(registro)
+                extra_skiplot = ""
+                if resultado_skiplot.get('actualizado'):
+                    extra_skiplot = f" | Ciclo Skip-Lot: {resultado_skiplot.get('fase_anterior')} -> {resultado_skiplot.get('fase_nueva')}"
                 LogEntry.objects.log_action(
                     user_id=request.user.id,
                     content_type_id=ct.pk,
                     object_id=str(registro.pk),
                     object_repr=f"Lote {registro.lote} (Parte {registro.num_parte})",
                     action_flag=CHANGE,
-                    change_message=f"Dictamen modificado de {estado_anterior} a {nuevo_estado}. Autorizado: {autorizado_por}. Motivo: {nota}"
+                    change_message=f"Dictamen modificado de {estado_anterior} a {nuevo_estado}. Autorizado: {autorizado_por}. Motivo: {nota}{extra_skiplot}"
                 )
             except Exception:
                 pass
@@ -555,14 +581,20 @@ def modificar_estado_ajax(request):
             'message': f'Error al guardar en la base de datos: {str(e)}'
         }, status=500)
 
+    msg_skiplot = ""
+    if resultado_skiplot.get('actualizado'):
+        msg_skiplot = f" Fase Skip-Lot actualizada a {resultado_skiplot.get('fase_nueva')}."
+
     return JsonResponse({
         'status': 'success',
-        'message': f'Inspección #{registro.id_registro} (Lote: {registro.lote}) actualizada exitosamente de "{estado_anterior}" a "{nuevo_estado}".',
+        'message': f'Inspección #{registro.id_registro} (Lote: {registro.lote}) actualizada exitosamente de "{estado_anterior}" a "{nuevo_estado}".{msg_skiplot}',
+        'skiplot': resultado_skiplot,
         'registro': {
             'id_registro': registro.id_registro,
             'lote': registro.lote,
             'num_parte': registro.num_parte,
             'estado': registro.estado,
+            'estado_skiplot': resultado_skiplot.get('fase_nueva'),
             'num_desviacion': registro.num_desviacion or '---',
             'num_or': registro.num_or or '---',
             'num_scar': registro.num_scar or '---',

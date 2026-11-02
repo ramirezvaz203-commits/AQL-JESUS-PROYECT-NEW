@@ -1537,3 +1537,324 @@ body {
     border-color: #475569;
     color: #f8fafc;
 }
+
+/* ==========================================================================
+   BOTONES DE DESCARTAR FILA (EXCEL) Y ELIMINAR LOTE (TABLA PAGINADA)
+   ========================================================================== */
+.btn-descartar-archivo {
+    background-color: #fef2f2;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
+    border-radius: var(--radius-sm);
+    padding: 3px 9px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.btn-descartar-archivo:hover {
+    background-color: #fee2e2;
+    border-color: #fca5a5;
+    color: #991b1b;
+}
+
+.btn-descartar-fila {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 4px 10px;
+    background-color: #fff1f2;
+    color: #be123c;
+    border: 1px solid #fecdd3;
+    border-radius: var(--radius-sm);
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+}
+
+.btn-descartar-fila:hover {
+    background-color: #ffe4e6;
+    border-color: #fda4af;
+    color: #9f1239;
+    transform: translateY(-1px);
+}
+
+.btn-bulk-restaurar {
+    background-color: #f0fdf4 !important;
+    color: #166534 !important;
+    border-color: #86efac !important;
+}
+
+.btn-bulk-restaurar:hover {
+    background-color: #dcfce7 !important;
+    color: #14532d !important;
+}
+
+.badge-descartadas-resumen {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 2px 8px;
+    background-color: #fff1f2;
+    color: #be123c;
+    border: 1px solid #fecdd3;
+    border-radius: var(--radius-pill);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.btn-eliminar-lote {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 5px 11px;
+    background-color: #fef2f2;
+    color: #dc2626;
+    border: 1px solid #fecaca;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+}
+
+.btn-eliminar-lote:hover {
+    background-color: #dc2626;
+    border-color: #b91c1c;
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(220, 38, 38, 0.28);
+    transform: translateY(-1px);
+}
+
+.fila-anim-descartar,
+.fila-anim-eliminar {
+    opacity: 0;
+    transform: translateX(18px);
+    background-color: #fee2e2 !important;
+    transition: all 0.18s ease-out;
+}
+
+/* ==========================================================================
+   MODAL DE CONFIRMACIÓN PARA ELIMINAR LOTE RECIBIDO
+   ========================================================================== */
+.modal-recepcion-overlay {
+    position: fixed;
+    inset: 0;
+    background-color: rgba(15, 23, 42, 0.55);
+    backdrop-filter: blur(2px);
+    z-index: 99990;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.modal-recepcion-box {
+    background-color: #ffffff;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    width: 100%;
+    max-width: 440px;
+    box-shadow: var(--shadow-lg);
+    overflow: hidden;
+    animation: modalFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes modalFadeIn {
+    from {
+        opacity: 0;
+        transform: scale(0.95) translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
+.modal-recepcion-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border-subtle);
+    background-color: #fff1f2;
+}
+
+.modal-recepcion-icon-danger {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background-color: #ffe4e6;
+    color: #dc2626;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.modal-recepcion-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 800;
+    color: #881337;
+}
+
+.modal-recepcion-subtitle {
+    margin: 2px 0 0 0;
+    font-size: 12px;
+    color: #9f1239;
+}
+
+.modal-recepcion-close {
+    margin-left: auto;
+    background: none;
+    border: none;
+    font-size: 22px;
+    line-height: 1;
+    color: #881337;
+    cursor: pointer;
+    opacity: 0.7;
+}
+
+.modal-recepcion-close:hover {
+    opacity: 1;
+}
+
+.modal-recepcion-body {
+    padding: 18px 20px;
+    font-size: 14px;
+    color: var(--text-primary);
+}
+
+.modal-eliminar-resumen {
+    background-color: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: var(--radius-sm);
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+}
+
+.modal-eliminar-resumen > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.modal-eliminar-resumen span {
+    color: var(--text-secondary);
+}
+
+.modal-recepcion-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 12px 20px;
+    background-color: #f8fafc;
+    border-top: 1px solid var(--border-subtle);
+}
+
+.btn-modal-cancelar {
+    padding: 8px 16px;
+    border: 1px solid #cbd5e1;
+    background-color: #ffffff;
+    color: #334155;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.btn-modal-cancelar:hover {
+    background-color: #f1f5f9;
+    color: #0f172a;
+}
+
+.btn-modal-eliminar {
+    padding: 8px 16px;
+    border: 1px solid #b91c1c;
+    background-color: #dc2626;
+    color: #ffffff;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s;
+}
+
+.btn-modal-eliminar:hover:not(:disabled) {
+    background-color: #b91c1c;
+}
+
+.btn-modal-eliminar:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+}
+
+/* Adaptación Modo Oscuro para botones de descarte/eliminación y modal */
+[data-theme="dark"] .btn-descartar-archivo,
+[data-theme="dark"] .btn-descartar-fila,
+[data-theme="dark"] .btn-eliminar-lote {
+    background-color: #450a0a;
+    border-color: #7f1d1d;
+    color: #fca5a5;
+}
+
+[data-theme="dark"] .btn-descartar-fila:hover,
+[data-theme="dark"] .btn-eliminar-lote:hover {
+    background-color: #dc2626;
+    border-color: #ef4444;
+    color: #ffffff;
+}
+
+[data-theme="dark"] .modal-recepcion-box {
+    background-color: #1e293b;
+    border-color: #334155;
+}
+
+[data-theme="dark"] .modal-recepcion-header {
+    background-color: #450a0a;
+    border-color: #7f1d1d;
+}
+
+[data-theme="dark"] .modal-recepcion-title,
+[data-theme="dark"] .modal-recepcion-close {
+    color: #fecaca;
+}
+
+[data-theme="dark"] .modal-recepcion-subtitle {
+    color: #fca5a5;
+}
+
+[data-theme="dark"] .modal-recepcion-body {
+    color: #f1f5f9;
+}
+
+[data-theme="dark"] .modal-eliminar-resumen {
+    background-color: #0f172a;
+    border-color: #334155;
+    color: #e2e8f0;
+}
+
+[data-theme="dark"] .modal-recepcion-footer {
+    background-color: #152238;
+    border-color: #334155;
+}
+
+[data-theme="dark"] .btn-modal-cancelar {
+    background-color: #334155;
+    border-color: #475569;
+    color: #f8fafc;
+}
+

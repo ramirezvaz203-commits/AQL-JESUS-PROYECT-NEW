@@ -15,6 +15,7 @@ from django.db import transaction
 from django.http import JsonResponse, HttpResponseNotAllowed
 from django.shortcuts import render
 from django.views.decorators.csrf import ensure_csrf_cookie
+from django.views.decorators.cache import never_cache
 from django.contrib.auth.decorators import login_required
 from django.contrib.admin.models import LogEntry, ADDITION, CHANGE, DELETION
 from django.contrib.contenttypes.models import ContentType
@@ -112,6 +113,7 @@ def api_get_proveedores(request):
         return JsonResponse({'success': False, 'error': str(e)}, status=500)
 
 
+@never_cache
 def api_get_detalles_np(request):
     """
     Vista GET que devuelve un JsonResponse unificado con los datos actuales del N.P.
@@ -551,4 +553,78 @@ def api_evaluar_lote_skiplot(request):
     resultado = evaluar_lote_skiplot(partprov, cantidad_lote=qty)
     resultado['success'] = True
     return JsonResponse(resultado)
+
+
+def sincronizar_fase_skiplot_por_dictamen(
+    num_parte: str,
+    proveedor: str,
+    nuevo_estado: str,
+    estado_anterior: str = ''
+) -> dict:
+    """
+    Sincroniza la fase del ciclo Skip-Lot (tblrec_partprov.estado_skiplot) cuando se
+    modifica el dictamen de un lote inspeccionado en el módulo de Reportes:
+    - Si el nuevo dictamen es ACEPTADO (ej. cambia de RECHAZADO a ACEPTADO):
+      cambia la fase de INTERRUMPIDO a SKIP_LOT (salteo activo).
+    - Si el nuevo dictamen es RECHAZADO (ej. cambia de ACEPTADO a RECHAZADO):
+      cambia la fase de SKIP_LOT a INTERRUMPIDO y reinicia los contadores de racha.
+    """
+    np_clean = (num_parte or '').strip()
+    prov_clean = (proveedor or '').strip()
+    nuevo_est = (nuevo_estado or '').strip().upper()
+
+    if not np_clean:
+        return {'actualizado': False, 'motivo': 'Número de parte vacío.'}
+
+    partprov = None
+    if prov_clean:
+        partprov = tblrec_partprov.objects.filter(num_parte=np_clean, proveedor=prov_clean).first()
+        if not partprov:
+            partprov = tblrec_partprov.objects.filter(num_parte=np_clean, proveedor__iexact=prov_clean).first()
+    if not partprov:
+        partprov = tblrec_partprov.objects.filter(num_parte=np_clean).first()
+
+    if not partprov:
+        return {'actualizado': False, 'motivo': f'No se encontró configuración Skip-Lot para {np_clean}.'}
+
+    fase_anterior = (partprov.estado_skiplot or 'CALIFICANDO').strip().upper()
+
+    with transaction.atomic():
+        if nuevo_est in ('ACEPTADO', 'APROBADO'):
+            # Al modificar dictamen a ACEPTADO en reportes, pasar fase de INTERRUMPIDO a SKIP_LOT (salteo activo)
+            partprov.skip_lot_habilitado = True
+            partprov.skiplot_habilitado = True
+            partprov.estado_skiplot = 'SKIP_LOT'
+            partprov.save()
+            return {
+                'actualizado': True,
+                'fase_anterior': fase_anterior,
+                'fase_nueva': 'SKIP_LOT',
+                'num_parte': np_clean,
+                'proveedor': partprov.proveedor,
+            }
+        elif nuevo_est == 'RECHAZADO':
+            # Al modificar dictamen a RECHAZADO en reportes, pasar fase de SKIP_LOT a INTERRUMPIDO y reiniciar racha
+            partprov.skip_lot_habilitado = True
+            partprov.skiplot_habilitado = True
+            partprov.estado_skiplot = 'INTERRUMPIDO'
+            partprov.lotes_consecutivos_aprobados = 0
+            partprov.muestras_acumuladas_visual = 0
+            partprov.save()
+            return {
+                'actualizado': True,
+                'fase_anterior': fase_anterior,
+                'fase_nueva': 'INTERRUMPIDO',
+                'num_parte': np_clean,
+                'proveedor': partprov.proveedor,
+            }
+
+    return {
+        'actualizado': False,
+        'fase_anterior': fase_anterior,
+        'fase_nueva': partprov.estado_skiplot,
+        'num_parte': np_clean,
+        'proveedor': partprov.proveedor,
+    }
+
 

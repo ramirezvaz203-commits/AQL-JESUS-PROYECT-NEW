@@ -5,6 +5,7 @@ Tablas físicas: tblrec_catalogonp, tblrec_partprov, tblrec_caracteristicas, tbl
 =============================================================================
 """
 
+import re
 from django.db import models
 
 
@@ -166,10 +167,44 @@ class tblrec_caracteristicas(models.Model):
         """Compatibilidad con plantillas y código previo que referencian id_parte."""
         return self.id_caracteristica
 
+    @property
+    def valor_nominal(self) -> float:
+        """
+        Extrae el valor nominal numérico de la columna 'caracteristica'.
+        Soporta tanto números puros ('77.42') como valores con unidad o sufijo ('107.2 MM', '45°', '.158 REF.').
+        Si no inicia con un número (ej. 'MAX. TIR RADIAL'), retorna 0.0.
+        """
+        texto = (self.caracteristica or '').strip()
+        if not texto:
+            return 0.0
+        try:
+            return float(texto)
+        except (ValueError, TypeError):
+            match = re.match(r'^([-+]?(?:\d+\.?\d*|\.\d+))', texto)
+            if match:
+                try:
+                    return float(match.group(1))
+                except (ValueError, TypeError):
+                    return 0.0
+            return 0.0
+
+    @property
+    def limite_min(self) -> float:
+        """Límite Inferior de Especificación (LIE): nominal - |menos|."""
+        tol_menos = abs(float(self.menos)) if self.menos is not None else 0.0
+        return round(self.valor_nominal - tol_menos, 6)
+
+    @property
+    def limite_max(self) -> float:
+        """Límite Superior de Especificación (LSE): nominal + |mas|."""
+        tol_mas = abs(float(self.mas)) if self.mas is not None else 0.0
+        return round(self.valor_nominal + tol_mas, 6)
+
 
 class herramientas(models.Model): 
     id_herramienta = models.AutoField(primary_key=True, db_column='id')
-    descripcion = models.CharField(max_length=100, db_column='descripcion', blank=True, null=True)
+    descripcion = models.CharField(max_length=150, db_column='descripcion', blank=True, null=True)
+    cantidad_disponible = models.IntegerField(db_column='cantidad_disponible', default=1, blank=True, null=True)
 
     class Meta:
         managed = False

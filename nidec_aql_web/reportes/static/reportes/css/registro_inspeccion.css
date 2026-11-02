@@ -532,9 +532,10 @@ body {
    6. TRAZABILIDAD Y COMENTARIOS LEGIBLES
    ============================================================================= */
 .td-desc-mod {
-    max-width: 240px;
-    min-width: 160px;
+    max-width: 260px;
+    min-width: 190px;
     font-size: 12px;
+    white-space: normal;
 }
 
 .badge-skiplot {
@@ -554,16 +555,40 @@ body {
 .comentario-wrap {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    max-width: 240px;
+    gap: 3px;
+    max-width: 260px;
+    cursor: pointer;
 }
 
 .comentario-texto {
     font-size: 12px;
     font-weight: 600;
     color: #1e293b;
-    line-height: 1.35;
+    line-height: 1.38;
+    white-space: normal;
     word-break: break-word;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.comentario-wrap.expandido .comentario-texto {
+    display: block;
+    -webkit-line-clamp: unset;
+    overflow: visible;
+}
+
+.btn-ver-comentario {
+    align-self: flex-start;
+    background: none;
+    border: none;
+    padding: 0;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #0284c7;
+    cursor: pointer;
+    text-decoration: underline;
 }
 
 .comentario-autor {

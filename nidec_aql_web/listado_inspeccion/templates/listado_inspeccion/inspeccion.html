@@ -31,6 +31,9 @@
     <input type="hidden" id="url_evaluar_skiplot" value="{% url 'listado_inspeccion:evaluar_skiplot_lote' %}">
     <input type="hidden" id="url_aprobar_skiplot" value="{% url 'listado_inspeccion:aprobar_skiplot_lote' %}">
     <input type="hidden" id="url_descartar_skiplot" value="{% url 'listado_inspeccion:descartar_skiplot' %}">
+    <input type="hidden" id="url_actualizar_proveedor" value="{% url 'listado_inspeccion:actualizar_proveedor_lote' %}">
+    <input type="hidden" id="sin_caracteristicas_flag" value="{{ sin_caracteristicas|yesno:'true,false' }}">
+    <input type="hidden" id="num_parte_activo" value="{{ num_parte }}">
     <input type="hidden" id="muestra_medible_val" value="{{ muestra_medible|default:0 }}">
     <input type="hidden" id="muestra_visual_val" value="{{ muestra_visual|default:0 }}">
 
@@ -115,9 +118,26 @@
                         <input type="text" value="{{ componente|default:descripcion }}" readonly class="input-readonly">
                     </div>
 
-                    <div class="campo">
-                        <label>Proveedor:</label>
-                        <input type="text" value="{{ proveedor }}" readonly class="input-readonly">
+                    <div class="campo {% if not proveedor_identificado %}campo-obligatorio campo-proveedor-no-identificado{% endif %}" id="contenedor-campo-proveedor">
+                        <label for="select_proveedor_manual">Proveedor <span class="req">*</span>:</label>
+                        {% if not proveedor_identificado %}
+                            <span class="nota-proveedor-error" id="nota-proveedor-error">
+                                ⚠️ Proveedor <strong>"{{ proveedor_original }}"</strong> no identificado para <strong>{{ num_parte }}</strong>. Seleccione uno de la lista:
+                            </span>
+                        {% endif %}
+                        <select id="select_proveedor_manual" class="select-proveedor-obligatorio {% if not proveedor_identificado %}input-proveedor-error select-error-rojo{% else %}select-ok-verde{% endif %}" required>
+                            <option value="" disabled {% if not proveedor_identificado %}selected{% endif %}>⚠️ Proveedor no identificado — Seleccione proveedor ({{ proveedores_asociados|length }})</option>
+                            {% for prov in proveedores_asociados %}
+                                <option value="{{ prov.proveedor }}"
+                                        data-aql-med="{{ prov.aql_medible }}"
+                                        data-aql-vis="{{ prov.aql_visual }}"
+                                        data-muestra-med="{{ prov.muestra_medible }}"
+                                        data-muestra-vis="{{ prov.muestra_visual }}"
+                                        {% if proveedor_identificado and prov.proveedor == proveedor %}selected{% endif %}>
+                                    {{ prov.proveedor }} (AQL Med: {{ prov.aql_medible }} | Vis: {{ prov.aql_visual }})
+                                </option>
+                            {% endfor %}
+                        </select>
                     </div>
 
                     <div class="campo">
@@ -131,11 +151,11 @@
                         <div class="niveles-aql-chips">
                             <div class="aql-chip aql-chip-med">
                                 <span class="aql-tipo">AQL MEDIBLE</span>
-                                <strong class="aql-val">{{ aql_medible|default:"N/A" }}</strong>
+                                <strong class="aql-val" id="aql-medible-chip-val">{{ aql_medible|default:"---" }}</strong>
                             </div>
                             <div class="aql-chip aql-chip-vis">
                                 <span class="aql-tipo">AQL VISUAL</span>
-                                <strong class="aql-val">{{ aql_visual|default:"N/A" }}</strong>
+                                <strong class="aql-val" id="aql-visual-chip-val">{{ aql_visual|default:"---" }}</strong>
                             </div>
                         </div>
                     </div>
@@ -149,14 +169,6 @@
                                 <path d="M10 13l2 2 4-4"></path>
                             </svg>
                             Ver Plano Técnico (PDF)
-                        </button>
-                        <button type="button" class="btn-recurso btn-imagen" onclick="alert('Visualización de imagen de muestra disponible en estación multimedia.');">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-                                <circle cx="8.5" cy="8.5" r="1.5"></circle>
-                                <polyline points="21 15 16 10 5 21"></polyline>
-                            </svg>
-                            Imagen de Referencia
                         </button>
                     </div>
                 </div>
@@ -275,8 +287,8 @@
                                 <div class="item-caracteristica {% if car_id in caracteristicas_evaluadas %}evaluada{% endif %}"
                                      data-id="{{ car_id }}"
                                      data-nombre="{{ car.caracteristica }}"
-                                     data-min="{{ car.menos|default:0 }}"
-                                     data-max="{{ car.mas|default:0 }}"
+                                     data-min="{{ car.limite_min }}"
+                                     data-max="{{ car.limite_max }}"
                                      data-categoria="{{ car.categoria|upper }}"
                                      data-metodo="{{ car.met_inspeccion|default:'N/A' }}">
                                     
@@ -294,7 +306,7 @@
 
                                     <div class="item-detalles">
                                         {% if car.categoria|upper == 'MEDIBLE' %}
-                                            <span class="item-tolerancia">Tolerancia: [Min: <strong>{{ car.menos|default:"None" }}</strong> / Max: <strong>{{ car.mas|default:"None" }}</strong>]</span>
+                                            <span class="item-tolerancia">Tol: [-{{ car.menos|default:0 }} / +{{ car.mas|default:0 }}] &rarr; Límites: [Min: <strong>{{ car.limite_min }}</strong> / Max: <strong>{{ car.limite_max }}</strong>]</span>
                                         {% endif %}
                                         <span class="item-metodo">Método: {{ car.met_inspeccion|default:"General" }}</span>
                                     </div>
@@ -372,7 +384,7 @@
                 </div>
                 <div class="dato-chip">
                     <span class="dato-label">PROVEEDOR</span>
-                    <strong class="dato-val" title="{{ proveedor }}">{{ proveedor }}</strong>
+                    <strong class="dato-val" id="rep-proveedor-val" title="{{ proveedor }}">{{ proveedor }}</strong>
                 </div>
             </div>
 
@@ -395,8 +407,8 @@
                     <span class="metrica-sub-info" id="rep-sub-def-tot">Acumulado Auditoría</span>
                 </div>
 
-                <!-- Fila 2: Partes Por Millón (PPM) y Porcentajes de Rechazo -->
-                <div class="metrica-rep-box metrica-rep-ppm" id="card-ppm-med">
+                <!-- Fila 2: Partes Por Millón (PPM) y Porcentajes de Rechazo (Exclusivo para Lotes Rechazados) -->
+                <div class="metrica-rep-box metrica-rep-ppm oculto" id="card-ppm-med">
                     <label for="rep-ppm-med-val">PPM MEDIBLES</label>
                     <input type="text" id="rep-ppm-med-val" readonly value="0.00 PPM">
                     <div class="metrica-ppm-footer">
@@ -407,7 +419,7 @@
                         <span class="metrica-sub-info" id="rep-sub-med">Muestra: {{ muestra_medible|default:"0" }}</span>
                     </div>
                 </div>
-                <div class="metrica-rep-box metrica-rep-ppm" id="card-ppm-vis">
+                <div class="metrica-rep-box metrica-rep-ppm oculto" id="card-ppm-vis">
                     <label for="rep-ppm-vis-val">PPM VISUALES</label>
                     <input type="text" id="rep-ppm-vis-val" readonly value="0.00 PPM">
                     <div class="metrica-ppm-footer">
@@ -418,7 +430,7 @@
                         <span class="metrica-sub-info" id="rep-sub-vis">Muestra: {{ muestra_visual|default:"0" }}</span>
                     </div>
                 </div>
-                <div class="metrica-rep-box metrica-rep-ppm metrica-rep-ppm-total" id="card-ppm-tot">
+                <div class="metrica-rep-box metrica-rep-ppm metrica-rep-ppm-total oculto" id="card-ppm-tot">
                     <label for="rep-ppm-tot-val">PPM TOTALES</label>
                     <input type="text" id="rep-ppm-tot-val" readonly value="0.00 PPM">
                     <div class="metrica-ppm-footer">
@@ -575,7 +587,7 @@
                 </div>
                 <div class="dato-chip">
                     <span class="dato-label">PROVEEDOR</span>
-                    <strong class="dato-val" title="{{ proveedor }}">{{ proveedor }}</strong>
+                    <strong class="dato-val" id="rep-proveedor-val" title="{{ proveedor }}">{{ proveedor }}</strong>
                 </div>
             </div>
 
@@ -585,7 +597,7 @@
                 <div class="skiplot-info-text">
                     <strong>Dictamen Normativo Automático:</strong>
                     <p id="skiplot-explicacion-txt">
-                        Este proveedor cuenta con un historial de calidad aprobado. El algoritmo probabilístico ha determinado que este lote <strong>no requiere inspección física ni mediciones</strong> y puede liberarse inmediatamente para inventario disponible con la cantidad total de <strong>{{ cantidad_lote }} <span id="skiplot-uom-val">{{ uom_guardado|default:"Each" }}</span></strong>.
+                        Este proveedor cuenta con un historial de calidad aprobado. El algoritmo probabilístico ha determinado que este lote <strong>no requiere inspección física ni mediciones</strong> y puede liberarse inmediatamente para inventario disponible con la cantidad total de <strong>{{ cantidad_lote }} <span id="skiplot-uom-val">{{ uom_guardado|default:"" }}</span></strong>.
                     </p>
                 </div>
             </div>
@@ -642,6 +654,69 @@
                     </svg>
                     Aprobar y Liberar a Inventario
                 </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ====================================================================
+         VENTANA MODAL DE NAVEGACIÓN POST-INSPECCIÓN (SIGUIENTE ACCIÓN)
+         ==================================================================== -->
+    <div id="modal-post-inspeccion" class="modal-overlay oculto">
+        <div class="modal-dialog modal-dialog-post-inspeccion">
+            <div class="encabezado-reporte">
+                <div class="reporte-marca">
+                    <span class="reporte-nidec">Nidec</span>
+                    <span class="reporte-sub">Control de Calidad AQL C=0</span>
+                </div>
+                <h2 class="reporte-titulo">INSPECCIÓN CONCLUIDA Y GUARDADA</h2>
+            </div>
+
+            <div class="post-inspeccion-body">
+                <div class="post-inspeccion-banner" id="post-inspeccion-banner">
+                    <div class="post-banner-icono" id="post-banner-icono">✔</div>
+                    <div class="post-banner-textos">
+                        <strong id="post-banner-titulo">Dictamen registrado exitosamente en base de datos</strong>
+                        <span id="post-banner-sub">Seleccione a dónde desea dirigirse a continuación:</span>
+                    </div>
+                </div>
+
+                <!-- Tarjeta informativa del estado de la cola / siguiente lote -->
+                <div class="post-cola-info-card" id="post-cola-info-card">
+                    <div class="post-cola-header">
+                        <span class="post-cola-badge" id="post-cola-badge">COLA DE INSPECCIÓN</span>
+                        <span class="post-cola-restantes" id="post-cola-restantes">0 lotes pendientes</span>
+                    </div>
+                    <div class="post-cola-detalle" id="post-cola-detalle">
+                        Verificando siguientes lotes en cola...
+                    </div>
+                </div>
+
+                <!-- Tres opciones de navegación -->
+                <div class="post-opciones-grid">
+                    <button type="button" id="btn-post-siguiente-lote" class="btn-post-opcion btn-post-primario">
+                        <div class="post-opcion-icono">▶</div>
+                        <div class="post-opcion-texto">
+                            <strong id="lbl-post-siguiente-titulo">Ir al Siguiente Lote a Evaluar</strong>
+                            <span id="lbl-post-siguiente-sub">Continuar inmediatamente con el próximo material en cola</span>
+                        </div>
+                    </button>
+
+                    <button type="button" id="btn-post-prioridades" class="btn-post-opcion btn-post-secundario">
+                        <div class="post-opcion-icono">📋</div>
+                        <div class="post-opcion-texto">
+                            <strong>Ir a Prioridades Asignadas</strong>
+                            <span>Recargar y visualizar la tabla de materiales pendientes por auditar</span>
+                        </div>
+                    </button>
+
+                    <button type="button" id="btn-post-reportes" class="btn-post-opcion btn-post-terciario">
+                        <div class="post-opcion-icono">📊</div>
+                        <div class="post-opcion-texto">
+                            <strong>Ir a Historial de Reportes</strong>
+                            <span>Consultar la bitácora general de lotes inspeccionados y dictámenes</span>
+                        </div>
+                    </button>
+                </div>
             </div>
         </div>
     </div>
