@@ -64,7 +64,7 @@ function inicializarEventos() {
  * Obtiene el Número de Parte y Proveedor tecleados y hace un fetch GET a Django
  * para traer todos los datos (ECO, AQL, Skip Lot y Características) y poblar las tarjetas.
  */
-function cargarDatosNP() {
+function cargarDatosNP(silencioso = false) {
     const inputBuscarNP = document.getElementById('buscar_num_parte');
     const selectBuscarProv = document.getElementById('buscar_proveedor');
 
@@ -184,11 +184,15 @@ function cargarDatosNP() {
                 if (existeRegistro) {
                     lblEstado.textContent = `Modo: Editando N.P. [${data.num_parte || np}]`;
                     lblEstado.classList.add('activo');
-                    mostrarNotificacion(`Datos cargados correctamente para ${np}`, 'success');
+                    if (!silencioso) {
+                        mostrarNotificacion(`Datos cargados correctamente para ${np}`, 'success');
+                    }
                 } else {
                     lblEstado.textContent = `Modo: Nuevo Registro [${np}]`;
                     lblEstado.classList.remove('activo');
-                    mostrarNotificacion(`Número de parte no registrado previamente. Puede capturarlo como nuevo.`, 'info');
+                    if (!silencioso) {
+                        mostrarNotificacion(`Número de parte no registrado previamente. Puede capturarlo como nuevo.`, 'info');
+                    }
                 }
             }
         })
@@ -698,28 +702,83 @@ function limpiarFormulario() {
 }
 
 /**
+ * Elimina únicamente el proveedor actual de la tabla tblrec_partprov sin borrar el Número de Parte
+ */
+function eliminarProveedor() {
+    const npGeneral = document.getElementById('np_general');
+    const npBuscar = document.getElementById('buscar_num_parte');
+    const provGeneral = document.getElementById('proveedor_general');
+    const provBuscar = document.getElementById('buscar_proveedor');
+
+    const np = (npGeneral && npGeneral.value.trim()) ? npGeneral.value.trim() : (npBuscar ? npBuscar.value.trim() : '');
+    const prov = (provGeneral && provGeneral.value.trim()) ? provGeneral.value.trim() : (provBuscar ? provBuscar.value.trim() : '');
+
+    if (!np) {
+        mostrarNotificacion('No hay ningún Número de Parte seleccionado.', 'error');
+        return;
+    }
+
+    if (!prov) {
+        mostrarNotificacion('Por favor seleccione o indique el Proveedor que desea eliminar.', 'error');
+        if (provGeneral) provGeneral.focus();
+        return;
+    }
+
+    const mensajeConfirm = `¿Está seguro de que desea eliminar únicamente al proveedor "${prov}" del Número de Parte "${np}"?\n\nSolo se descartará este proveedor de la tabla partprov (junto con su AQL y Skip Lot). El Número de Parte, su ECO y sus características se conservarán intactos.`;
+
+    if (!confirm(mensajeConfirm)) {
+        return;
+    }
+
+    fetch(`${API_BASE}eliminar-proveedor/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': obtenerCsrfToken()
+        },
+        body: JSON.stringify({
+            num_parte: np,
+            proveedor: prov
+        })
+    })
+    .then(response => response.json())
+    .then(result => {
+        if (result.success) {
+            mostrarNotificacion(result.message || `El proveedor "${prov}" fue eliminado del N.P. "${np}".`, 'success');
+            if (npBuscar) npBuscar.value = np;
+            if (provBuscar) provBuscar.value = '';
+            if (provGeneral) provGeneral.value = '';
+            cargarProveedoresPorNP(np);
+            cargarDatosNP(true);
+        } else {
+            mostrarNotificacion('Error al eliminar proveedor: ' + (result.error || 'No se pudo completar la operación'), 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Error al eliminar proveedor:', error);
+        mostrarNotificacion('Error al procesar la eliminación del proveedor: ' + error.message, 'error');
+    });
+}
+
+/**
  * Elimina el Número de Parte activo en la base de datos tras confirmación
  */
 function eliminarNP() {
     const np = document.getElementById('np_general').value.trim();
-    const prov = document.getElementById('proveedor_general').value.trim();
 
     if (!np) {
         mostrarNotificacion('No hay ningún Número de Parte seleccionado para eliminar.', 'error');
         return;
     }
 
-    const mensajeConfirm = prov 
-        ? `¿Está seguro de que desea ELIMINAR el Número de Parte "${np}" asociado al proveedor "${prov}"?\n\nEsta acción eliminará sus reglas de AQL, ECO, Skip Lot y todas sus características de forma irreversible.`
-        : `¿Está seguro de que desea ELIMINAR el Número de Parte "${np}"?\n\nEsta acción eliminará todos sus registros asociados.`;
+    const mensajeConfirm = `¿Está seguro de que desea ELIMINAR COMPLETAMENTE el Número de Parte "${np}"?\n\nEsta acción eliminará el Número de Parte del catálogo, todos sus proveedores, reglas de AQL, ECO, Skip Lot y todas sus características de forma irreversible.`;
 
     if (!confirm(mensajeConfirm)) {
         return;
     }
 
     const payload = {
-        num_parte: np,
-        proveedor: prov
+        num_parte: np
     };
 
     fetch(`${API_BASE}eliminar-np/`, {

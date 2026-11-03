@@ -71,16 +71,22 @@ class PerfilUsuario(models.Model):
 
     @property
     def nombre_planta(self):
+        """Retorna el nombre legible de la planta ('Reynosa' o 'Monterrey') según el código numérico."""
         return 'Reynosa' if self.planta == self.PLANTA_REYNOSA else 'Monterrey'
 
     @property
     def codigo_planta_str(self):
+        """Retorna el código de planta en formato cadena ('10' o '20')."""
         return str(self.planta)
 
 
 @receiver(post_save, sender=User)
 def asegurar_perfil_usuario(sender, instance, created, **kwargs):
-    """Garantiza la existencia automática de perfil de planta al crear un usuario."""
+    """
+    Signal `post_save` conectado al modelo `auth.User`:
+    Garantiza la creación automática de un registro `PerfilUsuario` con planta
+    predeterminada (10 = Reynosa) cada vez que se da de alta un nuevo usuario.
+    """
     if created:
         PerfilUsuario.objects.get_or_create(user=instance)
 

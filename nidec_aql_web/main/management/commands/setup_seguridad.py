@@ -5,12 +5,18 @@ Comando de Gestión: Inicialización de Seguridad y Roles RBAC
 =============================================================================
 """
 
-from django.contrib.auth.models import Group, Permission, User
+from django.contrib.auth.models import Group, User
 from django.core.management.base import BaseCommand
 from main.views import ROLES_PREDEFINIDOS, asegurar_roles_y_permisos
 
 
 class Command(BaseCommand):
+    """
+    Comando CLI (`python manage.py setup_seguridad`) encargado de:
+    1. Registrar permisos modulares en `auth_permission`.
+    2. Crear/sincronizar los roles operativos en `auth_group`.
+    3. Crear la cuenta superadministradora inicial por NMC si aún no existe.
+    """
     help = 'Inicializa grupos nativos (auth_group), asigna permisos (auth_permission) y crea usuario admin inicial si no existe.'
 
     def add_arguments(self, parser):

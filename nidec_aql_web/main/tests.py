@@ -7,12 +7,19 @@ from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.auth.middleware import AuthenticationMiddleware
 from main.views import (
     asegurar_roles_y_permisos, login_view, logout_view,
-    gestion_cuentas_view, toggle_usuario_status_view, eliminar_usuario_view, index_view
+    gestion_cuentas_view, toggle_usuario_status_view, eliminar_usuario_view
 )
 from main.models import PerfilUsuario
 
 
 class SecurityAndRBACTestCase(TestCase):
+    """
+    Suite de pruebas unitarias para validar:
+    - Inicio y cierre de sesión por NMC (`auth_user`).
+    - Creación, edición, activación/pausa y baja de usuarios con permisos RBAC.
+    - Asignación de Planta (10 = Reynosa, 20 = Monterrey) en `PerfilUsuario`.
+    - Registro de trazabilidad e historial paginado en `django_admin_log`.
+    """
     def setUp(self):
         asegurar_roles_y_permisos()
         self.rf = RequestFactory()
@@ -32,7 +39,7 @@ class SecurityAndRBACTestCase(TestCase):
             first_name='Carlos',
             last_name='Auditor'
         )
-        grupo_auditor = Group.objects.get(name='Auditor_Calidad')
+        grupo_auditor = Group.objects.get(name='Auditor')
         self.auditor.groups.add(grupo_auditor)
 
     def _prepare_request(self, request, user=None):
@@ -78,11 +85,12 @@ class SecurityAndRBACTestCase(TestCase):
             'last_name': 'García',
             'email': 'roberto@nidec.com',
             'password': 'SecuredPwd2026*',
-            'rol_id': Group.objects.get(name='Supervisor_Calidad').id,
+            'rol_id': Group.objects.get(name='Gerente/Supervisor').id,
             'perm_recepcion': 'on',
             'perm_listado': 'on',
             'perm_principal': 'on',
             'perm_reportes': 'on',
+            'perm_herramientas': 'on',
         })
         request = self._prepare_request(request, user=self.admin)
         response = gestion_cuentas_view(request)
@@ -92,7 +100,7 @@ class SecurityAndRBACTestCase(TestCase):
         # Validar existencia en auth_user
         nuevo_user = User.objects.get(username='NMC9999')
         self.assertEqual(nuevo_user.first_name, 'Roberto')
-        self.assertTrue(nuevo_user.groups.filter(name='Supervisor_Calidad').exists())
+        self.assertTrue(nuevo_user.groups.filter(name='Gerente/Supervisor').exists())
 
         # Validar permisos específicos en auth_user_user_permissions
         perm_codenames = nuevo_user.user_permissions.values_list('codename', flat=True)
@@ -263,8 +271,7 @@ class SecurityAndRBACTestCase(TestCase):
         resp_p1 = gestion_cuentas_view(request_p1)
         self.assertEqual(resp_p1.status_code, 200)
 
-        logs_page = resp_p1.context_data.get('logs_recientes') if hasattr(resp_p1, 'context_data') and resp_p1.context_data else None
-        # En render() normal se pasa a context
+        # En render() normal se valida el contenido HTML paginado
         self.assertIn('pagination-wrap', resp_p1.content.decode('utf-8'))
         self.assertIn('selectLogPerPage', resp_p1.content.decode('utf-8'))
 

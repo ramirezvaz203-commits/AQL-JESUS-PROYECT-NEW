@@ -10,6 +10,11 @@ from django.db import models
 
 
 class tblrec_catalogonp(models.Model):
+    """
+    Catálogo Maestro de Números de Parte (`tblrec_catalogonp`).
+    Almacena la clave primaria del componente (`Num_Parte`), su descripción general
+    y el número de cambio de ingeniería (`Num_ECO`).
+    """
     num_parte = models.CharField(primary_key=True, max_length=50, db_column='Num_Parte')
     descripcion = models.CharField(max_length=50, db_column='Descripcion', blank=True, null=True)
     num_eco = models.IntegerField(db_column='Num_ECO', blank=True, null=True)
@@ -25,6 +30,12 @@ class tblrec_catalogonp(models.Model):
 
 
 class tblrec_partprov(models.Model):
+    """
+    Asociación Parte-Proveedor (`tblrec_partprov`).
+    Define para cada par (Número de Parte, Proveedor):
+    - Niveles AQL originales y actuales (Medible y Visual) bajo norma Militar C=0.
+    - Reglas, umbrales dinámicos y contadores de racha del motor Skip-Lot (ISO 2859-3).
+    """
     id_partprov = models.AutoField(primary_key=True, db_column='id_partprov')
     num_parte = models.ForeignKey(
         tblrec_catalogonp,
@@ -140,6 +151,11 @@ class tblrec_partprov(models.Model):
 
 
 class tblrec_caracteristicas(models.Model):
+    """
+    Especificaciones Dimensionales y Visuales por Número de Parte (`tblrec_caracteristicas`).
+    Registra cada cota o atributo a inspeccionar, sus tolerancias bilateral/unilateral (`mas`, `menos`),
+    el instrumento o método de medición (`met_inspeccion`) y su categoría (`MEDIBLE` o `VISUAL`).
+    """
     id_caracteristica = models.AutoField(primary_key=True, db_column='id_caracteristica')
     num_parte = models.ForeignKey(
         tblrec_catalogonp,
@@ -201,7 +217,12 @@ class tblrec_caracteristicas(models.Model):
         return round(self.valor_nominal + tol_mas, 6)
 
 
-class herramientas(models.Model): 
+class herramientas(models.Model):
+    """
+    Catálogo Maestro de Herramientas e Instrumentos de Medición (`tbl_herramientas`).
+    Alimenta las listas desplegables de métodos de inspección y gestiona el stock
+    físico disponible en el área de Inspección Recibos (`cantidad_disponible`).
+    """
     id_herramienta = models.AutoField(primary_key=True, db_column='id')
     descripcion = models.CharField(max_length=150, db_column='descripcion', blank=True, null=True)
     cantidad_disponible = models.IntegerField(db_column='cantidad_disponible', default=1, blank=True, null=True)
@@ -214,11 +235,3 @@ class herramientas(models.Model):
 
     def __str__(self):
         return self.descripcion or str(self.id_herramienta)
-
-
-# Aliases para retrocompatibilidad
-TblrecCatalogonp = tblrec_catalogonp
-TblrecPartprov = tblrec_partprov
-TblrecCaracteristicas = tblrec_caracteristicas
-tblrec_caracteristicas1 = tblrec_caracteristicas
-TblrecCaracteristicas1 = tblrec_caracteristicas

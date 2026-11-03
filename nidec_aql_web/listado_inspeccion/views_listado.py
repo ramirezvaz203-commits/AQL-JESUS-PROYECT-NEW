@@ -1,3 +1,14 @@
+"""
+=============================================================================
+VISTAS: LISTADO OPERATIVO DE MATERIALES EN ALMACÉN - NIDEC AQL
+=============================================================================
+Presenta los lotes recibidos para planta Reynosa (tipo = 10) que aún no han
+sido tomados por ningún auditor, ordenados por prioridad (Urgente = 1) y
+antigüedad (DateT FIFO). Al confirmar un lote (POST), lo registra en la tabla
+compartida `ColaInspeccion` para ocultarlo inmediatamente en todas las terminales.
+=============================================================================
+"""
+
 import random
 from django.http import JsonResponse
 from django.shortcuts import render, redirect

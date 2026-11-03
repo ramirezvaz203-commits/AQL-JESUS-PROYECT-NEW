@@ -1,3 +1,18 @@
+/**
+ * =============================================================================
+ * CONTROLADOR INTERACTIVO DEL LISTADO DE MATERIALES EN ALMACÉN
+ * NIDEC MOTORES REYNOSA - SISTEMA DE CALIDAD AQL C=0
+ * =============================================================================
+ * Gestiona la verificación y activación de lotes en la pantalla de Listado:
+ * - Valida que la cantidad física confirmada por el auditor coincida con la
+ *   cantidad registrada en el recibo de almacén.
+ * - Envía el formulario vía AJAX (`POST`) a `listado_view` para persistir el
+ *   lote en `ColaInspeccion`, removiendo la fila en tiempo real del DOM.
+ * - Ofrece navegación directa hacia la Cola de Prioridades o permanencia en
+ *   el listado.
+ * =============================================================================
+ */
+
 document.addEventListener('DOMContentLoaded', function() {
     const form = document.getElementById('form-captura');
     const modal = document.getElementById('modal-confirmacion');
@@ -6,46 +21,36 @@ document.addEventListener('DOMContentLoaded', function() {
     const btnQuedar = document.getElementById('btn-quedar');
     const btnInspecciones = document.getElementById('btn-inspecciones');
 
-    // 1. Interceptar el evento de Guardar
-    form.addEventListener('submit', function(event) 
-    {
-
-        event.preventDefault(); // Detiene el guardado real por ahora
+    // 1. Interceptar el envío del formulario de confirmación de material
+    form.addEventListener('submit', function(event) {
+        event.preventDefault(); // Detiene el envío tradicional
 
         const qtyOriginal = document.getElementById('qty_original').value;
         const qtyCapturada = document.querySelector('[name=cantidad_auditor]').value;
 
-
         // Validación: Si la cantidad capturada no coincide con la original, mostrar alerta y no enviar
         if (Number(qtyCapturada) !== Number(qtyOriginal)) {
             modalAlerta.style.display = 'flex';
-            return; // Salir de la función sin enviar el formulario
+            return;
         }
-        
 
-// A. Empaquetar automáticamente todos los datos del formulario 
-        // (Esto incluye la fecha, cantidad y el token de seguridad CSRF)
+        // A. Empaquetar todos los datos del formulario (fecha, cantidad, item_id y token CSRF)
         const formData = new FormData(form);
-
-        // Extraemos el token de seguridad que Django inyectó en el HTML
         const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
 
-        // B. Enviar los datos a Django sin recargar la página (AJAX)
-        // form.action lee la URL que le pusiste a tu etiqueta form (ej. '{% url 'listado:inicio' %}')
+        // B. Enviar los datos a Django vía AJAX sin recargar la página
         fetch(form.action, {
             method: 'POST',
             body: formData,
             headers: {
-                'X-Requested-With': 'XMLHttpRequest', // Le dice a Django que es una petición silenciosa
-                'X-CSRFToken': csrfToken // Incluye el token de seguridad para que Django acepte la petición
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRFToken': csrfToken
             }
-
         })
         .then(response => response.json())
         .then(data => {
-            if(data.status === 'success') {
-                // Si Django guardó todo bien, mostramos el modal de éxito
-                // Remover inmediatamente la fila del listado visual para que desaparezca
+            if (data.status === 'success') {
+                // Remover inmediatamente la fila del listado visual para reflejar su paso a la cola
                 const idAuditado = data.item_id || (form.querySelector('[name=item_id]') ? form.querySelector('[name=item_id]').value : '');
                 if (idAuditado) {
                     const filaItem = document.querySelector(`.fila-item[data-id="${idAuditado}"]`);
@@ -69,27 +74,23 @@ document.addEventListener('DOMContentLoaded', function() {
     btnCerrarAlerta.addEventListener('click', function() {
         modalAlerta.style.display = 'none';
     });
-    
-    // 2. Acción para quedarse en la página
+
+    // 2. Acción para permanecer en el Listado de Almacén
     btnQuedar.addEventListener('click', function() {
-        // Lee la URL del atributo data-url del botón y redirige
         const urlListado = this.getAttribute('data-url');
         window.location.href = urlListado;
     });
 
-    // 3. Acción para ir al submodulo Inspecciones
+    // 3. Acción para dirigirse a la Cola de Prioridades e Inspección
     btnInspecciones.addEventListener('click', function() {
-        // Lee la URL del atributo data-url y redirige
         const urlInspecciones = this.getAttribute('data-url');
         window.location.href = urlInspecciones;
     });
 
-    // 4. Si el navegador regresa mediante caché (botón Atrás), forzar recarga fresca
+    // 4. Si el navegador regresa mediante caché bfcache (botón Atrás), forzar recarga fresca
     window.addEventListener('pageshow', function(event) {
         if (event.persisted) {
             window.location.reload();
         }
     });
-
-
 });

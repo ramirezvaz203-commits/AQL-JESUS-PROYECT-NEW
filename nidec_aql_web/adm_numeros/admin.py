@@ -1,3 +1,10 @@
+"""
+=============================================================================
+NIDEC MOTORES REYNOSA - CONTROL DE CALIDAD AQL
+Registro Administrativo de los Modelos del Catálogo de Números de Parte
+=============================================================================
+"""
+
 from django.contrib import admin
 from adm_numeros.models import (
     tblrec_catalogonp,
@@ -9,6 +16,7 @@ from adm_numeros.models import (
 
 @admin.register(tblrec_catalogonp)
 class CatalogoNpAdmin(admin.ModelAdmin):
+    """Administración del catálogo maestro de Números de Parte y cambios ECO."""
     list_display = ('num_parte', 'descripcion', 'num_eco')
     search_fields = ('num_parte', 'descripcion')
     ordering = ('num_parte',)
@@ -16,6 +24,7 @@ class CatalogoNpAdmin(admin.ModelAdmin):
 
 @admin.register(tblrec_partprov)
 class PartProvAdmin(admin.ModelAdmin):
+    """Administración de la relación Parte-Proveedor, niveles AQL y estado Skip-Lot."""
     list_display = (
         'id_partprov',
         'num_parte',
@@ -31,6 +40,7 @@ class PartProvAdmin(admin.ModelAdmin):
 
 @admin.register(tblrec_caracteristicas)
 class CaracteristicasAdmin(admin.ModelAdmin):
+    """Administración de las características dimensionales/visuales y sus tolerancias."""
     list_display = (
         'id_caracteristica',
         'num_parte',
@@ -47,6 +57,7 @@ class CaracteristicasAdmin(admin.ModelAdmin):
 
 @admin.register(herramientas)
 class HerramientasAdmin(admin.ModelAdmin):
-    list_display = ('id_herramienta', 'descripcion')
+    """Administración del catálogo de instrumentos y métodos de inspección."""
+    list_display = ('id_herramienta', 'descripcion', 'cantidad_disponible')
     search_fields = ('descripcion',)
     ordering = ('id_herramienta',)

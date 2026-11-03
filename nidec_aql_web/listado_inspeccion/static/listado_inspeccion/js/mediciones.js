@@ -1,4 +1,18 @@
+/**
+ * =============================================================================
+ * CONTROLADOR DE VENTANA EMERGENTE / IFRAME DE MEDICIONES DIMENSIONALES
+ * NIDEC MOTORES REYNOSA - SISTEMA DE CALIDAD AQL C=0
+ * =============================================================================
+ * Gestiona la captura pieza por pieza de características dimensionales
+ * (Medibles), validando en cliente y servidor los límites de tolerancia
+ * (mínimo y máximo), aplicando un candado preventivo anti-error de captura
+ * antes de rechazar una lectura y sincronizando los contadores de la estación
+ * principal (`window.parent.actualizarContadores`).
+ * =============================================================================
+ */
+
 document.addEventListener('DOMContentLoaded', function () {
+    // 1. Extracción de parámetros de configuración enviados por query string al iframe
     const params = new URLSearchParams(window.location.search);
     const idCaract = params.get('id_caract');
     const idPrincipal = params.get('id_principal');
@@ -8,6 +22,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const totalMuestra = parseInt(params.get('muestra')) || 1;
     const metodo = params.get('metodo') || 'N/A';
 
+    // 2. Inicialización visual de etiquetas e indicadores de tolerancia
     document.getElementById('lbl-nombre').textContent = nombre;
     document.getElementById('val-min').value = isNaN(minVal) ? 'N/A' : minVal;
     document.getElementById('val-max').value = isNaN(maxVal) ? 'N/A' : maxVal;
@@ -19,41 +34,52 @@ document.addEventListener('DOMContentLoaded', function () {
     const btnContinuar = document.getElementById('btn-continuar');
     const lblActual = document.getElementById('lbl-actual');
 
-    // Capturamos la URL y el Token de seguridad inyectados en el HTML
+    // Capturamos la URL y el Token CSRF de seguridad inyectados en el HTML
     const urlEvaluar = document.getElementById('url-evaluar').value;
     const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
 
     let conteo = 0;
 
+    /**
+     * Evalúa la lectura dimensional ingresada contra las cotas mínima y máxima,
+     * solicita confirmación en caso de estar fuera de especificación y envía
+     * el resultado al backend (`evaluar_medicion_ajax`).
+     */
     function procesarLectura() {
         const lectura = parseFloat(inputLectura.value);
-        if (isNaN(lectura)) { alert("Ingrese un valor numérico."); return; }
+        if (isNaN(lectura)) {
+            alert("Ingrese un valor numérico.");
+            return;
+        }
 
         let esMalo = false;
         if (!isNaN(minVal) && lectura < (minVal - 1e-9)) esMalo = true;
         if (!isNaN(maxVal) && lectura > (maxVal + 1e-9)) esMalo = true;
 
-        // 2. CANDADO ANTI-ERROR DE DEDO
+        // Candado preventivo anti-error de dedo cuando la lectura cae fuera de tolerancia
         if (esMalo) {
-            const confirmacion = confirm(`⚠️ ADVERTENCIA: La lectura ${lectura} está fuera de la conformidad.\n\n¿Confirmas esta medida?\n\n- Clic en Aceptar para registrar el defecto y rechazar el lote.\n- Clic en Cancelar para borrar y volver a medir.`);
+            const confirmacion = confirm(
+                `⚠️ ADVERTENCIA: La lectura ${lectura} está fuera de la conformidad.\n\n` +
+                `¿Confirmas esta medida?\n\n` +
+                `- Clic en Aceptar para registrar el defecto y rechazar el lote.\n` +
+                `- Clic en Cancelar para borrar y volver a medir.`
+            );
 
             if (!confirmacion) {
-                // Si el auditor cancela, limpiamos la caja y detenemos la función aquí
                 inputLectura.value = '';
                 inputLectura.focus();
                 return;
             }
         }
 
-        btnContinuar.disabled = true; // Bloquea el botón para evitar doble clic
+        btnContinuar.disabled = true; // Bloquea el botón para evitar doble envío
 
-        // Empaquetamos los datos tal como los espera tu vista de Django
         const formData = new FormData();
         formData.append('caracteristica_id', idCaract);
         formData.append('id_principal', idPrincipal);
         formData.append('valor_capturado', lectura);
 
-        // Envío silencioso a evaluar_medicion_ajax
+        // Envío asíncrono a evaluar_medicion_ajax
         fetch(urlEvaluar, {
             method: 'POST',
             body: formData,
@@ -71,7 +97,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         alert("Lectura rechazada: Fuera de tolerancia.");
                     }
 
-                    // Actualizamos los contadores de la ventana principal usando el valor oficial del servidor
+                    // Sincronizar los contadores de la ventana principal usando el valor oficial del servidor
                     if (window.parent.actualizarContadores) {
                         window.parent.actualizarContadores(data.malos_medibles, data.malos_visuales);
                     }
@@ -97,6 +123,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     btnContinuar.addEventListener('click', procesarLectura);
-    inputLectura.addEventListener('keypress', function (e) { if (e.key === 'Enter') procesarLectura(); });
+    inputLectura.addEventListener('keypress', function (e) {
+        if (e.key === 'Enter') procesarLectura();
+    });
 });
-

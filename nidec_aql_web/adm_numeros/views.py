@@ -17,8 +17,6 @@ from django.shortcuts import render
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.cache import never_cache
 from django.contrib.auth.decorators import login_required
-from django.contrib.admin.models import LogEntry, ADDITION, CHANGE, DELETION
-from django.contrib.contenttypes.models import ContentType
 from main.decorators import permiso_modulo_requerido
 
 from adm_numeros.models import (
@@ -71,6 +69,7 @@ def api_get_herramientas(request):
         return JsonResponse({'success': False, 'error': str(e)}, status=500)
 
 
+@never_cache
 def api_get_nps(request):
     """
     Devuelve la lista única y ordenada de Números de Parte registrados en el catálogo normalizado.
@@ -89,6 +88,7 @@ def api_get_nps(request):
         return JsonResponse({'success': False, 'error': str(e)}, status=500)
 
 
+@never_cache
 def api_get_proveedores(request):
     """
     Devuelve la lista de proveedores asociados a un Número de Parte específico
@@ -470,8 +470,8 @@ def api_eliminar_np(request):
     """
     Vista POST/DELETE para eliminar un Número de Parte o la relación con un proveedor.
     Lógica de negocio normalizada:
-    - Si se especifica proveedor: elimina el registro de tblrec_partprov para ese proveedor.
-      Si ya no quedan más proveedores para ese N.P., elimina también las características y el catálogo.
+    - Si se especifica proveedor: elimina únicamente el registro de tblrec_partprov para ese proveedor,
+      conservando el catálogo maestro y las características del Número de Parte.
     - Si no se especifica proveedor: elimina completamente el N.P. de tblrec_caracteristicas,
       tblrec_partprov y tblrec_catalogonp.
     """
@@ -492,19 +492,12 @@ def api_eliminar_np(request):
     try:
         with transaction.atomic():
             if proveedor:
-                # 1. Eliminar la relación específica con el proveedor
-                eliminados_prov, _ = tblrec_partprov.objects.filter(num_parte=num_parte, proveedor=proveedor).delete()
-                
-                # 2. Verificar si quedan otros proveedores para este Número de Parte
-                quedan_otros = tblrec_partprov.objects.filter(num_parte=num_parte).exists()
-                
-                if not quedan_otros:
-                    # Si no quedan más proveedores, limpiar las características y el catálogo
-                    tblrec_caracteristicas.objects.filter(num_parte=num_parte).delete()
-                    tblrec_catalogonp.objects.filter(num_parte=num_parte).delete()
-                    mensaje = f'Se eliminó el Número de Parte "{num_parte}" y su proveedor "{proveedor}" por completo del catálogo.'
-                else:
-                    mensaje = f'Se desasoció exitosamente el proveedor "{proveedor}" del Número de Parte "{num_parte}".'
+                # Eliminar únicamente la relación específica con el proveedor en tblrec_partprov
+                qs = tblrec_partprov.objects.filter(num_parte=num_parte, proveedor=proveedor)
+                if not qs.exists():
+                    qs = tblrec_partprov.objects.filter(num_parte=num_parte, proveedor__iexact=proveedor)
+                qs.delete()
+                mensaje = f'Se desasoció exitosamente el proveedor "{proveedor}" del Número de Parte "{num_parte}".'
             else:
                 # Eliminación total del Número de Parte
                 tblrec_caracteristicas.objects.filter(num_parte=num_parte).delete()
@@ -518,6 +511,51 @@ def api_eliminar_np(request):
         })
     except Exception as e:
         return JsonResponse({'success': False, 'error': f'Error al eliminar: {str(e)}'}, status=500)
+
+
+def api_eliminar_proveedor(request):
+    """
+    Vista POST/DELETE para eliminar únicamente el proveedor de la tabla tblrec_partprov
+    asociado a un Número de Parte, sin borrar el Número de Parte (tblrec_catalogonp)
+    ni sus características (tblrec_caracteristicas).
+    """
+    if request.method not in ('POST', 'DELETE'):
+        return HttpResponseNotAllowed(['POST', 'DELETE'])
+
+    try:
+        data = json.loads(request.body.decode('utf-8'))
+    except (ValueError, UnicodeDecodeError):
+        return JsonResponse({'success': False, 'error': 'Cuerpo JSON inválido.'}, status=400)
+
+    num_parte = str(data.get('num_parte', '')).strip()
+    proveedor = str(data.get('proveedor', '')).strip()
+
+    if not num_parte:
+        return JsonResponse({'success': False, 'error': 'El Número de Parte es obligatorio.'}, status=400)
+
+    if not proveedor:
+        return JsonResponse({'success': False, 'error': 'El Proveedor a eliminar es obligatorio.'}, status=400)
+
+    try:
+        with transaction.atomic():
+            qs = tblrec_partprov.objects.filter(num_parte=num_parte, proveedor=proveedor)
+            if not qs.exists():
+                qs = tblrec_partprov.objects.filter(num_parte=num_parte, proveedor__iexact=proveedor)
+
+            if not qs.exists():
+                return JsonResponse({
+                    'success': False,
+                    'error': f'No se encontró el proveedor "{proveedor}" registrado para el Número de Parte "{num_parte}".'
+                }, status=404)
+
+            qs.delete()
+
+        return JsonResponse({
+            'success': True,
+            'message': f'El proveedor "{proveedor}" fue eliminado exitosamente del Número de Parte "{num_parte}".'
+        })
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': f'Error al eliminar el proveedor: {str(e)}'}, status=500)
 
 
 def api_evaluar_lote_skiplot(request):

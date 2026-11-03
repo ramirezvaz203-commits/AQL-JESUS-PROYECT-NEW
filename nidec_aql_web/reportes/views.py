@@ -6,12 +6,11 @@ Consulta histórica de lotes inspeccionados, modificación de dictámenes
 =============================================================================
 """
 
+import json
 import re
 from datetime import datetime
-from urllib.parse import urlencode
 
-from django.conf import settings
-from django.shortcuts import render, get_object_or_404
+from django.shortcuts import render
 from django.http import JsonResponse, HttpResponse
 from django.views.decorators.http import require_POST
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
@@ -294,7 +293,6 @@ def exportar_excel_view(request):
     color_verde_nidec = "009B4A"
     color_verde_suave = "DCFCE7"
     color_rojo_suave = "FEE2E2"
-    color_gris_cabecera = "F8FAFC"
     color_gris_borde = "CBD5E1"
 
     # Fuentes y estilos
@@ -302,7 +300,6 @@ def exportar_excel_view(request):
     font_subtitulo = Font(name="Calibri", size=10, italic=True, color="475569")
     font_header = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
     font_data = Font(name="Calibri", size=10, color="0F172A")
-    font_bold = Font(name="Calibri", size=10, bold=True, color="0F172A")
     font_aceptado = Font(name="Calibri", size=10, bold=True, color="166534")
     font_rechazado = Font(name="Calibri", size=10, bold=True, color="991B1B")
 
@@ -565,7 +562,7 @@ def modificar_estado_ajax(request):
                 extra_skiplot = ""
                 if resultado_skiplot.get('actualizado'):
                     extra_skiplot = f" | Ciclo Skip-Lot: {resultado_skiplot.get('fase_anterior')} -> {resultado_skiplot.get('fase_nueva')}"
-                LogEntry.objects.log_action(
+                LogEntry.objects.create(
                     user_id=request.user.id,
                     content_type_id=ct.pk,
                     object_id=str(registro.pk),
@@ -604,6 +601,91 @@ def modificar_estado_ajax(request):
     })
 
 
+@require_POST
+def modificar_lote_ajax(request):
+    """
+    Endpoint AJAX para modificar únicamente el número de lote de un registro
+    de inspección en tblrec_registros sin requerir modificar otros campos.
+    Registra la trazabilidad del cambio en django_admin_log.
+    """
+    id_registro = request.POST.get('id_registro', '').strip()
+    nuevo_lote = request.POST.get('nuevo_lote', '').strip()
+
+    if not id_registro:
+        return JsonResponse({
+            'status': 'error',
+            'message': 'No se recibió el identificador del registro de inspección.'
+        }, status=400)
+
+    if not nuevo_lote:
+        return JsonResponse({
+            'status': 'error',
+            'message': 'El número de lote no puede estar vacío.'
+        }, status=400)
+
+    nuevo_lote = nuevo_lote[:100]
+
+    try:
+        registro = RegistroInspeccion.objects.get(pk=id_registro)
+    except RegistroInspeccion.DoesNotExist:
+        return JsonResponse({
+            'status': 'error',
+            'message': f'No existe ningún registro de inspección con ID #{id_registro}.'
+        }, status=404)
+
+    lote_anterior = (registro.lote or '').strip()
+    autorizado_por = obtener_usuario_actual(request)
+
+    if lote_anterior == nuevo_lote:
+        return JsonResponse({
+            'status': 'success',
+            'message': f'El número de lote del registro #{registro.id_registro} ya es "{nuevo_lote}".',
+            'registro': {
+                'id_registro': registro.id_registro,
+                'lote_anterior': lote_anterior,
+                'lote': registro.lote,
+                'num_parte': registro.num_parte,
+                'autorizado_por': autorizado_por,
+            }
+        })
+
+    registro.lote = nuevo_lote
+
+    try:
+        registro.save()
+
+        if request.user.is_authenticated:
+            try:
+                ct = ContentType.objects.get_for_model(registro)
+                LogEntry.objects.create(
+                    user_id=request.user.id,
+                    content_type_id=ct.pk,
+                    object_id=str(registro.pk),
+                    object_repr=f"Lote {registro.lote} (Parte {registro.num_parte})",
+                    action_flag=CHANGE,
+                    change_message=f"Número de lote modificado de '{lote_anterior}' a '{nuevo_lote}' por {autorizado_por}."
+                )
+            except Exception:
+                pass
+    except Exception as e:
+        return JsonResponse({
+            'status': 'error',
+            'message': f'Error al actualizar el lote en la base de datos: {str(e)}'
+        }, status=500)
+
+    return JsonResponse({
+        'status': 'success',
+        'message': f'Número de lote del registro #{registro.id_registro} actualizado de "{lote_anterior}" a "{nuevo_lote}".',
+        'registro': {
+            'id_registro': registro.id_registro,
+            'lote_anterior': lote_anterior,
+            'lote': registro.lote,
+            'num_parte': registro.num_parte,
+            'autorizado_por': autorizado_por,
+        }
+    })
+
+
 @login_required(login_url='main:login')
 @permiso_modulo_requerido('acceso_reportes')
 @require_POST
@@ -617,7 +699,6 @@ def imprimir_etiqueta_reportes_ajax(request):
     # Si la impresión fue exitosa y el usuario está autenticado, registrar en trazabilidad
     if request.user.is_authenticated and resp.status_code == 200:
         try:
-            import json
             data = json.loads(resp.content.decode('utf-8'))
             if data.get('status') == 'success':
                 lote = request.POST.get('lote', '').strip()
@@ -625,7 +706,7 @@ def imprimir_etiqueta_reportes_ajax(request):
                 registro = RegistroInspeccion.objects.filter(lote=lote).first()
                 if registro:
                     ct = ContentType.objects.get_for_model(registro)
-                    LogEntry.objects.log_action(
+                    LogEntry.objects.create(
                         user_id=request.user.id,
                         content_type_id=ct.pk,
                         object_id=str(registro.pk),

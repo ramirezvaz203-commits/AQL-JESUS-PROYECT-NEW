@@ -1,4 +1,13 @@
-from datetime import datetime
+"""
+=============================================================================
+VISTAS: COLA DE PRIORIDADES ASIGNADAS - NIDEC AQL
+=============================================================================
+Gestiona la visualización de lotes confirmados por los auditores que se
+encuentran pendientes o en proceso de inspección física AQL C=0, ordenados
+estrictamente por prioridad (Urgentes = 1 primero) y fecha FIFO (DateT).
+=============================================================================
+"""
+
 from django.utils import timezone
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required

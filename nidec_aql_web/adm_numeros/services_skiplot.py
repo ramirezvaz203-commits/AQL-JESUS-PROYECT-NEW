@@ -23,7 +23,7 @@ Fases del ciclo:
 import random
 from datetime import datetime
 from decimal import Decimal
-from typing import Optional, Dict, Any, Union
+from typing import Optional, Dict, Any
 
 from django.db import transaction
 from django.db.models import Q
@@ -416,7 +416,8 @@ def procesar_salteo_automatico(
     # Obtener descripción del catálogo maestro
     catalogo = tblrec_catalogonp.objects.filter(num_parte=num_parte).first()
     desc_componente = catalogo.descripcion if catalogo and catalogo.descripcion else 'N/A'
-    lote_int = parse_lote_int(lote_str)
+    lote_val = str(lote_str).strip() if lote_str is not None else ''
+    lote_final = (lote_val[:100] if lote_val else '0')
 
     cant_lote = str(getattr(material_inspec, 'qty', None) or getattr(material_inspec, 'cantidad_confirmada', None) or 0)
     uom_lote = str((uom_str or '').strip() or getattr(material_inspec, 'uom_capturado', None) or getattr(material_inspec, 'UOm', None) or 'Each')
@@ -434,7 +435,7 @@ def procesar_salteo_automatico(
             num_scar=None,
             descripcion="SKIPLOT",
             inspector=inspector_nombre[:50],
-            lote=lote_int,
+            lote=lote_final,
             proveedor=proveedor[:50],
             componente=desc_componente[:255],
             estado="ACEPTADO",
@@ -460,7 +461,7 @@ def procesar_salteo_automatico(
         if usuario_django and getattr(usuario_django, 'is_authenticated', False):
             try:
                 ct = ContentType.objects.get_for_model(nuevo_registro)
-                LogEntry.objects.log_action(
+                LogEntry.objects.create(
                     user_id=usuario_django.id,
                     content_type_id=ct.pk,
                     object_id=str(nuevo_registro.pk),

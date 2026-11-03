@@ -26,7 +26,6 @@ from adm_numeros.services_skiplot import (
     ESTADO_INTERRUMPIDO,
     DECISION_INSPECCIONAR,
     DECISION_SALTAR,
-    META_RECUPERACION_INTERRUMPIDO,
 )
 from adm_numeros.views import api_guardar_np
 from listado_inspeccion.utils import obtener_muestra_aql
@@ -384,7 +383,7 @@ class MotorSkipLotISO2859Tests(TestCase):
         Prueba los nuevos endpoints AJAX consumidos por la alerta interactiva
         de la estación de inspección (evaluación y aprobación de salteo).
         """
-        from listado_inspeccion.models import MaterialInspec, ColaInspeccion
+        from listado_inspeccion.models import MaterialInspec
         from listado_inspeccion.views_inspeccion import evaluar_skiplot_lote_ajax, aprobar_skiplot_lote_ajax
         from reportes.models import RegistroInspeccion
         from django.contrib.auth.models import User
@@ -456,7 +455,7 @@ class MotorSkipLotISO2859Tests(TestCase):
         self.assertEqual(data_aprob['status'], 'success')
 
         # Verificar que el registro se creó en RegistroInspeccion con ACEPTADO y SKIPLOT
-        reg = RegistroInspeccion.objects.filter(num_parte="TEST-SKIPLOT-01", lote=12345).first()
+        reg = RegistroInspeccion.objects.filter(num_parte="TEST-SKIPLOT-01", lote="LOTE-12345").first()
         self.assertIsNotNone(reg)
         self.assertEqual(reg.estado, "ACEPTADO")
         self.assertEqual(reg.descripcion, "SKIPLOT")
@@ -471,7 +470,7 @@ class MotorSkipLotISO2859Tests(TestCase):
         """
         from listado_inspeccion.views_inspeccion import descartar_skiplot_ajax, evaluar_skiplot_lote_ajax
         from listado_inspeccion.models import MaterialInspec, ColaInspeccion
-        from django.contrib.auth.models import User, Permission
+        from django.contrib.auth.models import User
 
         self.partprov.estado_skiplot = ESTADO_SKIP_LOT
         self.partprov.frecuencia_auditoria_limite = Decimal('0.0000')
@@ -484,7 +483,7 @@ class MotorSkipLotISO2859Tests(TestCase):
             tipo=10,
             UOm="Piezas"
         )
-        cola = ColaInspeccion.objects.create(
+        ColaInspeccion.objects.create(
             material=mat,
             num_parte="TEST-SKIPLOT-01",
             cantidad_confirmada=200,

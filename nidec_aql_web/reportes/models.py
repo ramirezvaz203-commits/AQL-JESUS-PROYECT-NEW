@@ -1,14 +1,23 @@
 """
 =============================================================================
 MODELOS: REPORTES, HISTORIAL Y TRAZABILIDAD - NIDEC AQL
-Tabla física: tblrec_registros
+=============================================================================
+Define el modelo RegistroInspeccion mapeado a la tabla histórica física
+`tblrec_registros`, donde se almacenan los dictámenes finales (ACEPTADO /
+RECHAZADO), métricas AQL/PPM, órdenes de rechazo (OR), desviaciones, SCAR
+y autorizaciones de ajuste de dictamen.
 =============================================================================
 """
 
+import re
 from django.db import models
 
 
 class RegistroInspeccion(models.Model):
+    """
+    Representa un registro histórico de dictamen de calidad emitido sobre un lote.
+    Mapeado a la tabla física `tblrec_registros` (managed = False).
+    """
     id_registro = models.AutoField(primary_key=True, db_column='id_registro')
     num_parte = models.CharField(max_length=255, db_column='Num_Parte')
     fecha = models.DateField(db_column='Fecha_Registro')
@@ -42,11 +51,10 @@ class RegistroInspeccion(models.Model):
     def descripcion_legible(self):
         """
         Retorna la descripción o motivo de forma legible,
-        removiendo prefijos técnicos como 'Mod:USUARIO '.
+        removiendo prefijos técnicos de auditoría como 'Mod:USUARIO '.
         """
         if not self.descripcion:
             return ""
-        import re
         desc = str(self.descripcion).strip()
         desc_limpia = re.sub(r'^Mod:[^\s]+\s*', '', desc)
         return desc_limpia
@@ -54,11 +62,10 @@ class RegistroInspeccion(models.Model):
     @property
     def autor_modificacion(self):
         """
-        Extrae el autor si la descripción contenía 'Mod:USUARIO'.
+        Extrae el nombre de usuario autorizador si la descripción contiene el prefijo 'Mod:USUARIO'.
         """
         if not self.descripcion:
             return None
-        import re
         m = re.match(r'^Mod:([^\s]+)', str(self.descripcion).strip())
         return m.group(1) if m else None
 

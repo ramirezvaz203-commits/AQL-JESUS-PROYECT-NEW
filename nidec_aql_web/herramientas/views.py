@@ -117,7 +117,7 @@ def agregar_herramienta_ajax(request):
         if request.user.is_authenticated:
             try:
                 ct = ContentType.objects.get_for_model(herramientas)
-                LogEntry.objects.log_action(
+                LogEntry.objects.create(
                     user_id=request.user.id,
                     content_type_id=ct.pk,
                     object_id=str(nueva.pk),
@@ -210,7 +210,7 @@ def actualizar_herramienta_ajax(request):
         if request.user.is_authenticated:
             try:
                 ct = ContentType.objects.get_for_model(herramientas)
-                LogEntry.objects.log_action(
+                LogEntry.objects.create(
                     user_id=request.user.id,
                     content_type_id=ct.pk,
                     object_id=str(item.pk),
@@ -281,7 +281,7 @@ def eliminar_herramienta_ajax(request):
         if request.user.is_authenticated:
             try:
                 ct = ContentType.objects.get_for_model(herramientas)
-                LogEntry.objects.log_action(
+                LogEntry.objects.create(
                     user_id=request.user.id,
                     content_type_id=ct.pk,
                     object_id=pk_str,

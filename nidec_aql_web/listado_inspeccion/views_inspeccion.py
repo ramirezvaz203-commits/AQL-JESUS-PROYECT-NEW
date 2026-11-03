@@ -1,3 +1,16 @@
+"""
+=============================================================================
+VISTAS: ESTACIÓN DE INSPECCIÓN FÍSICA AQL C=0 Y SKIP-LOT - NIDEC AQL
+=============================================================================
+Controla el flujo integral de la estación de auditoría física:
+- Cálculo estadístico de tamaño de muestra (Tablas Militares AQL C=0).
+- Evaluación de elegibilidad y salteo automático Skip-Lot (ISO 2859-3).
+- Captura de lecturas dimensionales (Medibles) y atributos (Visuales).
+- Emisión de dictamen final, registro en `RegistroInspeccion`, actualización
+  de severidad AQL (Switching Rules) y transición automática al siguiente lote.
+=============================================================================
+"""
+
 import os
 from datetime import datetime
 
@@ -6,6 +19,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.admin.models import LogEntry, ADDITION
 from django.contrib.contenttypes.models import ContentType
+from django.utils import timezone
 from main.decorators import permiso_modulo_requerido
 from django.http import JsonResponse, FileResponse, Http404
 from django.shortcuts import render, get_object_or_404, redirect
@@ -23,10 +37,8 @@ from listado_inspeccion.models import (
 from listado_inspeccion.utils import (
     obtener_muestra_aql,
     buscar_archivo_dibujo,
-    calcular_ppm_y_porcentaje,
     calcular_metricas_rechazo,
 )
-from listado_inspeccion.views_impresion import enviar_etiqueta_zebra, imprimir_etiqueta_ajax
 from reportes.models import RegistroInspeccion
 
 
@@ -672,6 +684,12 @@ def guardar_cierre_lote_ajax(request):
         ppm_tot = '0.00 PPM'
     f_manuf = getattr(registro_base, 'DateT', None) or getattr(registro_base, 'Fecha', None) or datetime.now()
 
+    # Sanitizar número de lote preservando caracteres alfanuméricos completos
+    lote_capturado = (str(lote).strip() if lote is not None else '')
+    if not lote_capturado and item_cola and item_cola.lote_capturado:
+        lote_capturado = str(item_cola.lote_capturado).strip()
+    lote_final = (lote_capturado[:100] if lote_capturado else '0')
+
     # Insertar en tblrec_registros con campos numéricos sanitizados e información acumulada completa
     try:
         nuevo_registro = RegistroInspeccion.objects.create(
@@ -683,7 +701,7 @@ def guardar_cierre_lote_ajax(request):
             num_scar=parse_int_or_none(num_scar),
             descripcion=descripcion_final[:500],
             inspector=inspector_nombre[:50],
-            lote=str(parse_int_or_none(lote) or lote or '0')[:50],
+            lote=lote_final,
             proveedor=proveedor_item[:50],
             componente=componente_item[:255],
             estado=(estado or 'ACEPTADO')[:50],
@@ -719,7 +737,7 @@ def guardar_cierre_lote_ajax(request):
                     change_log_msg += f" Motivo/Comentarios: {comentarios}"
 
                 ct = ContentType.objects.get_for_model(nuevo_registro)
-                LogEntry.objects.log_action(
+                LogEntry.objects.create(
                     user_id=user.id,
                     content_type_id=ct.pk,
                     object_id=str(nuevo_registro.pk),
@@ -779,8 +797,6 @@ def obtener_siguiente_lote_cola(request, excluir_id=None):
     2. Orden FIFO por DateT (fecha de recepción).
     Si ya no hay más lotes pendientes, retorna hay_siguiente=False y la URL de prioridades.
     """
-    from django.utils import timezone
-
     qs_cola = ColaInspeccion.objects.filter(
         estado__in=['PENDIENTE', 'EN_PROCESO']
     ).select_related('material')
@@ -1151,7 +1167,7 @@ def aprobar_skiplot_lote_ajax(request):
     inspector_nombre = request.user.username if request.user.is_authenticated else 'Sistema Skip-Lot (ISO 2859-3)'
 
     try:
-        nuevo_registro = procesar_salteo_automatico(
+        procesar_salteo_automatico(
             partprov=partprov,
             material_inspec=registro_base or item_cola,
             lote_str=lote or "0",

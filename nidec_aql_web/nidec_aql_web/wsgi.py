@@ -1,16 +1,17 @@
 """
-WSGI config for nidec_aql_web project.
-
-It exposes the WSGI callable as a module-level variable named ``application``.
-
-For more information on this file, see
-https://docs.djangoproject.com/en/6.1/howto/deployment/wsgi/
+=============================================================================
+NIDEC MOTORES REYNOSA - SISTEMA DE CONTROL DE CALIDAD AQL
+Configuración WSGI para Despliegue en Servidores Síncronos (Waitress/Gunicorn/IIS)
+Expone el objeto invocable `application` a nivel de módulo.
+=============================================================================
 """
 
 import os
 
 from django.core.wsgi import get_wsgi_application
 
+# Establece el módulo de configuración predeterminado del proyecto Django
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'nidec_aql_web.settings')
 
+# Instancia principal de la aplicación WSGI para el servidor web
 application = get_wsgi_application()

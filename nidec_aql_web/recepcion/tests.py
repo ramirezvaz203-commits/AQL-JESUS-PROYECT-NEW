@@ -1,3 +1,13 @@
+"""
+=============================================================================
+PRUEBAS UNITARIAS: RECEPCIÓN E IMPORTACIONES DE ALMACÉN (recepcion)
+=============================================================================
+Valida las reglas de seguridad de los endpoints AJAX de edición en línea
+(bloqueo de modificación del campo Item, validación estricta de prioridad
+y planta/tipo) y el análisis individual de filas repetidas en archivos Excel.
+=============================================================================
+"""
+
 from django.test import TestCase, RequestFactory
 from django.urls import reverse
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -10,6 +20,8 @@ from recepcion.views import api_actualizar_material, api_analizar_archivo_excel
 
 
 class RecepcionSecurityAndValidationTestCase(TestCase):
+    """Suite de pruebas para validación de seguridad y previsualización de Excel."""
+
     def setUp(self):
         self.rf = RequestFactory()
 

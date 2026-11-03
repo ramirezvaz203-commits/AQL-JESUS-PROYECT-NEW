@@ -1,10 +1,24 @@
+/**
+ * =============================================================================
+ * CONTROLADOR DE VENTANA EMERGENTE / IFRAME DE INSPECCIÓN VISUAL (GO / NO-GO)
+ * NIDEC MOTORES REYNOSA - SISTEMA DE CALIDAD AQL C=0
+ * =============================================================================
+ * Gestiona la evaluación por atributos (pasa / no pasa) pieza por pieza para
+ * características visuales, solicitando confirmación explícita ante piezas
+ * defectuosas (NO-GO) y sincronizando los contadores de defectos con la
+ * estación principal (`window.parent.actualizarContadores`).
+ * =============================================================================
+ */
+
 document.addEventListener('DOMContentLoaded', function () {
+    // 1. Extracción de parámetros de configuración enviados por query string al iframe
     const params = new URLSearchParams(window.location.search);
     const idCaract = params.get('id_caract');
     const idPrincipal = params.get('id_principal');
     const totalMuestra = parseInt(params.get('muestra')) || 1;
     const metodo = params.get('metodo') || 'N/A';
 
+    // 2. Inicialización visual de etiquetas de la característica
     document.getElementById('lbl-nombre-vis').textContent = params.get('nombre') || '---';
     document.getElementById('lbl-total-vis').textContent = totalMuestra;
     const lblMetodo = document.getElementById('lbl-metodo-vis');
@@ -17,9 +31,19 @@ document.addEventListener('DOMContentLoaded', function () {
 
     let conteo = 0;
 
+    /**
+     * Registra la evaluación de una pieza individual como conforme ('bueno')
+     * o no conforme ('malo') y actualiza el avance de la muestra visual.
+     * @param {boolean} esConforme - true para GO (Conforme), false para NO-GO (Defecto)
+     */
     function procesarPieza(esConforme) {
         if (!esConforme) {
-            const confirmacion = confirm(`⚠️ ADVERTENCIA: Está a punto de registrar un defecto visual .\n\n¿Confirma que la pieza es defectuosa?\n\n- Clic en Aceptar para registrar el defecto y rechazar el lote.\n- Clic en Cancelar para corregir.`);
+            const confirmacion = confirm(
+                `⚠️ ADVERTENCIA: Está a punto de registrar un defecto visual.\n\n` +
+                `¿Confirma que la pieza es defectuosa?\n\n` +
+                `- Clic en Aceptar para registrar el defecto y rechazar el lote.\n` +
+                `- Clic en Cancelar para corregir.`
+            );
 
             if (!confirmacion) {
                 return; // Se detiene el proceso, no se guarda nada

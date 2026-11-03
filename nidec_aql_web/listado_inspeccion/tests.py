@@ -1,5 +1,16 @@
 
-from datetime import datetime, timedelta
+"""
+=============================================================================
+PRUEBAS UNITARIAS: LISTADO, PRIORIDADES E INSPECCIÓN AQL (listado_inspeccion)
+=============================================================================
+Valida el filtrado exclusivo de planta Reynosa (tipo = 10), el ordenamiento
+prioritario (Urgentes = 1 y FIFO), la persistencia compartida multiusuario
+en `ColaInspeccion`, la baja de `MaterialInspec` al concluir dictamen y la
+recuperación de estado Skip-Lot.
+=============================================================================
+"""
+
+from datetime import timedelta
 from django.test import TestCase, Client, RequestFactory
 from django.contrib.auth.models import User, Permission
 from django.urls import reverse
@@ -328,6 +339,9 @@ class ListadoInspeccionTestCase(TestCase):
             def order_by(self, *args):
                 return self
 
+            def exists(self):
+                return False
+
         with patch('adm_numeros.services_skiplot.evaluar_lote_skiplot', return_value=resultado), \
                 patch('listado_inspeccion.views_inspeccion.tblrec_caracteristicas.objects.filter', return_value=CaracteristicasVacias()):
             factory = RequestFactory()
@@ -346,3 +360,28 @@ class ListadoInspeccionTestCase(TestCase):
         self.assertEqual(segunda_visita.status_code, 200)
         self.assertIn(b'"decision": "SALTAR"', segunda_visita.content)
         self.assertIn(b'"recuperado": false', segunda_visita.content)
+
+    def test_07_cierre_lote_alfanumerico(self):
+        """
+        Verifica que se puedan registrar lotes con caracteres alfanuméricos y texto
+        (por ejemplo 'ww' o 'LOT-2026-X') en tblrec_registros sin errores.
+        """
+        cierre_data = {
+            'id_principal': '103',
+            'lote': 'ww',
+            'estado': 'ACEPTADO',
+            'comentarios': 'Cierre de lote con identificador alfanumérico'
+        }
+        cierre_response = self.client.post(
+            reverse('listado_inspeccion:guardar_cierre'),
+            cierre_data
+        )
+        self.assertEqual(cierre_response.status_code, 200)
+        data = cierre_response.json()
+        self.assertEqual(data.get('status'), 'success')
+
+        # Verificar que se persistió como texto alfanumérico en RegistroInspeccion
+        reg = RegistroInspeccion.objects.filter(num_parte='PARTE-REY-NORM-2').first()
+        self.assertIsNotNone(reg)
+        self.assertEqual(reg.lote, 'ww')
+

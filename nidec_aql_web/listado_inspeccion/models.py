@@ -1,7 +1,14 @@
 """
 =============================================================================
 MODELOS: LISTADO E INSPECCIÓN FÍSICA AQL C=0 - NIDEC AQL
-Tablas físicas: tblrec_materialinspeccion y referencias a adm_numeros
+=============================================================================
+Define los modelos operativos de cola de materiales:
+1. MaterialInspec (`tblrec_materialinspeccion`): Lotes recibidos en almacén
+   pendientes de confirmación y asignación.
+2. ColaInspeccion (`tblrec_colainspeccion`): Cola compartida multi-terminal
+   en base de datos para trazabilidad de avance en tiempo real e independencia
+   de sesión.
+Reexporta las referencias de `adm_numeros.models` requeridas por las vistas.
 =============================================================================
 """
 
@@ -10,15 +17,16 @@ from adm_numeros.models import (
     tblrec_catalogonp,
     tblrec_partprov,
     tblrec_caracteristicas,
-    herramientas,
-    TblrecCatalogonp,
-    TblrecPartprov,
-    TblrecCaracteristicas,
-    tblrec_caracteristicas1,
 )
 
 
 class MaterialInspec(models.Model):
+    """
+    Representa un lote de material activo en la cola operativa de almacén.
+    Mapeado a la tabla física `tblrec_materialinspeccion` (managed = False).
+    - Prioridad: 1 = Urgente, 2 = Normal.
+    - tipo: 10 = Reynosa, 20 = Embraco Monterrey.
+    """
     id = models.AutoField(primary_key=True, db_column='Id_T')
     Item = models.CharField(max_length=100, db_column='Item')
     Prioridad = models.IntegerField(db_column='Prioridad', null=True, blank=True)
@@ -46,6 +54,7 @@ class ColaInspeccion(models.Model):
     Modelo de persistencia centralizada para la cola de inspección AQL C=0.
     Reemplaza el almacenamiento volátil de sesión para garantizar que el estado
     sea compartido entre todas las terminales y sesiones de usuario.
+    Mapeado a la tabla física `tblrec_colainspeccion` (managed = True).
     """
     id_cola = models.AutoField(primary_key=True, db_column='id_cola')
     material = models.ForeignKey(
@@ -101,9 +110,4 @@ __all__ = [
     'tblrec_catalogonp',
     'tblrec_partprov',
     'tblrec_caracteristicas',
-    'herramientas',
-    'TblrecCatalogonp',
-    'TblrecPartprov',
-    'TblrecCaracteristicas',
-    'tblrec_caracteristicas1',
 ]

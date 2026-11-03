@@ -11,7 +11,6 @@ from django.contrib.auth import authenticate, login as auth_login, logout as aut
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import Group, Permission, User
 from django.contrib.contenttypes.models import ContentType
-from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
@@ -84,11 +83,11 @@ def asegurar_roles_y_permisos():
 def registrar_trazabilidad(user, target_object, action_flag, mensaje):
     """
     Registra de forma segura un evento de auditoría en la tabla django_admin_log
-    utilizando el modelo nativo LogEntry de Django.
+    utilizando el modelo nativo LogEntry de Django (compatible con Django 5.x/6.x).
     """
     try:
         content_type = ContentType.objects.get_for_model(target_object)
-        LogEntry.objects.log_action(
+        LogEntry.objects.create(
             user_id=user.pk if user and user.is_authenticated else None,
             content_type_id=content_type.pk,
             object_id=str(target_object.pk),

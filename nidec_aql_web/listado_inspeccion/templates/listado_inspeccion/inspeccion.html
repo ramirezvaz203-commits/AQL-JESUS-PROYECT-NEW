@@ -34,8 +34,6 @@
     <input type="hidden" id="url_actualizar_proveedor" value="{% url 'listado_inspeccion:actualizar_proveedor_lote' %}">
     <input type="hidden" id="sin_caracteristicas_flag" value="{{ sin_caracteristicas|yesno:'true,false' }}">
     <input type="hidden" id="num_parte_activo" value="{{ num_parte }}">
-    <input type="hidden" id="muestra_medible_val" value="{{ muestra_medible|default:0 }}">
-    <input type="hidden" id="muestra_visual_val" value="{{ muestra_visual|default:0 }}">
 
     <!-- Datos serializados de sesión para restaurar estado ante recarga (F5) -->
     {{ dictamen_previo|json_script:"datos-dictamen-previo" }}
@@ -587,7 +585,7 @@
                 </div>
                 <div class="dato-chip">
                     <span class="dato-label">PROVEEDOR</span>
-                    <strong class="dato-val" id="rep-proveedor-val" title="{{ proveedor }}">{{ proveedor }}</strong>
+                    <strong class="dato-val" id="skiplot-proveedor-val" title="{{ proveedor }}">{{ proveedor }}</strong>
                 </div>
             </div>
 

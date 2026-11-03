@@ -1,12 +1,22 @@
+"""
+=============================================================================
+MODELOS: RECEPCIÓN DE MATERIALES (ALMACÉN) - NIDEC AQL
+=============================================================================
+Define el modelo histórico de respaldo (HistRecibos) mapeado a la tabla
+física `tblrec_histrecibos`, donde se persisten los datos crudos importados
+desde los reportes Excel de almacén antes de inyectarse en la cola operativa
+de inspección (MaterialInspec y ColaInspeccion).
+=============================================================================
+"""
+
 from django.db import models
-from listado_inspeccion.models import MaterialInspec
 
 
 class HistRecibos(models.Model):
     """
     Modelo de respaldo histórico para registrar la información cruda
     importada directamente de los archivos Excel del almacén.
-    Mapeado a la tabla física tblrec_histrecibos.
+    Mapeado a la tabla física `tblrec_histrecibos` (managed = False).
     """
     id_material = models.AutoField(primary_key=True, db_column='id_material')
     transaction = models.CharField(max_length=255, db_column='Transaction', null=True, blank=True)

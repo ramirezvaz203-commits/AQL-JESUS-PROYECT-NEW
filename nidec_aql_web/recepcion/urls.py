@@ -1,3 +1,13 @@
+"""
+=============================================================================
+ENRUTADOR DEL MÓDULO: RECEPCIÓN E IMPORTACIONES DE ALMACÉN (recepcion)
+=============================================================================
+Expone las rutas del panel de carga de archivos Excel de almacén, exportación
+de historial filtrado a Excel y endpoints AJAX para previsualización,
+edición en línea y baja de lotes recibidos.
+=============================================================================
+"""
+
 from django.urls import path
 from . import views
 

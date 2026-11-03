@@ -1,5 +1,11 @@
 """
-Pruebas unitarias para el cálculo de Partes Por Millón (PPM) y porcentajes de rechazo AQL C=0.
+=============================================================================
+PRUEBAS UNITARIAS: CÁLCULO DE PARTES POR MILLÓN (PPM) Y PORCENTAJES AQL C=0
+=============================================================================
+Verifica las fórmulas estadísticas de `calcular_ppm_y_porcentaje` y
+`calcular_metricas_rechazo` (proporción individual por tipo de característica
+y proporción global sobre la muestra combinada `muestra_medible + muestra_visual`).
+=============================================================================
 """
 
 import os
@@ -12,6 +18,7 @@ from listado_inspeccion.utils import calcular_ppm_y_porcentaje, calcular_metrica
 
 
 class TestCalculoPPM(unittest.TestCase):
+    """Suite de pruebas para cálculos matemáticos de PPMs y porcentajes de rechazo."""
 
     def test_ejemplo_guia_usuario(self):
         """
@@ -41,13 +48,11 @@ class TestCalculoPPM(unittest.TestCase):
 
     def test_metricas_rechazo_solo_visuales(self):
         """
-        Caso de la captura de pantalla:
-        0 medibles en muestra 22.
-        4 visuales en muestra 50.
-        PPM Visual: 4 / 50 * 1,000,000 = 80,000.00 PPM.
-        % Visual: 4 / 50 * 100 = 8.00%.
-        PPM Total = 80,000.00 PPM.
-        % Total = 8.00%.
+        Caso de defectos solo visuales:
+        0 medibles en muestra 22 -> 0.00 PPM, 0.00%.
+        4 visuales en muestra 50 -> 80,000.00 PPM, 8.00%.
+        Total acumulado sobre muestra combinada (4 / (22 + 50) = 4 / 72):
+        PPM Total = 55,555.56 PPM, % Total = 5.56%.
         """
         res = calcular_metricas_rechazo(
             malos_medibles=0,
@@ -60,8 +65,8 @@ class TestCalculoPPM(unittest.TestCase):
         self.assertEqual(res['pct_medible'], 0.0)
         self.assertEqual(res['ppm_visual'], 80000.0)
         self.assertEqual(res['pct_visual'], 8.0)
-        self.assertEqual(res['ppm_total'], 80000.0)
-        self.assertEqual(res['pct_total'], 8.0)
+        self.assertEqual(res['ppm_total'], 55555.56)
+        self.assertEqual(res['pct_total'], 5.56)
         self.assertEqual(res['malos_medibles'], 0)
         self.assertEqual(res['malos_visuales'], 4)
         self.assertEqual(res['total_defectos'], 4)
@@ -69,9 +74,10 @@ class TestCalculoPPM(unittest.TestCase):
     def test_metricas_rechazo_ambos_defectos(self):
         """
         Ambos tienen defectos:
-        1 medible en muestra 22 -> 45454.55 PPM, 4.55%
-        2 visuales en muestra 40 -> 50000.00 PPM, 5.00%
-        Total: 95454.55 PPM, 9.55%
+        1 medible en muestra 22 -> 45,454.55 PPM, 4.55%
+        2 visuales en muestra 40 -> 50,000.00 PPM, 5.00%
+        Total sobre muestra combinada (3 / (22 + 40) = 3 / 62):
+        48,387.10 PPM, 4.84%
         """
         res = calcular_metricas_rechazo(
             malos_medibles=1,
@@ -84,8 +90,8 @@ class TestCalculoPPM(unittest.TestCase):
         self.assertEqual(res['pct_medible'], 4.55)
         self.assertEqual(res['ppm_visual'], 50000.0)
         self.assertEqual(res['pct_visual'], 5.0)
-        self.assertEqual(res['ppm_total'], 95454.55)
-        self.assertEqual(res['pct_total'], 9.55)
+        self.assertEqual(res['ppm_total'], 48387.1)
+        self.assertEqual(res['pct_total'], 4.84)
         self.assertEqual(res['total_defectos'], 3)
 
     def test_decimales_personalizados(self):

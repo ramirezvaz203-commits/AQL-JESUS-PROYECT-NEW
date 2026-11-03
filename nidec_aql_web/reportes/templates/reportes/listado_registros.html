@@ -9,9 +9,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <!-- Estilos Corporativos Nidec -->
+    <!-- Estilos Corporativos Nidec (Unificado) -->
     <link rel="stylesheet" href="{% static 'reportes/css/reportes.css' %}">
-    <link rel="stylesheet" href="{% static 'reportes/css/registro_inspeccion.css' %}">
     <!-- Modo Oscuro Global -->
     <link rel="stylesheet" href="{% static 'css/dark_mode.css' %}">
     <script src="{% static 'js/dark_mode.js' %}"></script>
@@ -283,7 +282,7 @@
                         <tr>
                             <th style="width: 60px;">ID</th>
                             <th style="min-width: 120px;">FECHA / HORA</th>
-                            <th style="min-width: 90px;">LOTE</th>
+                            <th style="min-width: 145px;">LOTE</th>
                             <th style="min-width: 140px;">NUM. PARTE</th>
                             <th style="min-width: 150px;">PROVEEDOR</th>
                             <th style="min-width: 110px;">AUDITOR</th>
@@ -303,7 +302,30 @@
                                 <div style="font-weight: 600;">{{ fila.fecha|date:"d/m/Y"|default:fila.fecha }}</div>
                                 <div style="font-size: 11px; color: var(--text-muted);">{{ fila.hora_inspeccion|time:"H:i"|default:fila.hora_inspeccion }}</div>
                             </td>
-                            <td class="td-lote">{{ fila.lote }}</td>
+                            <td class="td-lote">
+                                <div class="lote-inline-wrap">
+                                    <input type="text"
+                                           class="input-lote-inline"
+                                           value="{{ fila.lote }}"
+                                           data-id="{{ fila.id_registro }}"
+                                           data-original="{{ fila.lote }}"
+                                           data-parte="{{ fila.num_parte }}"
+                                           maxlength="100"
+                                           aria-label="Número de lote del registro {{ fila.id_registro }}"
+                                           title="Modifique el lote y presione Enter o el botón para guardar"
+                                           oninput="verificarCambioLoteInline(this)"
+                                           onkeydown="manejarTeclaLoteInline(event, this)"
+                                           onchange="solicitarConfirmacionLoteInline(this)">
+                                    <button type="button"
+                                            class="btn-guardar-lote-inline"
+                                            title="Guardar cambio de número de lote"
+                                            onclick="solicitarConfirmacionLoteBoton(this)">
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+                                            <polyline points="20 6 9 17 4 12"></polyline>
+                                        </svg>
+                                    </button>
+                                </div>
+                            </td>
                             <td class="td-parte">{{ fila.num_parte }}</td>
                             <td>{{ fila.proveedor|default:"N/A" }}</td>
                             <td>{{ fila.inspector|default:"N/A" }}</td>
@@ -681,477 +703,82 @@
         </div>
     </div>
 
+    <!-- ====================================================================
+         6.C. MODAL DE CONFIRMACIÓN: CAMBIO RÁPIDO DE NÚMERO DE LOTE
+         ==================================================================== -->
+    <div class="modal-overlay" id="modalConfirmarLote" role="dialog" aria-modal="true">
+        <div class="modal-dialog modal-dialog-confirm-lote">
+            <!-- HEADER -->
+            <div class="modal-header">
+                <div class="modal-header-titles">
+                    <h3>
+                        <span>🏷️</span>
+                        <span>Confirmar Cambio de Número de Lote</span>
+                    </h3>
+                    <p>Actualización directa en tblrec_registros</p>
+                </div>
+                <button type="button" class="btn-modal-close" onclick="cancelarCambioLoteInline()" title="Cerrar">&times;</button>
+            </div>
+
+            <!-- BODY -->
+            <div class="modal-body">
+                <div class="notice-box notice-warning" style="margin-bottom: 18px;">
+                    <span class="notice-icon">⚠️</span>
+                    <div>
+                        <strong>¿Está seguro de que desea realizar esta acción?</strong><br>
+                        Se modificará únicamente el número de lote asociado a este registro de inspección.
+                    </div>
+                </div>
+
+                <div class="modal-info-summary" style="margin-bottom: 0;">
+                    <div class="summary-header">
+                        <span>Resumen del Cambio Solicitado</span>
+                        <span id="confirmLoteId" style="font-weight: 800; color: #0284c7;">#---</span>
+                    </div>
+                    <div class="summary-grid">
+                        <div class="summary-item" style="grid-column: span 2;">
+                            <span class="label">Número de Parte:</span>
+                            <span class="value" id="confirmLoteParte">---</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="label">Lote Actual:</span>
+                            <span class="value confirm-lote-anterior" id="confirmLoteAnterior">---</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="label">Nuevo Lote:</span>
+                            <span class="value confirm-lote-nuevo" id="confirmLoteNuevo">---</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- FOOTER -->
+            <div class="modal-footer">
+                <button type="button" class="btn-modal-cancel" onclick="cancelarCambioLoteInline()">Cancelar</button>
+                <button type="button" class="btn-modal-save" id="btnConfirmarCambioLote" onclick="ejecutarCambioLoteInline()">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                    <span>Sí, Cambiar Lote</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- CONTENEDOR DE TOASTS -->
     <div class="toast-container" id="toastContainer"></div>
 
     <!-- ====================================================================
          7. SCRIPTS DE CONTROL INTERACTIVO
          ==================================================================== -->
+    <!-- CONFIGURACIÓN DE ENDPOINTS PARA JS -->
     <script>
-        // Función para cambiar cantidad de registros por página
-        function cambiarRegistrosPorPagina(nuevoPerPage) {
-            const form = document.getElementById('formFiltros');
-            document.getElementById('inputHiddenPerPage').value = nuevoPerPage;
-            form.submit();
-        }
-
-        // Referencias a elementos del DOM del Modal de Modificación
-        const modal = document.getElementById('modalModificacion');
-        const modalIdRegistro = document.getElementById('modalIdRegistro');
-        const modalSummaryId = document.getElementById('modalSummaryId');
-        const modalSummaryLote = document.getElementById('modalSummaryLote');
-        const modalSummaryParte = document.getElementById('modalSummaryParte');
-        const modalSummaryProveedor = document.getElementById('modalSummaryProveedor');
-        const modalSummaryInspector = document.getElementById('modalSummaryInspector');
-        const modalSummaryEstadoBadge = document.getElementById('modalSummaryEstadoBadge');
-        const modalNuevoEstado = document.getElementById('modalNuevoEstado');
-        const modalNumDesviacion = document.getElementById('modalNumDesviacion');
-        const modalNumOr = document.getElementById('modalNumOr');
-        const modalNumScar = document.getElementById('modalNumScar');
-        const modalMotivo = document.getElementById('modalMotivo');
-        const modalAutorizadoPor = document.getElementById('modalAutorizadoPor');
-        const bannerDesviacion = document.getElementById('bannerDesviacionAviso');
-        const bannerRechazo = document.getElementById('bannerRechazoAviso');
-        const btnGuardar = document.getElementById('btnGuardarModificacion');
-
-        let estadoOriginal = '';
-
-        /**
-         * Abre el modal y precarga la información del botón seleccionado
-         */
-        function abrirModalModificacion(btn) {
-            const id = btn.getAttribute('data-id');
-            const lote = btn.getAttribute('data-lote');
-            const parte = btn.getAttribute('data-parte');
-            const proveedor = btn.getAttribute('data-proveedor');
-            const inspector = btn.getAttribute('data-inspector');
-            const estado = (btn.getAttribute('data-estado') || '').toUpperCase().trim();
-            const desviacion = btn.getAttribute('data-desviacion');
-            const or = btn.getAttribute('data-or');
-            const scar = btn.getAttribute('data-scar');
-            const motivoActual = btn.getAttribute('data-motivo') || '';
-
-            estadoOriginal = estado;
-
-            // Precargar datos
-            modalIdRegistro.value = id;
-            modalSummaryId.innerText = `#${id}`;
-            modalSummaryLote.innerText = lote || '---';
-            modalSummaryParte.innerText = parte || '---';
-            modalSummaryProveedor.innerText = proveedor || '---';
-            modalSummaryInspector.innerText = inspector || '---';
-
-            // Generar badge de estado actual
-            if (estado === 'ACEPTADO' || estado === 'APROBADO') {
-                modalSummaryEstadoBadge.innerHTML = '<span class="badge-status badge-aceptado">ACEPTADO</span>';
-                modalNuevoEstado.value = 'RECHAZADO';
-            } else {
-                modalSummaryEstadoBadge.innerHTML = '<span class="badge-status badge-rechazado">RECHAZADO</span>';
-                modalNuevoEstado.value = 'ACEPTADO';
-            }
-
-            modalNumDesviacion.value = desviacion || '';
-            modalNumOr.value = or || '';
-            modalNumScar.value = scar || '';
-            modalMotivo.value = motivoActual || '';
-
-            evaluarCambioEstado();
-
-            // Mostrar modal
-            modal.classList.add('active');
-            modalMotivo.focus();
-        }
-
-        /**
-         * Cierra el modal de modificación
-         */
-        function cerrarModal() {
-            modal.classList.remove('active');
-        }
-
-        // Cerrar con tecla Escape o clic fuera
-        window.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape') {
-                if (modal.classList.contains('active')) cerrarModal();
-                if (modalPrint.classList.contains('active')) cerrarModalImpresion();
-            }
-        });
-
-        modal.addEventListener('click', function(e) {
-            if (e.target === modal) {
-                cerrarModal();
-            }
-        });
-
-        /**
-         * Ajusta avisos dinámicos según el estado seleccionado
-         */
-        function evaluarCambioEstado() {
-            const nuevo = modalNuevoEstado.value;
-            if (nuevo === 'ACEPTADO' && estadoOriginal === 'RECHAZADO') {
-                bannerDesviacion.style.display = 'flex';
-                bannerRechazo.style.display = 'none';
-            } else if (nuevo === 'RECHAZADO') {
-                bannerDesviacion.style.display = 'none';
-                bannerRechazo.style.display = 'flex';
-            } else {
-                bannerDesviacion.style.display = 'none';
-                bannerRechazo.style.display = 'none';
-            }
-        }
-
-        /**
-         * Notificación Toast flotante
-         */
-        function mostrarToast(mensaje, tipo = 'success') {
-            const container = document.getElementById('toastContainer');
-            const toast = document.createElement('div');
-            toast.className = `toast toast-${tipo}`;
-            toast.innerHTML = `
-                <span>${tipo === 'success' ? '✅' : '⚠️'}</span>
-                <div>${mensaje}</div>
-            `;
-            container.appendChild(toast);
-
-            setTimeout(() => {
-                toast.style.opacity = '0';
-                toast.style.transform = 'translateX(100%)';
-                toast.style.transition = 'all 0.3s ease';
-                setTimeout(() => toast.remove(), 300);
-            }, 4500);
-        }
-
-        /**
-         * Envía los cambios de modificación de dictamen al servidor vía AJAX
-         * y actualiza dinámicamente la fila en la tabla manteniendo la simetría visual.
-         */
-        function guardarModificacionEstado() {
-            const id = modalIdRegistro.value;
-            const nuevoEstado = modalNuevoEstado.value;
-            const desviacion = modalNumDesviacion.value.trim();
-            const numOr = modalNumOr.value.trim();
-            const numScar = modalNumScar.value.trim();
-            const motivo = modalMotivo.value.trim();
-            const autorizadoPor = modalAutorizadoPor.value.trim();
-
-            if (!motivo) {
-                alert('Por favor ingrese el motivo o justificación del cambio para fines de trazabilidad y auditoría.');
-                modalMotivo.focus();
-                return;
-            }
-
-            const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
-            const formData = new FormData();
-            formData.append('id_registro', id);
-            formData.append('nuevo_estado', nuevoEstado);
-            formData.append('num_desviacion', desviacion);
-            formData.append('num_or', numOr);
-            formData.append('num_scar', numScar);
-            formData.append('motivo', motivo);
-            formData.append('autorizado_por', autorizadoPor);
-
-            btnGuardar.disabled = true;
-            btnGuardar.innerHTML = '<span>⏳ Guardando...</span>';
-
-            fetch("{% url 'reportes:modificar_estado' %}", {
-                method: 'POST',
-                headers: {
-                    'X-CSRFToken': csrfToken
-                },
-                body: formData
-            })
-            .then(res => res.json())
-            .then(data => {
-                btnGuardar.disabled = false;
-                btnGuardar.innerHTML = `
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
-                        <polyline points="17 21 17 13 7 13 7 21"></polyline>
-                        <polyline points="7 3 7 8 15 8"></polyline>
-                    </svg>
-                    <span>Guardar Cambios</span>
-                `;
-
-                if (data.status === 'success') {
-                    cerrarModal();
-                    mostrarToast(data.message, 'success');
-
-                    // Actualizar dinámicamente la fila en la tabla sin recargar toda la página
-                    const fila = document.getElementById(`fila-${id}`);
-                    if (fila) {
-                        const celdaEstado = fila.querySelector('.td-estado');
-                        const celdaDev = fila.querySelector('.td-desviacion');
-                        const celdaOr = fila.querySelector('.td-or');
-                        const celdaScar = fila.querySelector('.td-scar');
-                        const celdaDesc = fila.querySelector('.td-desc-mod');
-                        const btnMod = fila.querySelector('.btn-modificar-dictamen');
-                        const gridAcciones = fila.querySelector('.acciones-celda-grid');
-
-                        // Actualizar celda de estado y ranuras simétricas
-                        if (nuevoEstado === 'ACEPTADO') {
-                            celdaEstado.innerHTML = `
-                                <span class="badge-status badge-aceptado">
-                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                                        <polyline points="20 6 9 17 4 12"></polyline>
-                                    </svg>
-                                    ACEPTADO
-                                </span>
-                            `;
-
-                            // Si se vuelve ACEPTADO, colocar botón de Imprimir en la columna 1
-                            if (gridAcciones) {
-                                const slotVacio = gridAcciones.querySelector('.slot-accion-vacio');
-                                let btnPrintExistente = gridAcciones.querySelector('.btn-imprimir-etiqueta-reporte');
-                                if (!btnPrintExistente) {
-                                    const btnPrint = document.createElement('button');
-                                    btnPrint.type = 'button';
-                                    btnPrint.className = 'btn-imprimir-etiqueta-reporte';
-                                    btnPrint.title = 'Imprimir etiquetas Zebra de liberación FIR-004';
-                                    btnPrint.setAttribute('data-id', data.registro.id_registro);
-                                    btnPrint.setAttribute('data-lote', data.registro.lote);
-                                    btnPrint.setAttribute('data-parte', data.registro.num_parte);
-                                    btnPrint.setAttribute('data-proveedor', btnMod.getAttribute('data-proveedor') || 'N/A');
-                                    btnPrint.onclick = function() { abrirModalImpresion(this); };
-                                    btnPrint.innerHTML = `
-                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                                            <polyline points="6 9 6 2 18 2 18 9"></polyline>
-                                            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
-                                            <rect x="6" y="14" width="12" height="8"></rect>
-                                        </svg>
-                                        Imprimir
-                                    `;
-                                    if (slotVacio) {
-                                        gridAcciones.replaceChild(btnPrint, slotVacio);
-                                    } else {
-                                        gridAcciones.insertBefore(btnPrint, btnMod);
-                                    }
-                                }
-                            }
-                        } else {
-                            celdaEstado.innerHTML = `
-                                <span class="badge-status badge-rechazado">
-                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                                        <line x1="18" y1="6" x2="6" y2="18"></line>
-                                        <line x1="6" y1="6" x2="18" y2="18"></line>
-                                    </svg>
-                                    RECHAZADO
-                                </span>
-                            `;
-
-                            // Si se cambia a RECHAZADO, reemplazar botón Imprimir por slot vacío simétrico
-                            if (gridAcciones) {
-                                let btnPrintExistente = gridAcciones.querySelector('.btn-imprimir-etiqueta-reporte');
-                                if (btnPrintExistente) {
-                                    const slotVacio = document.createElement('div');
-                                    slotVacio.className = 'slot-accion-vacio';
-                                    slotVacio.setAttribute('aria-hidden', 'true');
-                                    gridAcciones.replaceChild(slotVacio, btnPrintExistente);
-                                }
-                            }
-                        }
-
-                        // Actualizar desviación
-                        if (desviacion) {
-                            celdaDev.innerHTML = `<span class="badge-pill-dev">DEV #${desviacion}</span>`;
-                        } else {
-                            celdaDev.innerHTML = '<span style="color: #cbd5e1;">&mdash;</span>';
-                        }
-
-                        // Actualizar OR, SCAR
-                        celdaOr.innerText = numOr || '---';
-                        celdaScar.innerText = numScar || '---';
-
-                        // Actualizar descripción legible (sin 'Mod:')
-                        const descLimpia = (data.registro.descripcion || motivo || '').trim();
-                        if (descLimpia) {
-                            const btnExpandirHtml = descLimpia.length > 50
-                                ? `<button type="button" class="btn-ver-comentario">Ver completo ▾</button>`
-                                : '';
-                            celdaDesc.innerHTML = `
-                                <div class="comentario-wrap" title="Clic para expandir/contraer: ${descLimpia.replace(/"/g, '&quot;')}" onclick="toggleComentarioCompleto(this)">
-                                    <span class="comentario-texto">${descLimpia}</span>
-                                    ${btnExpandirHtml}
-                                    <span class="comentario-autor" title="Autorizado por ${autorizadoPor}">👤 ${autorizadoPor}</span>
-                                </div>
-                            `;
-                        } else {
-                            celdaDesc.innerHTML = '<span class="comentario-vacio">&mdash;</span>';
-                        }
-
-                        // Actualizar data attributes en el botón
-                        btnMod.setAttribute('data-estado', nuevoEstado);
-                        btnMod.setAttribute('data-desviacion', desviacion);
-                        btnMod.setAttribute('data-or', numOr);
-                        btnMod.setAttribute('data-scar', numScar);
-                        btnMod.setAttribute('data-motivo', descLimpia);
-
-                        // Resaltar la fila con animación visual
-                        fila.classList.remove('row-updated');
-                        void fila.offsetWidth; // Forzar reflow para reiniciar la animación
-                        fila.classList.add('row-updated');
-                    }
-                } else {
-                    mostrarToast(data.message || 'Error al actualizar el estado.', 'error');
-                }
-            })
-            .catch(err => {
-                btnGuardar.disabled = false;
-                btnGuardar.innerHTML = '<span>Guardar Cambios</span>';
-                console.error(err);
-                mostrarToast('No se pudo guardar la información. Intente nuevamente.', 'error');
-            });
-        }
-
-        // ====================================================================
-        // CONTROL DEL MODAL DE IMPRESIÓN ZEBRA ZPL (FIR-004)
-        // ====================================================================
-        const modalPrint = document.getElementById('modalImpresionZebra');
-        const printIdRegistro = document.getElementById('printIdRegistro');
-        const printLoteVal = document.getElementById('printLoteVal');
-        const printSummaryLote = document.getElementById('printSummaryLote');
-        const printSummaryParte = document.getElementById('printSummaryParte');
-        const printSummaryProveedor = document.getElementById('printSummaryProveedor');
-        const printSummaryId = document.getElementById('printSummaryId');
-        const printCantidadInput = document.getElementById('printCantidadEtiquetas');
-        const btnRestarPrint = document.getElementById('btnRestarEtiquetaReporte');
-        const btnSumarPrint = document.getElementById('btnSumarEtiquetaReporte');
-        const alertaPrint = document.getElementById('alertaImpresionReporte');
-        const btnEjecutarPrint = document.getElementById('btnEjecutarImpresionReporte');
-
-        if (btnRestarPrint && printCantidadInput) {
-            btnRestarPrint.onclick = function () {
-                let v = parseInt(printCantidadInput.value, 10) || 1;
-                if (v > 1) printCantidadInput.value = v - 1;
-            };
-        }
-
-        if (btnSumarPrint && printCantidadInput) {
-            btnSumarPrint.onclick = function () {
-                let v = parseInt(printCantidadInput.value, 10) || 1;
-                if (v < 99) printCantidadInput.value = v + 1;
-            };
-        }
-
-        function abrirModalImpresion(btn) {
-            const id = btn.getAttribute('data-id');
-            const lote = btn.getAttribute('data-lote');
-            const parte = btn.getAttribute('data-parte');
-            const proveedor = btn.getAttribute('data-proveedor');
-
-            printIdRegistro.value = id || '';
-            printLoteVal.value = lote || '';
-            printSummaryId.innerText = `#${id}`;
-            printSummaryLote.innerText = lote || '---';
-            printSummaryParte.innerText = parte || '---';
-            printSummaryProveedor.innerText = proveedor || '---';
-            printCantidadInput.value = 1;
-
-            if (alertaPrint) {
-                alertaPrint.className = 'alerta-impresion-reporte';
-                alertaPrint.style.display = 'none';
-                alertaPrint.textContent = '';
-            }
-
-            modalPrint.classList.add('active');
-        }
-
-        function cerrarModalImpresion() {
-            modalPrint.classList.remove('active');
-        }
-
-        modalPrint.addEventListener('click', function(e) {
-            if (e.target === modalPrint) {
-                cerrarModalImpresion();
-            }
-        });
-
-        function ejecutarImpresionReporte() {
-            const lote = printLoteVal.value.trim();
-            const cantidad = parseInt(printCantidadInput.value, 10) || 1;
-            const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
-
-            if (!lote) {
-                alert("No se encontró el número de lote para imprimir.");
-                return;
-            }
-
-            btnEjecutarPrint.disabled = true;
-            const textoOriginal = btnEjecutarPrint.innerHTML;
-            btnEjecutarPrint.innerHTML = '<span>⏳ Enviando a impresión...</span>';
-
-            if (alertaPrint) {
-                alertaPrint.style.display = 'none';
-                alertaPrint.textContent = '';
-            }
-
-            const fd = new FormData();
-            fd.append('lote', lote);
-            fd.append('cantidad', cantidad);
-
-            fetch("{% url 'reportes:imprimir_etiqueta' %}", {
-                method: 'POST',
-                headers: {
-                    'X-CSRFToken': csrfToken,
-                    'X-Requested-With': 'XMLHttpRequest'
-                },
-                body: fd
-            })
-            .then(res => res.json())
-            .then(data => {
-                btnEjecutarPrint.disabled = false;
-                btnEjecutarPrint.innerHTML = textoOriginal;
-
-                if (alertaPrint) {
-                    alertaPrint.style.display = 'block';
-                    if (data.status === 'success') {
-                        alertaPrint.className = 'alerta-impresion-reporte exito';
-                        alertaPrint.textContent = `✔ ${data.message}`;
-                        mostrarToast(data.message, 'success');
-                    } else {
-                        alertaPrint.className = 'alerta-impresion-reporte error';
-                        alertaPrint.textContent = `✖ ${data.message}`;
-                        mostrarToast(data.message || 'Error de impresión', 'error');
-                    }
-                }
-            })
-            .catch(err => {
-                btnEjecutarPrint.disabled = false;
-                btnEjecutarPrint.innerHTML = textoOriginal;
-                if (alertaPrint) {
-                    alertaPrint.style.display = 'block';
-                    alertaPrint.className = 'alerta-impresion-reporte error';
-                    alertaPrint.textContent = '✖ Error de comunicación con la impresora de etiquetas.';
-                }
-                mostrarToast('Error de conexión con la impresora de etiquetas.', 'error');
-            });
-        }
-
-        // ====================================================================
-        // EXPANSIÓN / CONTRACCIÓN DE COMENTARIOS COMPLETOS SIN ROMPER EL DISEÑO
-        // ====================================================================
-        function toggleComentarioCompleto(contenedor) {
-            if (!contenedor) return;
-            const expandido = contenedor.classList.toggle('expandido');
-            const btn = contenedor.querySelector('.btn-ver-comentario');
-            if (btn) {
-                btn.textContent = expandido ? 'Contraer ▴' : 'Ver completo ▾';
-            }
-        }
-
-        document.addEventListener('DOMContentLoaded', function () {
-            document.querySelectorAll('.comentario-wrap').forEach(wrap => {
-                const textoEl = wrap.querySelector('.comentario-texto');
-                if (textoEl && textoEl.scrollHeight > textoEl.clientHeight + 2) {
-                    if (!wrap.querySelector('.btn-ver-comentario')) {
-                        const btn = document.createElement('button');
-                        btn.type = 'button';
-                        btn.className = 'btn-ver-comentario';
-                        btn.textContent = 'Ver completo ▾';
-                        textoEl.insertAdjacentElement('afterend', btn);
-                    }
-                }
-            });
-        });
+        window.REPORTES_CONFIG = {
+            urlModificarEstado: "{% url 'reportes:modificar_estado' %}",
+            urlImprimirEtiqueta: "{% url 'reportes:imprimir_etiqueta' %}",
+            urlModificarLote: "{% url 'reportes:modificar_lote' %}"
+        };
     </script>
+    <script src="{% static 'reportes/js/listado_registros.js' %}"></script>
 </body>
 </html>
