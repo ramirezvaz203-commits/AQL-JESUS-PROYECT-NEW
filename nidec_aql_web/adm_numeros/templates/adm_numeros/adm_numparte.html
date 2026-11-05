@@ -133,84 +133,17 @@
                                 <label for="eco">ECO Actual:</label>
                                 <input type="number" id="eco" name="eco" class="form-control" placeholder="Ej. 1234">
                             </div>
+                            <div class="form-group" style="display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 8px;">
+                                <label class="switch-label" style="display: inline-flex; align-items: center; gap: 10px; cursor: pointer; user-select: none;">
+                                    <input type="checkbox" id="skip_lot_habilitado" name="skip_lot_habilitado">
+                                    <span class="switch-texto">Habilitar inspección reducida (Skip Lot)</span>
+                                </label>
+                            </div>
                         </div>
                     </fieldset>
 
                     <!-- AQL (AQL Medible y AQL Visual) CON TABLA DE MUESTREO C=0 MODULARIZADA -->
                     {% include 'adm_numeros/tabla_aql.html' %}
-
-                    <!-- REGLAS DE SKIP LOT (Con fondo sutil diferenciado) -->
-                    <fieldset class="card card-seccion card-skiplot">
-                        <legend class="card-legend legend-skiplot">
-                            <svg class="icono" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-                                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                            </svg>
-                            Reglas de Skip Lot
-                        </legend>
-                        <div class="skiplot-wrapper">
-                            <div class="checkbox-container">
-                                <label class="switch-label">
-                                    <input type="checkbox" id="skip_lot_habilitado" name="skip_lot_habilitado" onchange="toggleSkipLotCampos()">
-                                    <span class="switch-slider"></span>
-                                    <span class="switch-texto">Habilitar inspección reducida (Skip Lot)</span>
-                                </label>
-                            </div>
-
-                            <!-- BANNER DE ESTADO Y MÉTRICAS EN VIVO ISO 2859-3 -->
-                            <div class="skiplot-metrics-banner" id="skiplot-metrics-banner">
-                                <div class="metric-chip">
-                                    <span class="metric-label">Estado Normativo:</span>
-                                    <span class="badge-skiplot badge-calificando" id="badge-estado-skiplot">CALIFICANDO</span>
-                                </div>
-                                <div class="metric-chip">
-                                    <span class="metric-label">Racha Consecutiva:</span>
-                                    <span class="metric-valor" id="metric-racha-skiplot">0 / 10 lotes</span>
-                                </div>
-                                <div class="metric-chip">
-                                    <span class="metric-label">Piezas Auditadas:</span>
-                                    <span class="metric-valor" id="metric-muestras-skiplot">0 / 102 piezas</span>
-                                </div>
-                            </div>
-
-                            <div class="card-body-grid grid-skiplot" id="contenedor-campos-skiplot">
-                                <!-- Controles dinámicos ISO 2859-3 -->
-                                <div class="form-group">
-                                    <label for="estado_skiplot">Fase del Ciclo Skip-Lot:</label>
-                                    <select id="estado_skiplot" name="estado_skiplot" class="form-control" onchange="actualizarBadgeEstadoUI()">
-                                        <option value="CALIFICANDO">CALIFICANDO (Inspección lote a lote)</option>
-                                        <option value="SKIP_LOT">SKIP_LOT (Salteo probabilístico activo)</option>
-                                        <option value="INTERRUMPIDO">INTERRUMPIDO (Penalización / Inspección 100%)</option>
-                                    </select>
-                                    <small class="texto-pista">Fase operativa evaluada autónomamente por el sistema.</small>
-                                </div>
-
-                                <div class="form-group">
-                                    <label for="frecuencia_auditoria">Frecuencia de Auditoría Sorpresa (f):</label>
-                                    <select id="frecuencia_auditoria" name="frecuencia_auditoria" class="form-control">
-                                        <option value="0.1000">10% (1 de cada 10 lotes al azar)</option>
-                                        <option value="0.2000" selected>20% (1 de cada 5 lotes al azar)</option>
-                                        <option value="0.2500">25% (1 de cada 4 lotes al azar)</option>
-                                        <option value="0.3333">33% (1 de cada 3 lotes al azar)</option>
-                                        <option value="0.5000">50% (1 de cada 2 lotes al azar)</option>
-                                    </select>
-                                    <small class="texto-pista">Probabilidad 'f' del dado aleatorio para auditoría sorpresa.</small>
-                                </div>
-
-                                <!-- Parámetros de Calificación Parametrizables por el Supervisor (ISO 2859-3) -->
-                                <div class="form-group">
-                                    <label for="meta_lotes_aprobados">Meta de Lotes Aprobados (10 - 30):</label>
-                                    <input type="number" id="meta_lotes_aprobados" name="meta_lotes_aprobados" min="10" max="30" value="10" class="form-control" placeholder="Ej. 10 a 30 lotes" oninput="actualizarMetasUI()">
-                                    <small class="texto-pista">Lotes consecutivos conformes requeridos para calificar (entre 10 y 30 lotes).</small>
-                                </div>
-
-                                <div class="form-group">
-                                    <label for="meta_piezas_acumuladas">Meta de Piezas Auditadas (50 - 200):</label>
-                                    <input type="number" id="meta_piezas_acumuladas" name="meta_piezas_acumuladas" min="50" max="200" value="100" class="form-control" placeholder="Ej. 50 a 200 piezas" oninput="actualizarMetasUI()">
-                                    <small class="texto-pista">Piezas físicas acumuladas requeridas para calificar (entre 50 y 200 piezas).</small>
-                                </div>
-                            </div>
-                        </div>
-                    </fieldset>
 
                     <!-- TARJETA 4: CARACTERÍSTICAS (Tabla dinámica) -->
                     <fieldset class="card card-seccion card-caracteristicas">

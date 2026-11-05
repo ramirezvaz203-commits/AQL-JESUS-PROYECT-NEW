@@ -133,46 +133,11 @@ function cargarDatosNP(silencioso = false) {
                 actualizarResaltadoAql();
             }
 
-            // Sincronizar Tarjeta 3: Reglas de Skip Lot (ISO 2859-3)
+            // Sincronizar casilla Skip Lot (General y ECO)
             const chkSkipLot = document.getElementById('skip_lot_habilitado');
-            const inputMetaLotes = document.getElementById('meta_lotes_aprobados');
-            const inputMetaPiezas = document.getElementById('meta_piezas_acumuladas');
-            const selectEstado = document.getElementById('estado_skiplot');
-            const selectFrecuencia = document.getElementById('frecuencia_auditoria');
-
             if (chkSkipLot) {
                 chkSkipLot.checked = Boolean(data.skip_lot_habilitado);
             }
-            if (inputMetaLotes) {
-                const mlVal = (data.meta_lotes_aprobados !== null && data.meta_lotes_aprobados !== undefined)
-                    ? data.meta_lotes_aprobados
-                    : (data.meta_lotes || 10);
-                inputMetaLotes.value = mlVal;
-            }
-            if (inputMetaPiezas) {
-                const mpVal = (data.meta_piezas_acumuladas !== null && data.meta_piezas_acumuladas !== undefined)
-                    ? data.meta_piezas_acumuladas
-                    : (data.umbral_calificacion || 100);
-                inputMetaPiezas.value = mpVal;
-            }
-            if (selectEstado) {
-                selectEstado.value = data.estado_skiplot || 'CALIFICANDO';
-            }
-            if (selectFrecuencia) {
-                const fVal = (data.frecuencia_auditoria !== null && data.frecuencia_auditoria !== undefined)
-                    ? parseFloat(data.frecuencia_auditoria).toFixed(4)
-                    : '0.2000';
-                selectFrecuencia.value = fVal;
-                if (!selectFrecuencia.value) selectFrecuencia.value = '0.2000';
-            }
-
-            // Guardar contadores actuales para reactividad en interfaz
-            window._ultimoLotesAprobados = data.lotes_consecutivos_aprobados || 0;
-            window._ultimasMuestrasVisuales = data.muestras_acumuladas_visual || 0;
-
-            actualizarMetasUI();
-            actualizarBadgeEstadoUI(data.estado_skiplot || 'CALIFICANDO');
-            toggleSkipLotCampos();
 
             // Sincronizar Tarjeta 4: Características
             const listaCaract = data.caracteristicas || data.caracteristicas_prov || [];
@@ -238,29 +203,8 @@ function guardarConfiguracion(event) {
     const aqlMedible = document.getElementById('aql_medible').value;
     const aqlVisual = document.getElementById('aql_visual').value;
 
-    const skipLotHabilitado = document.getElementById('skip_lot_habilitado').checked;
-    const inpMetaLotes = document.getElementById('meta_lotes_aprobados');
-    const inpMetaPiezas = document.getElementById('meta_piezas_acumuladas');
-
-    let metaLotesNum = 10;
-    let metaPiezasNum = 100;
-
-    if (skipLotHabilitado) {
-        metaLotesNum = inpMetaLotes ? parseInt(inpMetaLotes.value.trim(), 10) : NaN;
-        metaPiezasNum = inpMetaPiezas ? parseInt(inpMetaPiezas.value.trim(), 10) : NaN;
-
-        if (isNaN(metaLotesNum) || metaLotesNum < 10 || metaLotesNum > 30) {
-            mostrarNotificacion('La Meta de lotes debe ser un número entero entre 10 y 30 lotes aprobados.', 'error');
-            if (inpMetaLotes) inpMetaLotes.focus();
-            return;
-        }
-
-        if (isNaN(metaPiezasNum) || metaPiezasNum < 50 || metaPiezasNum > 200) {
-            mostrarNotificacion('La Meta de piezas debe ser un número entero entre 50 y 200 piezas físicas acumuladas.', 'error');
-            if (inpMetaPiezas) inpMetaPiezas.focus();
-            return;
-        }
-    }
+    const chkSkipLot = document.getElementById('skip_lot_habilitado');
+    const skipLotHabilitado = chkSkipLot ? chkSkipLot.checked : false;
 
     // Recolectar lista dinámica de características
     const caracteristicasArray = recolectarDatosTablaCaracteristicas();
@@ -272,16 +216,7 @@ function guardarConfiguracion(event) {
         eco: ecoVal !== '' ? parseInt(ecoVal, 10) : null,
         aql_medible: aqlMedible !== '' ? parseFloat(aqlMedible) : null,
         aql_visual: aqlVisual !== '' ? parseFloat(aqlVisual) : null,
-        // Reglas de Skip Lot (ISO 2859-3 parametrizables)
         skip_lot_habilitado: skipLotHabilitado,
-        meta_lotes_aprobados: skipLotHabilitado ? metaLotesNum : 10,
-        meta_piezas_acumuladas: skipLotHabilitado ? metaPiezasNum : 100,
-        estado_skiplot: document.getElementById('estado_skiplot') ? document.getElementById('estado_skiplot').value : 'CALIFICANDO',
-        frecuencia_auditoria: document.getElementById('frecuencia_auditoria') ? parseFloat(document.getElementById('frecuencia_auditoria').value) : 0.2000,
-        frecuencia_auditoria_limite: document.getElementById('frecuencia_auditoria') ? parseFloat(document.getElementById('frecuencia_auditoria').value) : 0.2000,
-        // Compatibilidad con columnas existentes de BD
-        meta_lotes: skipLotHabilitado ? metaLotesNum : 10,
-        lotes_saltar: 3,
         // Características de calidad
         caracteristicas: caracteristicasArray
     };
@@ -504,83 +439,9 @@ function recolectarDatosTablaCaracteristicas() {
 /**
  * Activa o desactiva visualmente los inputs de Skip Lot según el checkbox
  */
-function toggleSkipLotCampos() {
-    const chk = document.getElementById('skip_lot_habilitado');
-    const contenedor = document.getElementById('contenedor-campos-skiplot');
-    const banner = document.getElementById('skiplot-metrics-banner');
-    const metaLotes = document.getElementById('meta_lotes_aprobados');
-    const metaPiezas = document.getElementById('meta_piezas_acumuladas');
-    const estado = document.getElementById('estado_skiplot');
-    const freq = document.getElementById('frecuencia_auditoria');
-
-    const activo = chk ? chk.checked : false;
-
-    if (contenedor) {
-        if (activo) {
-            contenedor.classList.remove('deshabilitado');
-        } else {
-            contenedor.classList.add('deshabilitado');
-        }
-    }
-    if (banner) {
-        if (activo) {
-            banner.classList.remove('deshabilitado');
-        } else {
-            banner.classList.add('deshabilitado');
-        }
-    }
-
-    if (metaLotes) metaLotes.disabled = !activo;
-    if (metaPiezas) metaPiezas.disabled = !activo;
-    if (estado) estado.disabled = !activo;
-    if (freq) freq.disabled = !activo;
-}
-
-/**
- * Actualiza en vivo las métricas del banner reactivamente al editar los umbrales
- */
-function actualizarMetasUI() {
-    const inputMetaLotes = document.getElementById('meta_lotes_aprobados');
-    const inputMetaPiezas = document.getElementById('meta_piezas_acumuladas');
-    const selectEstado = document.getElementById('estado_skiplot');
-    const estado = selectEstado ? selectEstado.value : 'CALIFICANDO';
-
-    const racha = window._ultimoLotesAprobados || 0;
-    const metaRacha = (estado === 'INTERRUMPIDO') 
-        ? 4 
-        : (inputMetaLotes && inputMetaLotes.value ? parseInt(inputMetaLotes.value, 10) || 10 : 10);
-
-    const muestras = window._ultimasMuestrasVisuales || 0;
-    const umbralPiezas = (inputMetaPiezas && inputMetaPiezas.value) 
-        ? parseInt(inputMetaPiezas.value, 10) || 100 
-        : 100;
-
-    const elRacha = document.getElementById('metric-racha-skiplot');
-    if (elRacha) elRacha.textContent = `${racha} / ${metaRacha} lotes`;
-
-    const elMuestras = document.getElementById('metric-muestras-skiplot');
-    if (elMuestras) elMuestras.textContent = `${muestras} / ${umbralPiezas} piezas`;
-}
-
-function actualizarBadgeEstadoUI(estadoForzado = null) {
-    const selectEstado = document.getElementById('estado_skiplot');
-    const badge = document.getElementById('badge-estado-skiplot');
-    if (!badge) return;
-
-    const estado = estadoForzado || (selectEstado ? selectEstado.value : 'CALIFICANDO');
-    badge.className = 'badge-skiplot';
-
-    if (estado === 'SKIP_LOT') {
-        badge.classList.add('badge-skiplot-activo');
-        badge.textContent = 'SKIP_LOT (Salteo Activo)';
-    } else if (estado === 'INTERRUMPIDO') {
-        badge.classList.add('badge-interrumpido');
-        badge.textContent = 'INTERRUMPIDO (Penalizado)';
-    } else {
-        badge.classList.add('badge-calificando');
-        badge.textContent = 'CALIFICANDO (Lote a Lote)';
-    }
-}
+function toggleSkipLotCampos() {}
+function actualizarMetasUI() {}
+function actualizarBadgeEstadoUI() {}
 
 /**
  * Carga la lista global de Números de Parte en el Datalist para autocompletado
