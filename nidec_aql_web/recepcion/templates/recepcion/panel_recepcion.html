@@ -379,7 +379,28 @@
                             </select>
                         </div>
 
-                        <!-- Columna 8: Acciones de Filtro y Exportación -->
+                        <!-- NUEVO: Filtro Packing Slip -->
+                        <div class="filtro-campo filtro-campo-pack">
+                            <label for="filtro-packing" class="filtro-label">Packing Slip</label>
+                            <input type="text"
+                                   id="filtro-packing"
+                                   name="packing_slip"
+                                   value="{{ f_packing_slip }}"
+                                   placeholder="Buscar packing..."
+                                   class="filtro-input">
+                        </div>
+                        <!-- NUEVO: Filtro Bill of Lading (BOL) -->
+                        <div class="filtro-campo filtro-campo-bol">
+                            <label for="filtro-bol" class="filtro-label">Bill of Lading</label>
+                            <input type="text"
+                                   id="filtro-bol"
+                                   name="bill_of_lading"
+                                   value="{{ f_bill_of_lading }}"
+                                   placeholder="Buscar BOL..."
+                                   class="filtro-input">
+                        </div>
+
+                        <!-- Columna: Acciones de Filtro y Exportación -->
                         <div class="filtro-acciones">
                             <button type="submit" class="btn-filtrar-submit" title="Aplicar filtros">
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -445,24 +466,26 @@
                        data-delete-url="{% url 'recepcion:api_eliminar_material' %}">
                     <thead>
                         <tr>
-                            <th style="width: 70px;">ID</th>
-                            <th style="width: 180px;">ITEM (NÚMERO DE PARTE)</th>
-                            <th style="width: 155px; text-align: center;">TIPO / PLANTA</th>
-                            <th style="width: 135px;">TRANSACTION</th>
-                            <th style="width: 110px; text-align: right;">CANTIDAD</th>
-                            <th style="width: 90px;">UOM</th>
-                            <th>PROVEEDOR</th>
-                            <th style="width: 150px; text-align: center;">PRIORIDAD</th>
-                            <th style="width: 160px;">FECHA RECIBO</th>
-                            <th style="width: 190px; text-align: center;">ESTADO</th>
-                            <th style="width: 115px; text-align: center;">ACCIONES</th>
+                            <th style="width: 60px; text-align: center;">ID</th>
+                            <th style="width: 145px;">ITEM (NÚMERO DE PARTE)</th>
+                            <th style="width: 130px; text-align: center;">TIPO / PLANTA</th>
+                            <th style="width: 95px; text-align: center;">TRANSACTION</th>
+                            <th style="width: 80px; text-align: right;">CANTIDAD</th>
+                            <th style="width: 65px; text-align: center;">UOM</th>
+                            <th style="min-width: 140px;">PROVEEDOR</th>
+                            <th style="width: 115px; text-align: center;">PRIORIDAD</th>
+                            <th style="width: 125px; text-align: center;">PACKING SLIP</th>
+                            <th style="width: 115px; text-align: center;">BILL OF LADING</th>
+                            <th style="width: 145px; text-align: center;">FECHA RECIBO</th>
+                            <th style="width: 195px; text-align: center;">ESTADO</th>
+                            <th style="width: 100px; text-align: center;">ACCIONES</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for reg in registros %}
                         <tr id="fila-recepcion-{{ reg.id }}" {% if reg.id in ultimos_ids %}class="fila-recien-importada"{% endif %}>
                             <!-- ID (Solo Lectura) -->
-                            <td>
+                            <td style="text-align: center;">
                                 <span class="badge-id">#{{ reg.id }}</span>
                             </td>
 
@@ -471,8 +494,8 @@
                                 <div class="item-badge-container">
                                     <span class="item-badge-readonly" title="Identificador protegido de almacén. No modificable.">
                                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="lock-icon-item">
-                                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                                            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                                             <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                                             <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
                                         </svg>
                                         {{ reg.Item }}
                                     </span>
@@ -497,12 +520,12 @@
                             </td>
 
                             <!-- TRANSACTION (Editable si está en cola) -->
-                            <td>
+                            <td style="text-align: center;">
                                 {% if reg.es_inspeccionado %}
                                     <span style="font-size: 13px; color: #475569;">{{ reg.s_transaction|default:'Receive' }}</span>
                                 {% else %}
                                     <input type="text"
-                                           class="input-inline-editable"
+                                           class="input-inline-editable input-inline-center"
                                            data-id="{{ reg.mat_id|default:reg.id }}"
                                            data-campo="s_transaction"
                                            value="{{ reg.s_transaction|default:'Receive' }}"
@@ -525,14 +548,14 @@
                             </td>
 
                             <!-- UNIDAD DE MEDIDA (Solo Lectura) -->
-                            <td>
+                            <td style="text-align: center;">
                                 <span style="font-size: 13px; color: #64748b;">{{ reg.UOm|default:"Each" }}</span>
                             </td>
 
                             <!-- PROVEEDOR -->
                             <td>
                                 {% if reg.es_inspeccionado %}
-                                    <span style="font-size: 13px; color: #334155;">{{ reg.Supplier|default:'N/A' }}</span>
+                                    <span style="font-size: 13px; color: #334155; font-weight: 600;" title="{{ reg.Supplier }}">{{ reg.Supplier|default:'N/A' }}</span>
                                 {% else %}
                                     <input type="text"
                                            class="input-inline-editable"
@@ -560,15 +583,45 @@
                                 {% endif %}
                             </td>
 
+                            <!-- PACKING SLIP -->
+                            <td style="text-align: center;">
+                                {% if reg.es_inspeccionado %}
+                                    <span style="font-size: 13px; color: #475569; font-weight: 600;">{{ reg.packing_slip|default:'-' }}</span>
+                                {% else %}
+                                    <input type="text"
+                                           class="input-inline-editable input-inline-center"
+                                           data-id="{{ reg.id }}"
+                                           data-campo="packing_slip"
+                                           value="{{ reg.packing_slip|default:'' }}"
+                                           placeholder="-"
+                                           title="Clic para editar Packing Slip. Presione Enter para guardar.">
+                                {% endif %}
+                            </td>
+
+                            <!-- BILL OF LADING -->
+                            <td style="text-align: center;">
+                                {% if reg.es_inspeccionado %}
+                                    <span style="font-size: 13px; color: #475569; font-weight: 600;">{{ reg.bill_of_lading|default:'-' }}</span>
+                                {% else %}
+                                    <input type="text"
+                                           class="input-inline-editable input-inline-center"
+                                           data-id="{{ reg.id }}"
+                                           data-campo="bill_of_lading"
+                                           value="{{ reg.bill_of_lading|default:'' }}"
+                                           placeholder="-"
+                                           title="Clic para editar Bill of Lading. Presione Enter para guardar.">
+                                {% endif %}
+                            </td>
+
                             <!-- FECHA RECIBO -->
-                            <td>
-                                <span style="font-size: 13px; color: #475569;">
+                            <td style="text-align: center; white-space: nowrap;">
+                                <span style="font-size: 12.5px; color: #475569;">
                                     {{ reg.DateT|date:"d/m/Y h:i A"|default:"Sin fecha" }}
                                 </span>
                             </td>
 
                             <!-- ESTADO DE INSPECCIÓN (REQUISITO DINÁMICO) -->
-                            <td style="text-align: center;">
+                            <td style="text-align: center; white-space: nowrap;">
                                 {% if reg.estado_codigo == 'aprobado' %}
                                     <span class="badge-estado-inspeccion badge-inspec-aprobado" title="Inspeccionado en estación y aprobado para producción (Lote: {{ reg.lote_inspeccion|default:'N/A' }})">
                                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
@@ -617,7 +670,7 @@
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="11" style="text-align: center; padding: 48px 20px; color: #94a3b8;">
+                            <td colspan="13" style="text-align: center; padding: 48px 20px; color: #94a3b8;">
                                 <div style="font-size: 36px; margin-bottom: 8px;">🔍</div>
                                 <div style="font-weight: 700; font-size: 16px; color: #334155;">No se encontraron registros de recepción con los filtros aplicados</div>
                                 <div style="font-size: 13px; margin-top: 4px;">Intente ajustar los parámetros de búsqueda o presione "Limpiar".</div>

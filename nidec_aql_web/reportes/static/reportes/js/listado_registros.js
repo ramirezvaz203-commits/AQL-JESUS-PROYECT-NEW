@@ -783,6 +783,19 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
+    // Envío fluido al presionar Enter en campos de búsqueda y filtros (Lote, Packing Slip, BOL, etc.)
+    const formFiltros = document.getElementById('formFiltros');
+    if (formFiltros) {
+        formFiltros.querySelectorAll('input').forEach(input => {
+            input.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    formFiltros.submit();
+                }
+            });
+        });
+    }
+
     // Detectar comentarios desbordados para añadir el botón 'Ver completo'
     document.querySelectorAll('.comentario-wrap').forEach(wrap => {
         const textoEl = wrap.querySelector('.comentario-texto');

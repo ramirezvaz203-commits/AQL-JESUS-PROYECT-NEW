@@ -160,7 +160,19 @@
                         </select>
                     </div>
 
-                    <!-- 4. Auditor / Inspector (Desplegable dinámico de la BD) -->
+                    <!-- 4. Packing Slip -->
+                    <div class="filter-group">
+                        <label for="filtroPackingSlip">Packing Slip:</label>
+                        <input type="text" id="filtroPackingSlip" name="packing_slip" value="{{ f_packing_slip }}" class="filter-control" placeholder="Buscar packing...">
+                    </div>
+
+                    <!-- 5. Bill of Lading -->
+                    <div class="filter-group">
+                        <label for="filtroBillOfLading">Bill of Lading:</label>
+                        <input type="text" id="filtroBillOfLading" name="bill_of_lading" value="{{ f_bill_of_lading }}" class="filter-control" placeholder="Buscar BOL...">
+                    </div>
+
+                    <!-- 6. Auditor / Inspector (Desplegable dinámico de la BD) -->
                     <div class="filter-group">
                         <label for="filtroInspector">Auditor / Inspector:</label>
                         <select id="filtroInspector" name="inspector" class="filter-control select-filtro">
@@ -171,7 +183,7 @@
                         </select>
                     </div>
 
-                    <!-- 5. Estado Dictamen -->
+                    <!-- 7. Estado Dictamen -->
                     <div class="filter-group">
                         <label for="filtroEstado">Estado Dictamen:</label>
                         <select id="filtroEstado" name="estado" class="filter-control select-filtro">
@@ -181,7 +193,7 @@
                         </select>
                     </div>
 
-                    <!-- 6. Desviación de Calidad -->
+                    <!-- 8. Desviación de Calidad -->
                     <div class="filter-group">
                         <label for="filtroDesviacion">Desviación:</label>
                         <select id="filtroDesviacion" name="desviacion" class="filter-control select-filtro">
@@ -191,13 +203,13 @@
                         </select>
                     </div>
 
-                    <!-- 7. Fecha Desde -->
+                    <!-- 9. Fecha Desde -->
                     <div class="filter-group">
                         <label for="filtroFechaDesde">Fecha Desde:</label>
                         <input type="date" id="filtroFechaDesde" name="fecha_desde" value="{{ f_fecha_desde }}" class="filter-control">
                     </div>
 
-                    <!-- 8. Fecha Hasta -->
+                    <!-- 10. Fecha Hasta -->
                     <div class="filter-group">
                         <label for="filtroFechaHasta">Fecha Hasta:</label>
                         <input type="date" id="filtroFechaHasta" name="fecha_hasta" value="{{ f_fecha_hasta }}" class="filter-control">
@@ -285,6 +297,8 @@
                             <th style="min-width: 145px;">LOTE</th>
                             <th style="min-width: 140px;">NUM. PARTE</th>
                             <th style="min-width: 150px;">PROVEEDOR</th>
+                            <th style="min-width: 125px; text-align: center;">PACKING SLIP</th>
+                            <th style="min-width: 120px; text-align: center;">BILL OF LADING</th>
                             <th style="min-width: 110px;">AUDITOR</th>
                             <th style="min-width: 120px; text-align: center;">ESTADO</th>
                             <th style="min-width: 110px; text-align: center;">DESVIACIÓN</th>
@@ -328,6 +342,12 @@
                             </td>
                             <td class="td-parte">{{ fila.num_parte }}</td>
                             <td>{{ fila.proveedor|default:"N/A" }}</td>
+                            <td class="td-packingslip" style="text-align: center; font-weight: 600; color: #475569;">
+                                {{ fila.packing_slip|default:"---" }}
+                            </td>
+                            <td class="td-bol" style="text-align: center; font-weight: 600; color: #475569;">
+                                {{ fila.bill_of_lading|default:"---" }}
+                            </td>
                             <td>{{ fila.inspector|default:"N/A" }}</td>
                             <td class="td-estado" style="text-align: center;">
                                 {% if fila.estado|upper == 'ACEPTADO' or fila.estado|upper == 'APROBADO' %}
@@ -428,7 +448,7 @@
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="12" class="td-empty-state">
+                            <td colspan="14" class="td-empty-state">
                                 <div class="empty-icon">🔍</div>
                                 <div class="empty-title">No se encontraron registros de inspección</div>
                                 <div class="empty-subtitle">Intente ajustar los filtros de búsqueda o presione "Limpiar".</div>

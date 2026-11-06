@@ -26,6 +26,7 @@ from openpyxl.utils import get_column_letter
 
 from main.decorators import permiso_modulo_requerido
 from reportes.models import RegistroInspeccion
+from recepcion.models import HistRecibos
 from listado_inspeccion.views_impresion import imprimir_etiqueta_ajax as imprimir_etiqueta_servicio
 
 
@@ -66,6 +67,57 @@ def obtener_usuario_actual(request):
     return 'Supervisor de Calidad'
 
 
+def enriquecer_registros_con_histrecibos(registros_lista):
+    """
+    Enriquece una lista o slice de RegistroInspeccion con los datos de
+    Packing Slip y Bill of Lading provenientes de HistRecibos (tblrec_histrecibos)
+    en una sola consulta SQL agrupada en memoria (O(1) queries).
+    """
+    if not registros_lista:
+        return registros_lista
+
+    partes = {
+        r.num_parte.strip().upper()
+        for r in registros_lista
+        if getattr(r, 'num_parte', None) and str(r.num_parte).strip()
+    }
+    if not partes:
+        for r in registros_lista:
+            r.packing_slip = ''
+            r.bill_of_lading = ''
+        return registros_lista
+
+    hists = list(
+        HistRecibos.objects.filter(item__in=partes)
+        .order_by('-id_material')
+    )
+
+    # Indexar por (item, supplier) y por item
+    hist_por_clave = {}
+    hist_por_item = {}
+    for h in hists:
+        it = (h.item or '').strip().upper()
+        supp = (h.supplier or '').strip().upper()
+        if it:
+            if (it, supp) not in hist_por_clave:
+                hist_por_clave[(it, supp)] = h
+            if it not in hist_por_item:
+                hist_por_item[it] = h
+
+    for r in registros_lista:
+        it = (r.num_parte or '').strip().upper()
+        supp = (r.proveedor or '').strip().upper()
+        match = hist_por_clave.get((it, supp)) or hist_por_item.get(it)
+        if match:
+            r.packing_slip = str(match.packing_slip or '').strip()
+            r.bill_of_lading = str(match.bill_of_lading or '').strip()
+        else:
+            r.packing_slip = ''
+            r.bill_of_lading = ''
+
+    return registros_lista
+
+
 def aplicar_filtros_registros(queryset, params):
     """
     Aplica los filtros de búsqueda a la queryset de RegistroInspeccion
@@ -79,6 +131,8 @@ def aplicar_filtros_registros(queryset, params):
     f_desviacion = params.get('desviacion', '').strip()
     f_fecha_desde = params.get('fecha_desde', '').strip()
     f_fecha_hasta = params.get('fecha_hasta', '').strip()
+    f_packing_slip = params.get('packing_slip', '').strip()
+    f_bill_of_lading = params.get('bill_of_lading', '').strip()
 
     if f_lote:
         queryset = queryset.filter(lote__icontains=f_lote)
@@ -91,6 +145,19 @@ def aplicar_filtros_registros(queryset, params):
 
     if f_inspector:
         queryset = queryset.filter(inspector=f_inspector)
+
+    if f_packing_slip or f_bill_of_lading:
+        hist_filtros = {}
+        if f_packing_slip:
+            hist_filtros['packing_slip__icontains'] = f_packing_slip
+        if f_bill_of_lading:
+            hist_filtros['bill_of_lading__icontains'] = f_bill_of_lading
+        partes_coincidentes = list(
+            HistRecibos.objects.filter(**hist_filtros)
+            .values_list('item', flat=True)
+            .distinct()
+        )
+        queryset = queryset.filter(num_parte__in=partes_coincidentes)
 
     if f_estado:
         if f_estado.upper() == 'ACEPTADO':
@@ -194,6 +261,8 @@ def listado_registros_view(request):
     f_desviacion = request.GET.get('desviacion', '').strip()
     f_fecha_desde = request.GET.get('fecha_desde', '').strip()
     f_fecha_hasta = request.GET.get('fecha_hasta', '').strip()
+    f_packing_slip = request.GET.get('packing_slip', '').strip()
+    f_bill_of_lading = request.GET.get('bill_of_lading', '').strip()
 
     # Tamaño de página seleccionable (10, 25, 50, 100)
     per_page_str = request.GET.get('per_page', '25').strip()
@@ -215,6 +284,9 @@ def listado_registros_view(request):
         registros_paginados = paginator.page(1)
     except EmptyPage:
         registros_paginados = paginator.page(paginator.num_pages)
+
+    # Enriquecer únicamente los registros visibles de la página actual con datos de HistRecibos
+    enriquecer_registros_con_histrecibos(registros_paginados.object_list)
 
     # Rango de páginas con elipses amigables (ej: 1, 2, ..., 5, 6, 7, ..., 20)
     try:
@@ -239,7 +311,8 @@ def listado_registros_view(request):
 
     hay_filtros_activos = bool(
         f_lote or f_parte or f_proveedor or f_inspector or f_estado or
-        f_desviacion or f_fecha_desde or f_fecha_hasta
+        f_desviacion or f_fecha_desde or f_fecha_hasta or
+        f_packing_slip or f_bill_of_lading
     )
 
     context = {
@@ -262,6 +335,8 @@ def listado_registros_view(request):
         'f_desviacion': f_desviacion,
         'f_fecha_desde': f_fecha_desde,
         'f_fecha_hasta': f_fecha_hasta,
+        'f_packing_slip': f_packing_slip,
+        'f_bill_of_lading': f_bill_of_lading,
         'hay_filtros_activos': hay_filtros_activos,
         'querystring_sin_page': querystring_sin_page,
         'querystring_export': querystring_export,
@@ -320,12 +395,12 @@ def exportar_excel_view(request):
     align_right = Alignment(horizontal="right", vertical="center")
 
     # 1. Título corporativo
-    ws.merge_cells("A1:K1")
+    ws.merge_cells("A1:X1")
     ws["A1"] = "NIDEC MOTORES REYNOSA &bull; SISTEMA DE CONTROL DE CALIDAD AQL"
     ws["A1"].font = font_titulo
     ws["A1"].alignment = align_left
 
-    ws.merge_cells("A2:K2")
+    ws.merge_cells("A2:X2")
     fecha_reporte = datetime.now().strftime("%d/%m/%Y %H:%M")
     usuario_rep = obtener_usuario_actual(request)
     ws["A2"] = f"Reporte de Historial y Trazabilidad de Inspecciones | Generado el {fecha_reporte} por {usuario_rep} | Total registros: {registros.count()}"
@@ -340,6 +415,8 @@ def exportar_excel_view(request):
         "LOTE",
         "NÚMERO DE PARTE",
         "PROVEEDOR",
+        "PACKING SLIP",
+        "BILL OF LADING",
         "COMPONENTE",
         "AUDITOR / INSPECTOR",
         "ESTADO",
@@ -368,9 +445,12 @@ def exportar_excel_view(request):
         cell.alignment = align_center
         cell.border = borde_fino
 
-    # 3. Llenado de filas de datos (acotado y en bloques para uso constante de RAM)
+    # 3. Llenado de filas de datos con enriquecimiento en lote (O(1) queries)
     fila_actual = 5
-    for r in registros[:10000].iterator(chunk_size=1000):
+    registros_export = list(registros[:10000])
+    enriquecer_registros_con_histrecibos(registros_export)
+
+    for r in registros_export:
         ws.row_dimensions[fila_actual].height = 20
 
         # Formatear fechas y horas
@@ -388,6 +468,8 @@ def exportar_excel_view(request):
             str(r.lote or ""),
             str(r.num_parte or ""),
             str(r.proveedor or "N/A"),
+            str(getattr(r, 'packing_slip', '') or "---"),
+            str(getattr(r, 'bill_of_lading', '') or "---"),
             str(r.componente or "N/A"),
             str(r.inspector or "N/A"),
             str(r.estado or "").upper(),
@@ -418,15 +500,15 @@ def exportar_excel_view(request):
                 cell.fill = fill_zebra
 
             # Alineación específica por columna
-            if col_idx in [1, 2, 3, 4, 10, 11, 12, 14, 15, 16, 21]:
+            if col_idx in [1, 2, 3, 4, 7, 8, 11, 12, 13, 14, 16, 17, 18, 23]:
                 cell.alignment = align_center
-            elif col_idx in [13, 17, 18, 19, 20]:
+            elif col_idx in [15, 19, 20, 21, 22]:
                 cell.alignment = align_right
             else:
                 cell.alignment = align_left
 
-            # Resaltado especial para la columna de Estado (columna 9)
-            if col_idx == 9:
+            # Resaltado especial para la columna de Estado (columna 11)
+            if col_idx == 11:
                 cell.alignment = align_center
                 estado_str = str(val).upper()
                 if estado_str in ['ACEPTADO', 'APROBADO']:

@@ -129,6 +129,8 @@ class RegistroRecepcionDecorado:
         self.Supplier = hist.supplier or 'N/A'
         self.DateT = hist.date
         self.fecha = hist.date
+        self.packing_slip = hist.packing_slip or ''
+        self.bill_of_lading = hist.bill_of_lading or ''
 
         # Prioridad y Tipo (Planta)
         if mat:
@@ -180,6 +182,8 @@ def construir_queryset_hist_recibos(params=None, request=None):
     f_proveedor = params.get('proveedor', '').strip()
     f_transaction = params.get('transaction', '').strip()
     f_recientes = params.get('recientes', '').strip()
+    f_packing_slip = params.get('packing_slip', '').strip()
+    f_bill_of_lading = params.get('bill_of_lading', '').strip()
     busqueda_general = params.get('q', '').strip()
 
     hist_qs = HistRecibos.objects.all().order_by('-id_material')
@@ -210,8 +214,16 @@ def construir_queryset_hist_recibos(params=None, request=None):
         hist_qs = hist_qs.filter(
             Q(item__icontains=busqueda_general) |
             Q(supplier__icontains=busqueda_general) |
-            Q(transaction__icontains=busqueda_general)
+            Q(transaction__icontains=busqueda_general) |
+            Q(packing_slip__icontains=busqueda_general) |
+            Q(bill_of_lading__icontains=busqueda_general)
         )
+
+    if f_packing_slip:
+        hist_qs = hist_qs.filter(packing_slip__icontains=f_packing_slip)
+
+    if f_bill_of_lading:
+        hist_qs = hist_qs.filter(bill_of_lading__icontains=f_bill_of_lading)    
 
     return hist_qs, ultimos_ids
 
@@ -545,6 +557,8 @@ def panel_recepcion_view(request):
     f_tipo = request.GET.get('tipo', '').strip()
     f_estado = request.GET.get('estado', '').strip()
     f_recientes = request.GET.get('recientes', '').strip()
+    f_packing_slip = request.GET.get('packing_slip', '').strip()
+    f_bill_of_lading = request.GET.get('bill_of_lading', '').strip()
     busqueda_general = request.GET.get('q', '').strip()
 
     # Tamaño de página seleccionable (10, 25, 50, 100)
@@ -649,7 +663,7 @@ def panel_recepcion_view(request):
     )
 
     hay_filtros_activos = bool(
-        f_item or f_fecha or f_proveedor or f_transaction or f_prioridad or f_tipo or f_estado or f_recientes or busqueda_general
+        f_item or f_fecha or f_proveedor or f_transaction or f_prioridad or f_tipo or f_estado or f_recientes or f_packing_slip or f_bill_of_lading or busqueda_general
     )
 
     planta_usuario = 10
@@ -680,6 +694,8 @@ def panel_recepcion_view(request):
         'f_tipo': f_tipo,
         'f_estado': f_estado,
         'f_recientes': f_recientes,
+        'f_packing_slip': f_packing_slip,
+        'f_bill_of_lading': f_bill_of_lading,
         'busqueda_general': busqueda_general,
         'hay_filtros_activos': hay_filtros_activos,
         'ultimos_ids': ultimos_ids,
@@ -820,12 +836,12 @@ def exportar_excel_recepcion_view(request):
     align_right = Alignment(horizontal="right", vertical="center")
 
     # 1. Título corporativo
-    ws.merge_cells("A1:J1")
+    ws.merge_cells("A1:L1")
     ws["A1"] = "NIDEC MOTORES REYNOSA &bull; RECEPCIÓN E IMPORTACIONES DE ALMACÉN"
     ws["A1"].font = font_titulo
     ws["A1"].alignment = align_left
 
-    ws.merge_cells("A2:J2")
+    ws.merge_cells("A2:L2")
     fecha_reporte = datetime.now().strftime("%d/%m/%Y %H:%M")
     usuario_rep = getattr(request.user, 'username', 'Almacén de Calidad')
     ws["A2"] = f"Reporte de Lotes en Recepción | Generado el {fecha_reporte} por {usuario_rep} | Total registros: {len(decorados)}"
@@ -842,6 +858,8 @@ def exportar_excel_recepcion_view(request):
         "UOM",
         "PROVEEDOR",
         "PRIORIDAD",
+        "PACKING SLIP",
+        "BILL OF LADING",
         "FECHA RECIBO",
         "ESTADO INSPECCIÓN"
     ]
@@ -874,6 +892,8 @@ def exportar_excel_recepcion_view(request):
             reg.UOm,
             reg.Supplier,
             prio_str,
+            reg.packing_slip,
+            reg.bill_of_lading,
             fecha_str,
             reg.estado_inspeccion
         ]
@@ -888,7 +908,7 @@ def exportar_excel_recepcion_view(request):
             if es_par:
                 cell.fill = fill_zebra
 
-            if col_idx in [1, 3, 4, 6, 8, 9]:
+            if col_idx in [1, 3, 4, 6, 8, 9, 10, 11]:
                 cell.alignment = align_center
             elif col_idx == 5:
                 cell.alignment = align_right
@@ -896,7 +916,7 @@ def exportar_excel_recepcion_view(request):
                 cell.alignment = align_left
 
             # Resaltado especial de la columna Estado (columna 10)
-            if col_idx == 10:
+            if col_idx == 12:
                 cell.alignment = align_center
                 if reg.estado_codigo == 'aprobado':
                     cell.font = font_aprobado
@@ -981,6 +1001,8 @@ def api_actualizar_material(request):
             'transaction': 's_transaction',
             'Transaction': 's_transaction',
             'STransaction': 's_transaction',
+            'packing_slip': 'packing_slip',
+            'bill_of_lading': 'bill_of_lading',
         }
 
         if campo not in campos_permitidos:
@@ -1041,10 +1063,22 @@ def api_actualizar_material(request):
         elif nombre_campo_modelo == 's_transaction':
             valor_limpio = str(nuevo_valor or '').strip()[:20]
 
-        # Actualización en MaterialInspec
-        filas_afectadas = MaterialInspec.objects.filter(pk=material_id).update(
-            **{nombre_campo_modelo: valor_limpio}
-        )
+        elif nombre_campo_modelo == 'packing_slip':
+            valor_limpio = str(nuevo_valor or '').strip()[:255]
+
+        elif nombre_campo_modelo == 'bill_of_lading':
+            valor_limpio = str(nuevo_valor or '').strip()[:10]
+
+        # Actualización según el modelo al que corresponde el campo
+        if nombre_campo_modelo in ['packing_slip', 'bill_of_lading']:
+            filas_afectadas = HistRecibos.objects.filter(pk=material_id).update(
+                **{nombre_campo_modelo: valor_limpio}
+            )
+        else:
+            # Actualización en MaterialInspec
+            filas_afectadas = MaterialInspec.objects.filter(pk=material_id).update(
+                **{nombre_campo_modelo: valor_limpio}
+            )
 
         # Si no encontró en MaterialInspec por PK directa, buscar si el ID recibido era de HistRecibos
         if filas_afectadas == 0:

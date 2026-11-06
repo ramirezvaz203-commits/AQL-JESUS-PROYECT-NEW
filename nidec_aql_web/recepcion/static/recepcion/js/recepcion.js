@@ -16,6 +16,7 @@ document.addEventListener('DOMContentLoaded', function () {
     initFileSelectorFeedback();
     initInlineEditing();
     initModalEliminarListeners();
+    initFiltrosAvanzados();
 });
 
 // Estado global de previsualización de filas de Excel y modal de eliminación
@@ -759,6 +760,25 @@ function refrescarTablaPaginada() {
         window.location.reload();
     });
 }
+
+/**
+ * Control y mejoras interactivas para los filtros de recepción
+ * Permite buscar al presionar Enter en cualquier campo y limpiar rápidamente.
+ */
+function initFiltrosAvanzados() {
+    const formFiltros = document.getElementById('formFiltrosRecepcion');
+    if (!formFiltros) return;
+    // Detectar Enter en los nuevos inputs de filtro para submit inmediato
+    const inputsFiltro = formFiltros.querySelectorAll('.filtro-input');
+    inputsFiltro.forEach(input => {
+        input.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                formFiltros.submit();
+            }
+        });
+    });
+    }
 
 /**
  * SISTEMA DE NOTIFICACIONES TOAST (VERDE NIDEC)
