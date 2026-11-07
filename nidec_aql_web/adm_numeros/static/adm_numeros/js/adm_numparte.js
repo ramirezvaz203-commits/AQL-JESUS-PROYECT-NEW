@@ -278,8 +278,226 @@ function guardarConfiguracion(event) {
 }
 
 /**
- * 3. GESTIÓN DINÁMICA DE LA TABLA DE CARACTERÍSTICAS
+ * 3. GESTIÓN DINÁMICA DE LA TABLA Y CAPTURA MODULAR DE CARACTERÍSTICAS
  */
+
+/**
+ * Cambia la vista de características entre la tabla completa y los paneles de captura
+ * (Nominal, Max Min, Visual) inspirados en la interfaz legacy.
+ * OJO: La tabla no se elimina del DOM, solo se alterna su visibilidad.
+ * @param {string} modo - 'NOMINAL', 'MAX_MIN', 'VISUAL' o 'TABLA'
+ */
+function cambiarModoCaptura(modo) {
+    const panelCaptura = document.getElementById('panel-captura-caracteristica');
+    const contenedorTabla = document.getElementById('contenedor-tabla-caracteristicas');
+    const vistaNominal = document.getElementById('vista-nominal');
+    const vistaMaxmin = document.getElementById('vista-maxmin');
+    const vistaVisual = document.getElementById('vista-visual');
+
+    const btnNominal = document.getElementById('btn-modo-nominal');
+    const btnMaxmin = document.getElementById('btn-modo-maxmin');
+    const btnVisual = document.getElementById('btn-modo-visual');
+    const btnTabla = document.getElementById('btn-modo-tabla');
+
+    // Desactivar clase activa en todos los botones superiores
+    [btnNominal, btnMaxmin, btnVisual, btnTabla].forEach(btn => {
+        if (btn) btn.classList.remove('activo');
+    });
+
+    if (modo === 'TABLA') {
+        if (panelCaptura) panelCaptura.style.display = 'none';
+        if (contenedorTabla) contenedorTabla.style.display = 'block';
+        if (btnTabla) btnTabla.classList.add('activo');
+        return;
+    }
+
+    // Mostrar panel de captura y ocultar la tabla
+    if (panelCaptura) panelCaptura.style.display = 'block';
+    if (contenedorTabla) contenedorTabla.style.display = 'none';
+
+    // Ocultar todas las subvistas para mostrar solo la solicitada
+    if (vistaNominal) vistaNominal.style.display = 'none';
+    if (vistaMaxmin) vistaMaxmin.style.display = 'none';
+    if (vistaVisual) vistaVisual.style.display = 'none';
+
+    if (modo === 'NOMINAL') {
+        if (vistaNominal) vistaNominal.style.display = 'block';
+        if (btnNominal) btnNominal.classList.add('activo');
+        const inp = document.getElementById('inp-nom-valor');
+        if (inp) inp.focus();
+    } else if (modo === 'MAX_MIN') {
+        if (vistaMaxmin) vistaMaxmin.style.display = 'block';
+        if (btnMaxmin) btnMaxmin.classList.add('activo');
+        const inp = document.getElementById('inp-mm-min');
+        if (inp) inp.focus();
+    } else if (modo === 'VISUAL') {
+        if (vistaVisual) vistaVisual.style.display = 'block';
+        if (btnVisual) btnVisual.classList.add('activo');
+        const inp = document.getElementById('inp-vis-desc');
+        if (inp) inp.focus();
+    }
+}
+
+/**
+ * Procesa la captura de características según su tipología (Nominal, Max-Min o Visual),
+ * calcula las tolerancias y cotas nominales correspondientes,
+ * y las persiste tanto en el backend como en la tabla interactiva.
+ * @param {string} tipo - 'NOMINAL', 'MAX_MIN' o 'VISUAL'
+ */
+function agregarCaracteristicaCapturada(tipo) {
+    const npInput = document.getElementById('np_general');
+    const npBuscar = document.getElementById('buscar_num_parte');
+    const numParte = (npInput && npInput.value.trim()) ? npInput.value.trim() : (npBuscar ? npBuscar.value.trim() : '');
+
+    if (!numParte) {
+        mostrarNotificacion('Por favor ingrese o seleccione un Número de Parte en la sección General antes de registrar características.', 'error');
+        if (npInput) npInput.focus();
+        return;
+    }
+
+    let payload = {
+        num_parte: numParte,
+        tipo: tipo
+    };
+
+    if (tipo === 'NOMINAL') {
+        const inpValor = document.getElementById('inp-nom-valor');
+        const inpMas = document.getElementById('inp-nom-mas');
+        const inpMenos = document.getElementById('inp-nom-menos');
+        const inpMetodo = document.getElementById('inp-nom-metodo');
+
+        const valor = inpValor ? inpValor.value.trim() : '';
+        const mas = inpMas ? inpMas.value.trim() : '';
+        const menos = inpMenos ? inpMenos.value.trim() : '';
+        const metodo = inpMetodo ? inpMetodo.value.trim().toUpperCase() : '';
+
+        if (!valor) {
+            mostrarNotificacion('Debe ingresar el valor nominal exacto.', 'error');
+            if (inpValor) inpValor.focus();
+            return;
+        }
+
+        payload.nominal = valor;
+        payload.tolerancia_mas = mas !== '' ? parseFloat(mas) : 0.0;
+        payload.tolerancia_menos = menos !== '' ? parseFloat(menos) : 0.0;
+        payload.met_inspeccion = metodo;
+
+    } else if (tipo === 'MAX_MIN') {
+        const inpMin = document.getElementById('inp-mm-min');
+        const inpMax = document.getElementById('inp-mm-max');
+        const inpMetodo = document.getElementById('inp-mm-metodo');
+
+        const minStr = inpMin ? inpMin.value.trim() : '';
+        const maxStr = inpMax ? inpMax.value.trim() : '';
+        const metodo = inpMetodo ? inpMetodo.value.trim().toUpperCase() : '';
+
+        if (minStr === '' || maxStr === '') {
+            mostrarNotificacion('Debe ingresar tanto el valor inferior (mínimo) como el superior (máximo).', 'error');
+            if (minStr === '' && inpMin) inpMin.focus();
+            else if (inpMax) inpMax.focus();
+            return;
+        }
+
+        const minVal = parseFloat(minStr);
+        const maxVal = parseFloat(maxStr);
+
+        if (isNaN(minVal) || isNaN(maxVal)) {
+            mostrarNotificacion('Los límites inferior y superior deben ser números válidos.', 'error');
+            return;
+        }
+
+        if (minVal > maxVal) {
+            mostrarNotificacion('El límite inferior no puede ser mayor al límite superior.', 'error');
+            if (inpMin) inpMin.focus();
+            return;
+        }
+
+        // Definición de rango/intervalo directo:
+        // El valor inferior ingresado se guarda en la columna 'caracteristica',
+        // el valor superior en la columna 'mas', y la columna 'menos' queda vacía.
+        payload.min_val = minVal;
+        payload.max_val = maxVal;
+        payload.caracteristica = minStr;
+        payload.mas = maxVal;
+        payload.menos = '';
+        payload.met_inspeccion = metodo;
+        payload.categoria = 'MEDIBLE';
+
+    } else if (tipo === 'VISUAL') {
+        const inpDesc = document.getElementById('inp-vis-desc');
+        const inpMetodo = document.getElementById('inp-vis-metodo');
+
+        const desc = inpDesc ? inpDesc.value.trim() : '';
+        const metodo = inpMetodo ? inpMetodo.value.trim().toUpperCase() : 'VISUAL';
+
+        if (!desc) {
+            mostrarNotificacion('Debe ingresar la descripción de la característica visual.', 'error');
+            if (inpDesc) inpDesc.focus();
+            return;
+        }
+
+        payload.caracteristica = desc;
+        payload.met_inspeccion = metodo || 'VISUAL';
+    }
+
+    // Petición AJAX POST al backend Django
+    fetch(`${API_BASE}agregar-caracteristica/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': obtenerCsrfToken()
+        },
+        body: JSON.stringify(payload)
+    })
+    .then(response => {
+        if (!response.ok) {
+            return response.json().then(errData => {
+                throw new Error(errData.error || `Error HTTP ${response.status}`);
+            });
+        }
+        return response.json();
+    })
+    .then(result => {
+        if (result.success && result.caracteristica) {
+            // Insertar la característica guardada en la tabla
+            agregarFilaCaracteristica(result.caracteristica);
+
+            mostrarNotificacion(`Característica "${result.caracteristica.caracteristica}" guardada con éxito.`, 'success');
+
+            // Limpiar inputs del formulario actual para facilitar capturas consecutivas
+            limpiarInputsSubvista(tipo);
+        } else {
+            mostrarNotificacion('Error al guardar: ' + (result.error || 'Respuesta no válida'), 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Error al agregar característica:', error);
+        mostrarNotificacion('No se pudo guardar la característica: ' + error.message, 'error');
+    });
+}
+
+/**
+ * Limpia los campos de entrada de la subvista correspondiente
+ * @param {string} tipo - 'NOMINAL', 'MAX_MIN' o 'VISUAL'
+ */
+function limpiarInputsSubvista(tipo) {
+    if (tipo === 'NOMINAL') {
+        const v = document.getElementById('inp-nom-valor');
+        const mas = document.getElementById('inp-nom-mas');
+        const menos = document.getElementById('inp-nom-menos');
+        if (v) { v.value = ''; v.focus(); }
+        if (mas) mas.value = '';
+        if (menos) menos.value = '';
+    } else if (tipo === 'MAX_MIN') {
+        const min = document.getElementById('inp-mm-min');
+        const max = document.getElementById('inp-mm-max');
+        if (min) { min.value = ''; min.focus(); }
+        if (max) max.value = '';
+    } else if (tipo === 'VISUAL') {
+        const desc = document.getElementById('inp-vis-desc');
+        if (desc) { desc.value = ''; desc.focus(); }
+    }
+}
 
 /**
  * Agrega una nueva fila de característica a la tabla
@@ -546,6 +764,12 @@ function limpiarFormulario() {
 
     // Vaciar y reiniciar tabla de características con una fila
     poblarTablaCaracteristicas([]);
+
+    // Limpiar inputs de captura modular y restablecer vista a la tabla
+    limpiarInputsSubvista('NOMINAL');
+    limpiarInputsSubvista('MAX_MIN');
+    limpiarInputsSubvista('VISUAL');
+    cambiarModoCaptura('TABLA');
 
     // Restablecer Skip Lot
     toggleSkipLotCampos();

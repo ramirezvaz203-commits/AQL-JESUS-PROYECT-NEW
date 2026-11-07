@@ -206,13 +206,22 @@ class tblrec_caracteristicas(models.Model):
 
     @property
     def limite_min(self) -> float:
-        """Límite Inferior de Especificación (LIE): nominal - |menos|."""
+        """Límite Inferior de Especificación (LIE)."""
+        if self.menos is None and self.mas is not None:
+            # Rango/Intervalo directo [inferior, superior] donde 'menos' está vacío
+            return round(self.valor_nominal, 6)
         tol_menos = abs(float(self.menos)) if self.menos is not None else 0.0
         return round(self.valor_nominal - tol_menos, 6)
 
     @property
     def limite_max(self) -> float:
-        """Límite Superior de Especificación (LSE): nominal + |mas|."""
+        """Límite Superior de Especificación (LSE)."""
+        if self.menos is None and self.mas is not None:
+            # Rango/Intervalo directo: 'mas' contiene el límite superior directo
+            try:
+                return round(float(self.mas), 6)
+            except (ValueError, TypeError):
+                return self.valor_nominal
         tol_mas = abs(float(self.mas)) if self.mas is not None else 0.0
         return round(self.valor_nominal + tol_mas, 6)
 

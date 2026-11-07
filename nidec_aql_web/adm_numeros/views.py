@@ -401,6 +401,153 @@ def api_guardar_np(request):
         return JsonResponse({'success': False, 'error': f'Error al guardar en base de datos: {str(e)}'}, status=500)
 
 
+def api_agregar_caracteristica(request):
+    """
+    Vista POST para agregar una característica individual (Nominal, Max-Min o Visual)
+    y persistirla directamente en tblrec_caracteristicas en la base de datos.
+
+    Lógica de cálculo:
+    - NOMINAL: Guarda el valor exacto en 'caracteristica' y tolerancias en 'mas' y 'menos'.
+    - MAX_MIN: Recibe min_val (inferior) y max_val (superior).
+               Calcula medida = (max_val + min_val) / 2.
+               Calcula tolerancias mas/menos = (max_val - min_val) / 2.
+               Guarda la medida en 'caracteristica' y las tolerancias en 'mas' y 'menos'.
+    - VISUAL:  Guarda la descripción en 'caracteristica', mas=0, menos=0, categoria='VISUAL'.
+    """
+    if request.method != 'POST':
+        return HttpResponseNotAllowed(['POST'])
+
+    try:
+        data = json.loads(request.body.decode('utf-8'))
+    except (ValueError, UnicodeDecodeError):
+        return JsonResponse({'success': False, 'error': 'Cuerpo JSON inválido o malformado.'}, status=400)
+
+    num_parte = str(data.get('num_parte', '')).strip()
+    tipo = str(data.get('tipo', 'NOMINAL')).strip().upper()
+
+    if not num_parte:
+        return JsonResponse({
+            'success': False, 
+            'error': 'El Número de Parte es obligatorio para registrar la característica.'
+        }, status=400)
+
+    met_inspeccion = str(data.get('met_inspeccion', '')).strip().upper()
+
+    # Registrar herramienta en el catálogo de instrumentos si no existe (con savepoint atómico)
+    if met_inspeccion:
+        try:
+            with transaction.atomic():
+                if not herramientas.objects.filter(descripcion__iexact=met_inspeccion).exists():
+                    herramientas.objects.create(descripcion=met_inspeccion)
+        except Exception:
+            pass
+
+    try:
+        with transaction.atomic():
+            catalogo, _ = tblrec_catalogonp.objects.get_or_create(num_parte=num_parte)
+
+            if tipo == 'MAX_MIN':
+                min_raw = data.get('min_val')
+                max_raw = data.get('max_val')
+
+                if min_raw in (None, '') or max_raw in (None, ''):
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'Debe ingresar tanto el valor inferior (mínimo) como el superior (máximo).'
+                    }, status=400)
+
+                try:
+                    min_val = float(min_raw)
+                    max_val = float(max_raw)
+                except (ValueError, TypeError):
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'Los valores de límite inferior y superior deben ser números válidos.'
+                    }, status=400)
+
+                if min_val > max_val:
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'El valor inferior no puede ser mayor al valor superior.'
+                    }, status=400)
+
+                # Definición de rango/intervalo directo:
+                # El valor inferior se guarda en la columna 'caracteristica',
+                # el valor superior se guarda en la columna 'mas',
+                # y la columna 'menos' queda vacía (None).
+                caract_str = str(min_raw).strip()
+                mas_val = float(max_val)
+                menos_val = None
+                categoria = 'MEDIBLE'
+
+            elif tipo == 'VISUAL':
+                desc = str(data.get('caracteristica', '')).strip()
+                if not desc:
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'La descripción de la característica visual no puede estar vacía.'
+                    }, status=400)
+
+                caract_str = desc
+                mas_val = 0.0
+                menos_val = 0.0
+                categoria = 'VISUAL'
+                if not met_inspeccion:
+                    met_inspeccion = 'VISUAL'
+
+            else:  # NOMINAL
+                nom_raw = data.get('nominal')
+                if nom_raw in (None, '') or str(nom_raw).strip() == '':
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'El valor nominal es obligatorio.'
+                    }, status=400)
+
+                caract_str = str(nom_raw).strip()
+                mas_raw = data.get('tolerancia_mas')
+                menos_raw = data.get('tolerancia_menos')
+
+                try:
+                    mas_val = abs(float(mas_raw)) if mas_raw not in (None, '', 'N/A') else 0.0
+                except (ValueError, TypeError):
+                    mas_val = 0.0
+
+                try:
+                    menos_val = abs(float(menos_raw)) if menos_raw not in (None, '', 'N/A') else 0.0
+                except (ValueError, TypeError):
+                    menos_val = 0.0
+
+                categoria = 'MEDIBLE'
+
+            nueva_caract = tblrec_caracteristicas.objects.create(
+                num_parte=catalogo,
+                caracteristica=caract_str,
+                mas=mas_val,
+                menos=menos_val,
+                met_inspeccion=met_inspeccion,
+                categoria=categoria
+            )
+
+        return JsonResponse({
+            'success': True,
+            'message': 'Característica agregada y guardada correctamente.',
+            'caracteristica': {
+                'id': nueva_caract.id_caracteristica,
+                'caracteristica': nueva_caract.caracteristica,
+                'mas': nueva_caract.mas if nueva_caract.mas is not None else '',
+                'menos': nueva_caract.menos if nueva_caract.menos is not None else '',
+                'met_inspeccion': nueva_caract.met_inspeccion or '',
+                'categoria': nueva_caract.categoria or 'MEDIBLE'
+            }
+        })
+
+    except Exception as e:
+        return JsonResponse({
+            'success': False, 
+            'error': f'Error al guardar característica en base de datos: {str(e)}'
+        }, status=500)
+
+
 def api_eliminar_np(request):
     """
     Vista POST/DELETE para eliminar un Número de Parte o la relación con un proveedor.

@@ -457,8 +457,191 @@ fieldset.card-seccion {
 }
 
 /* ==========================================================================
-   TARJETA 4: TABLA DINÁMICA DE CARACTERÍSTICAS
+   TARJETA 4: TABLA DINÁMICA Y CAPTURA MODULAR DE CARACTERÍSTICAS
    ========================================================================== */
+.btn-grupo-caracteristicas {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.btn-modo-caract {
+    background-color: var(--color-blanco);
+    color: var(--color-texto);
+    border: 1px solid var(--color-borde);
+    border-radius: 6px;
+    padding: 6px 13px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transicion);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.btn-modo-caract:hover {
+    background-color: var(--color-fondo);
+    border-color: var(--nidec-verde);
+    color: var(--nidec-verde);
+}
+
+.btn-modo-caract.activo {
+    background-color: var(--nidec-verde);
+    color: var(--color-blanco);
+    border-color: var(--nidec-verde);
+    box-shadow: 0 2px 4px rgba(0, 155, 74, 0.25);
+}
+
+.btn-ver-tabla {
+    border-left: 2px solid var(--nidec-verde);
+}
+
+/* Panel Modular de Captura Inspirado en Interfaz Visual Basic / Nidec */
+.panel-captura-caracteristica {
+    border: 2px solid var(--nidec-verde);
+    border-radius: 8px;
+    margin: 14px 0 16px 0;
+    overflow: hidden;
+    background: #ffffff;
+    box-shadow: 0 4px 14px rgba(0, 155, 74, 0.12);
+}
+
+.caja-captura {
+    padding: 24px 28px;
+    background: linear-gradient(180deg, #f0fdf4 0%, #ffffff 100%);
+}
+
+#vista-nominal {
+    background: linear-gradient(180deg, #f0f7ff 0%, #e0f2fe 100%);
+    border-bottom: 1px solid #bae6fd;
+}
+
+#vista-maxmin {
+    background: linear-gradient(180deg, #f0f9ff 0%, #e0f2fe 100%);
+    border-bottom: 1px solid #bae6fd;
+}
+
+#vista-visual {
+    background: linear-gradient(180deg, #f0fdf4 0%, #dcfce7 100%);
+    border-bottom: 1px solid #bbf7d0;
+}
+
+.titulo-subvista {
+    text-align: center;
+    font-size: 18px;
+    font-weight: 800;
+    color: #0f172a;
+    margin-bottom: 20px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+}
+
+#vista-nominal .titulo-subvista {
+    color: #1e3a8a;
+}
+
+#vista-maxmin .titulo-subvista {
+    color: #0c4a6e;
+}
+
+#vista-visual .titulo-subvista {
+    color: #14532d;
+}
+
+.grid-subvista-nominal,
+.grid-subvista-maxmin {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.grid-subvista-visual {
+    max-width: 520px;
+    margin: 0 auto 20px auto;
+}
+
+.signo-operador {
+    font-size: 24px;
+    font-weight: 900;
+    color: #334155;
+    align-self: center;
+    padding-bottom: 4px;
+}
+
+.caja-captura .grupo-campo {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.caja-captura .grupo-campo label {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: #334155;
+    letter-spacing: 0.4px;
+}
+
+.caja-captura .form-control {
+    background-color: #ffffff;
+    border: 1px solid #94a3b8;
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #0f172a;
+    transition: var(--transicion);
+}
+
+.caja-captura .form-control:focus {
+    border-color: var(--nidec-verde);
+    box-shadow: 0 0 0 3px rgba(0, 155, 74, 0.2);
+    outline: none;
+}
+
+.fila-metodo-accion {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 16px;
+    max-width: 520px;
+    margin: 0 auto;
+}
+
+.fila-metodo-accion .campo-metodo {
+    flex: 1;
+}
+
+.btn-agregar-captura {
+    background-color: #ffffff;
+    color: #0f172a;
+    border: 2px solid #64748b;
+    border-radius: 6px;
+    padding: 8px 22px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.12);
+    transition: var(--transicion);
+}
+
+.btn-agregar-captura:hover {
+    background-color: var(--nidec-verde);
+    color: #ffffff;
+    border-color: var(--nidec-verde);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(0, 155, 74, 0.25);
+}
+
+.btn-agregar-captura:active {
+    transform: translateY(0);
+}
+
 .btn-agregar {
     background-color: var(--nidec-verde);
     color: var(--color-blanco);
