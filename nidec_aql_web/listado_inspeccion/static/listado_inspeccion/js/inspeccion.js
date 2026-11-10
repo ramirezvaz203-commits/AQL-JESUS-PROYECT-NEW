@@ -21,6 +21,84 @@ document.addEventListener('DOMContentLoaded', function () {
     const iframeMedicion = document.getElementById('iframe-medicion');
     const iframeVisual = document.getElementById('iframe-visual');
 
+    // 2.1 Capturamos los elementos de la tabla individual de piezas y modal de corrección
+    const cuerpoInspeccion = document.querySelector('.cuerpo-inspeccion');
+    const contenedorTablaPiezas = document.getElementById('contenedor-tabla-piezas');
+    const tbodyPiezasDetalle = document.getElementById('tbody-piezas-detalle');
+    const tablaPiezasTitulo = document.getElementById('tabla-piezas-titulo');
+    const tablaPiezasEsp = document.getElementById('tabla-piezas-especificacion');
+    const tablaPiezasMet = document.getElementById('tabla-piezas-metodo');
+    const tablaPiezasContador = document.getElementById('tabla-piezas-contador');
+    const btnCerrarTablaPiezas = document.getElementById('btn-cerrar-tabla-piezas');
+    const btnTogglePanelTabla = document.getElementById('btn-toggle-panel-tabla');
+    let usuarioCerroPanelManualmente = false;
+
+    const modalCorregir = document.getElementById('modal-corregir-lectura');
+    const corregirPiezaNum = document.getElementById('corregir-pieza-num');
+    const corregirPiezaEsp = document.getElementById('corregir-pieza-esp');
+    const corregirPiezaPrevia = document.getElementById('corregir-pieza-previa');
+    const inputNuevoValorCorregir = document.getElementById('input-nuevo-valor-corregir');
+    const wrapOpcionesVisual = document.getElementById('wrap-opciones-visual');
+    const alertaErrorCorregir = document.getElementById('alerta-error-corregir');
+    const btnCancelarCorregir = document.getElementById('btn-cancelar-corregir');
+    const btnConfirmarCorregir = document.getElementById('btn-confirmar-corregir');
+    const btnVisBueno = document.getElementById('btn-vis-bueno');
+    const btnVisMalo = document.getElementById('btn-vis-malo');
+    const urlCorregir = document.getElementById('url_corregir_lectura') ? document.getElementById('url_corregir_lectura').value : '';
+
+    // Memoria local de lecturas de piezas persistida desde BD/sesión
+    let lecturasMemoria = [];
+    const scriptLecturas = document.getElementById('datos-lecturas-previas');
+    if (scriptLecturas) {
+        try {
+            lecturasMemoria = JSON.parse(scriptLecturas.textContent) || [];
+        } catch (err) {
+            console.warn("No se pudieron cargar lecturas previas:", err);
+            lecturasMemoria = [];
+        }
+    }
+
+    /**
+     * Sincroniza la apariencia visual de una característica evaluada:
+     * Si tuvo piezas rechazadas, marca la línea lateral en ROJO y actualiza el badge.
+     * Si no tiene defectos (o fueron corregidos), marca la línea lateral en VERDE.
+     */
+    function actualizarEstadoRechazoCaracteristica(caractId) {
+        if (!caractId) return;
+        const itemDom = document.querySelector(`.item-caracteristica[data-id="${caractId}"]`);
+        if (!itemDom) return;
+
+        const tieneRechazos = lecturasMemoria.some(l => 
+            String(l.caracteristica_id) === String(caractId) && l.resultado === 'rechazada'
+        );
+
+        let badge = itemDom.querySelector('.cat-completada');
+        if (tieneRechazos) {
+            itemDom.classList.add('con-rechazo');
+            if (badge) {
+                badge.className = 'categoria-badge cat-completada badge-evaluada-rechazo';
+                badge.textContent = '✖ EVALUADA (RECHAZO)';
+                badge.style.backgroundColor = '';
+                badge.style.color = '';
+            }
+        } else {
+            itemDom.classList.remove('con-rechazo');
+            if (badge) {
+                badge.className = 'categoria-badge cat-completada badge-evaluada-ok';
+                badge.textContent = '✔ EVALUADA';
+                badge.style.backgroundColor = '';
+                badge.style.color = '';
+            }
+        }
+    }
+
+    // Sincronizar estado visual de características evaluadas previamente (tolerancia F5)
+    document.querySelectorAll('.item-caracteristica.evaluada').forEach(item => {
+        actualizarEstadoRechazoCaracteristica(item.dataset.id);
+    });
+
+    let lecturaObjetivoCorregir = null;
+
     // 3. Capturamos los contadores de defectos y el ID de la base de datos
     const spanMedibles = document.getElementById('malos-medibles');
     const spanVisuales = document.getElementById('malos-visuales');
@@ -265,10 +343,26 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // --- PASO 2: SELECCIONAR CARACTERÍSTICA DE LA LISTA ---
+    // --- PASO 2: SELECCIONAR CARACTERÍSTICA DE LA LISTA O CONSULTAR REGISTRO ---
     if (listaCaracteristicas) {
         listaCaracteristicas.addEventListener('click', function (e) {
+            const btnVer = e.target.closest('.btn-ver-tabla-caract');
             const item = e.target.closest('.item-caracteristica');
+
+            // Si el auditor da clic en "Ver tabla" o en una característica ya evaluada, mostramos su registro
+            if (btnVer || (item && item.classList.contains('evaluada'))) {
+                const targetItem = item || (btnVer ? btnVer.closest('.item-caracteristica') : null);
+                if (targetItem) {
+                    const cId = targetItem.dataset.id;
+                    const cNom = targetItem.dataset.nombre;
+                    const cEsp = targetItem.dataset.especificacion || cNom;
+                    const cMet = targetItem.dataset.metodo;
+                    usuarioCerroPanelManualmente = false;
+                    mostrarTablaCaracteristica(cId, cNom, cEsp, cMet);
+                }
+                return;
+            }
+
             if (item && !item.classList.contains('evaluada')) {
                 // Quitar selección a las demás
                 document.querySelectorAll('.item-caracteristica').forEach(el => el.classList.remove('seleccionado'));
@@ -278,6 +372,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 caractSeleccionada = {
                     id: item.dataset.id,
                     nombre: item.dataset.nombre,
+                    especificacion: item.dataset.especificacion || item.dataset.nombre,
                     min: item.dataset.min,
                     max: item.dataset.max,
                     categoria: item.dataset.categoria,
@@ -300,7 +395,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // --- PASO 3: INICIAR VERIFICACIÓN (CARGAR EL IFRAME CORRESPONDIENTE) ---
+    // --- PASO 3: INICIAR VERIFICACIÓN (CARGAR EL IFRAME Y DESPLEGAR TABLA DEBAJO) ---
     if (btnIniciar) {
         btnIniciar.addEventListener('click', function () {
             if (!caractSeleccionada) return;
@@ -323,16 +418,29 @@ document.addEventListener('DOMContentLoaded', function () {
             const urlBaseMedicion = document.getElementById('url_medicion').value;
             const urlBaseVisual = document.getElementById('url_visual').value;
 
+            usuarioCerroPanelManualmente = false;
+
+            // Desplegar tarjeta lateral de piezas al lado derecho del listado / marco de verificación
+            mostrarTablaCaracteristica(
+                caractSeleccionada.id,
+                caractSeleccionada.nombre,
+                caractSeleccionada.especificacion || caractSeleccionada.nombre,
+                caractSeleccionada.metodo
+            );
+
+            // Calcular avance previo de lecturas de esta característica
+            const conteoPrevio = lecturasMemoria.filter(l => String(l.caracteristica_id) === String(caractSeleccionada.id)).length;
+
             // EVALUACIÓN: ¿ES MEDIBLE O VISUAL?
             if (caractSeleccionada.categoria === 'MEDIBLE') {
                 const muestra = document.getElementById('muestra_medible_val').value || 1;
-                const params = `?id_caract=${caractSeleccionada.id}&id_principal=${idPrincipal}&nombre=${encodeURIComponent(caractSeleccionada.nombre)}&min=${caractSeleccionada.min}&max=${caractSeleccionada.max}&muestra=${muestra}&metodo=${encodeURIComponent(caractSeleccionada.metodo || 'N/A')}`;
+                const params = `?id_caract=${caractSeleccionada.id}&id_principal=${idPrincipal}&nombre=${encodeURIComponent(caractSeleccionada.nombre)}&min=${caractSeleccionada.min}&max=${caractSeleccionada.max}&muestra=${muestra}&metodo=${encodeURIComponent(caractSeleccionada.metodo || 'N/A')}&conteo_previo=${conteoPrevio}`;
 
                 iframeMedicion.src = urlBaseMedicion + params;
                 iframeMedicion.classList.remove('oculto');
             } else {
                 const muestra = document.getElementById('muestra_visual_val') ? document.getElementById('muestra_visual_val').value : 1;
-                const params = `?id_caract=${caractSeleccionada.id}&id_principal=${idPrincipal}&nombre=${encodeURIComponent(caractSeleccionada.nombre)}&muestra=${muestra}&metodo=${encodeURIComponent(caractSeleccionada.metodo || 'N/A')}`;
+                const params = `?id_caract=${caractSeleccionada.id}&id_principal=${idPrincipal}&nombre=${encodeURIComponent(caractSeleccionada.nombre)}&muestra=${muestra}&metodo=${encodeURIComponent(caractSeleccionada.metodo || 'N/A')}&conteo_previo=${conteoPrevio}`;
 
                 iframeVisual.src = urlBaseVisual + params;
                 iframeVisual.classList.remove('oculto');
@@ -371,16 +479,46 @@ document.addEventListener('DOMContentLoaded', function () {
             itemActivo.classList.remove('seleccionado');
             itemActivo.classList.add('evaluada');
             
-            // Añadir marca visual de completado
-            const badgeExistente = itemActivo.querySelector('.cat-completada');
+            // Evaluar si esta característica tuvo lecturas rechazadas
+            const tieneRechazo = lecturasMemoria.some(l => 
+                String(l.caracteristica_id) === String(idEvaluada) && l.resultado === 'rechazada'
+            );
+            if (tieneRechazo) {
+                itemActivo.classList.add('con-rechazo');
+            } else {
+                itemActivo.classList.remove('con-rechazo');
+            }
+
+            // Añadir marca visual de completado y botón de consulta de tabla
+            let badgeExistente = itemActivo.querySelector('.cat-completada');
             if (!badgeExistente) {
-                const badge = document.createElement('span');
-                badge.className = 'categoria-badge cat-completada';
-                badge.style.backgroundColor = '#dcfce7';
-                badge.style.color = '#15803d';
-                badge.textContent = '✔ EVALUADA';
-                const itemTop = itemActivo.querySelector('.item-top');
-                if (itemTop) itemTop.appendChild(badge);
+                badgeExistente = document.createElement('span');
+                const badgesWrap = itemActivo.querySelector('.badges-wrap') || itemActivo.querySelector('.item-top');
+                if (badgesWrap) {
+                    badgesWrap.appendChild(badgeExistente);
+                }
+            }
+            if (tieneRechazo) {
+                badgeExistente.className = 'categoria-badge cat-completada badge-evaluada-rechazo';
+                badgeExistente.textContent = '✖ EVALUADA (RECHAZO)';
+            } else {
+                badgeExistente.className = 'categoria-badge cat-completada badge-evaluada-ok';
+                badgeExistente.textContent = '✔ EVALUADA';
+            }
+
+            let btnVer = itemActivo.querySelector('.btn-ver-tabla-caract');
+            if (!btnVer) {
+                btnVer = document.createElement('button');
+                btnVer.type = 'button';
+                btnVer.className = 'btn-ver-tabla-caract';
+                btnVer.dataset.id = idEvaluada;
+                btnVer.title = 'Ver registro individual de piezas';
+                btnVer.textContent = '📋 Ver tabla';
+
+                const badgesWrap = itemActivo.querySelector('.badges-wrap') || itemActivo.querySelector('.item-top');
+                if (badgesWrap) {
+                    badgesWrap.appendChild(btnVer);
+                }
             }
 
             // Notificar persistencia al servidor para tolerar F5
@@ -398,6 +536,482 @@ document.addEventListener('DOMContentLoaded', function () {
             ejecutarCierreInspeccion();
         }
     };
+
+    // --- GESTIÓN DINÁMICA DE LA TABLA INDIVIDUAL DE PIEZAS Y ERROR DE DEDO ---
+    function crearFilaPiezaHtml(lec) {
+        const esRechazada = (lec.resultado || '').toLowerCase() === 'rechazada';
+        const esCorregida = Boolean(lec.corregido);
+
+        let badgeHtml = '';
+        if (esRechazada) {
+            badgeHtml = `<span class="badge-veredicto-pieza pieza-rechazada">✖ Rechazado</span>`;
+        } else if (esCorregida) {
+            badgeHtml = `<span class="badge-veredicto-pieza pieza-aceptada-corregida">✔ Aceptado (Corregido)</span>`;
+        } else {
+            badgeHtml = `<span class="badge-veredicto-pieza pieza-aceptada">✔ Aceptado</span>`;
+        }
+
+        let accionHtml = '';
+        if (esRechazada) {
+            accionHtml = `<button type="button" class="btn-corregir-lectura" data-id="${lec.id || ''}" data-caract="${lec.caracteristica_id}" data-pieza="${lec.pieza_num}" data-valor="${lec.valor_capturado}" data-esp="${lec.especificacion || ''}" data-cat="${lec.categoria || 'MEDIBLE'}" title="Corregir error de dedo">✏️ Corregir</button>`;
+        } else {
+            accionHtml = `<span class="texto-sin-accion">-</span>`;
+        }
+
+        const valUpper = String(lec.valor_capturado || '').toUpperCase();
+        const valorTexto = (valUpper === 'BUENO' || valUpper === 'MALO') ? valUpper : (lec.valor_capturado || '---');
+
+        return `
+            <tr id="fila-pieza-${lec.caracteristica_id}-${lec.pieza_num}" class="fila-pieza ${esRechazada ? 'fila-rechazada' : 'fila-aceptada'}">
+                <td class="col-num-pieza">Pieza #${lec.pieza_num}</td>
+                <td class="col-esp-pieza">${lec.especificacion || '---'}</td>
+                <td class="col-valor-pieza mono">${valorTexto}</td>
+                <td class="col-veredicto-pieza">${badgeHtml}</td>
+                <td class="col-accion-pieza">${accionHtml}</td>
+            </tr>
+        `;
+    }
+
+    // --- FUNCIÓN RESIZE: ORGANIZACIÓN INTERACTIVA DE ANCHOS DE TARJETA ---
+    const STORAGE_KEY_3 = 'aql_card_widths_3';
+    const STORAGE_KEY_4 = 'aql_card_widths_4';
+
+    function getVisibleCards() {
+        const cards = [
+            document.querySelector('.col-izq'),
+            document.querySelector('.col-centro'),
+            document.getElementById('col-matriz-caracteristicas'),
+            document.getElementById('contenedor-tabla-piezas')
+        ].filter(Boolean);
+
+        return cards.filter(c => !c.classList.contains('oculto') && getComputedStyle(c).display !== 'none');
+    }
+
+    function aplicarAnchosGuardados() {
+        if (!cuerpoInspeccion) return;
+        const visibles = getVisibleCards();
+        const key = visibles.length === 4 ? STORAGE_KEY_4 : STORAGE_KEY_3;
+        const saved = sessionStorage.getItem(key);
+        if (saved) {
+            try {
+                const arr = JSON.parse(saved);
+                if (Array.isArray(arr) && arr.length === visibles.length) {
+                    cuerpoInspeccion.style.gridTemplateColumns = arr.map(f => `${Number(f).toFixed(3)}fr`).join(' ');
+                    return;
+                }
+            } catch (e) {
+                console.warn("Error leyendo anchos guardados:", e);
+            }
+        }
+        cuerpoInspeccion.style.gridTemplateColumns = '';
+    }
+
+    function abrirPanelTabla() {
+        if (!contenedorTablaPiezas) return;
+        contenedorTablaPiezas.classList.remove('oculto');
+        if (cuerpoInspeccion) cuerpoInspeccion.classList.add('con-panel-lateral');
+        if (btnTogglePanelTabla) {
+            btnTogglePanelTabla.classList.add('activo');
+            btnTogglePanelTabla.innerHTML = '📋 Ocultar Registro';
+        }
+        const resizer3 = document.getElementById('resizer-card-3');
+        if (resizer3) resizer3.classList.remove('oculto');
+        aplicarAnchosGuardados();
+    }
+
+    function cerrarPanelTabla() {
+        if (!contenedorTablaPiezas) return;
+        contenedorTablaPiezas.classList.add('oculto');
+        if (cuerpoInspeccion) cuerpoInspeccion.classList.remove('con-panel-lateral');
+        if (btnTogglePanelTabla) {
+            btnTogglePanelTabla.classList.remove('activo');
+            btnTogglePanelTabla.innerHTML = '📋 Ver Registro';
+        }
+        const resizer3 = document.getElementById('resizer-card-3');
+        if (resizer3) resizer3.classList.add('oculto');
+        aplicarAnchosGuardados();
+    }
+
+    function inicializarRedimensionadorTarjetas() {
+        if (!cuerpoInspeccion) return;
+        const resizers = document.querySelectorAll('.card-resizer-handle');
+        if (resizers.length === 0) return;
+
+        resizers.forEach(handle => {
+            handle.addEventListener('pointerdown', function (e) {
+                if (e.button !== 0) return; // Solo clic principal
+
+                const resizerIdx = parseInt(this.dataset.resizer, 10);
+                const visibleCards = getVisibleCards();
+
+                if (resizerIdx >= visibleCards.length - 1) return;
+
+                const leftCard = visibleCards[resizerIdx];
+                const rightCard = visibleCards[resizerIdx + 1];
+                if (!leftCard || !rightCard) return;
+
+                e.preventDefault();
+                this.setPointerCapture(e.pointerId);
+
+                const startX = e.clientX;
+                const startWidths = visibleCards.map(c => c.getBoundingClientRect().width);
+                const totalWidth = startWidths.reduce((a, b) => a + b, 0);
+
+                // Evitar interferencia con iframes y texto durante el arrastre
+                document.querySelectorAll('iframe').forEach(f => f.style.pointerEvents = 'none');
+                document.body.style.cursor = 'col-resize';
+                document.body.style.userSelect = 'none';
+                this.classList.add('arrastrando');
+                cuerpoInspeccion.style.transition = 'none';
+
+                const minWidth = 240; // Ancho mínimo ergonómico para cada tarjeta
+
+                function onPointerMove(ev) {
+                    const deltaX = ev.clientX - startX;
+                    const combined = startWidths[resizerIdx] + startWidths[resizerIdx + 1];
+                    let newLeft = startWidths[resizerIdx] + deltaX;
+                    let newRight = startWidths[resizerIdx + 1] - deltaX;
+
+                    if (newLeft < minWidth) {
+                        newLeft = minWidth;
+                        newRight = combined - minWidth;
+                    } else if (newRight < minWidth) {
+                        newRight = minWidth;
+                        newLeft = combined - minWidth;
+                    }
+
+                    const nextWidths = [...startWidths];
+                    nextWidths[resizerIdx] = newLeft;
+                    nextWidths[resizerIdx + 1] = newRight;
+
+                    const frs = nextWidths.map(w => (w / totalWidth) * visibleCards.length);
+                    cuerpoInspeccion.style.gridTemplateColumns = frs.map(f => `${f.toFixed(3)}fr`).join(' ');
+                }
+
+                function onPointerUp(ev) {
+                    handle.releasePointerCapture(ev.pointerId);
+                    handle.removeEventListener('pointermove', onPointerMove);
+                    handle.removeEventListener('pointerup', onPointerUp);
+                    handle.removeEventListener('pointercancel', onPointerUp);
+
+                    handle.classList.remove('arrastrando');
+                    document.body.style.cursor = '';
+                    document.body.style.userSelect = '';
+                    document.querySelectorAll('iframe').forEach(f => f.style.pointerEvents = '');
+                    cuerpoInspeccion.style.transition = '';
+
+                    // Guardar anchos proporcionales en sessionStorage
+                    const currentWidths = visibleCards.map(c => c.getBoundingClientRect().width);
+                    const sum = currentWidths.reduce((a, b) => a + b, 0);
+                    if (sum > 0) {
+                        const frs = currentWidths.map(w => (w / sum) * visibleCards.length);
+                        const key = visibleCards.length === 4 ? STORAGE_KEY_4 : STORAGE_KEY_3;
+                        sessionStorage.setItem(key, JSON.stringify(frs));
+                    }
+                }
+
+                handle.addEventListener('pointermove', onPointerMove);
+                handle.addEventListener('pointerup', onPointerUp);
+                handle.addEventListener('pointercancel', onPointerUp);
+            });
+
+            // Doble clic en cualquier divisor para restablecer simetría perfecta
+            handle.addEventListener('dblclick', function (e) {
+                e.preventDefault();
+                const visibleCards = getVisibleCards();
+                const key = visibleCards.length === 4 ? STORAGE_KEY_4 : STORAGE_KEY_3;
+                sessionStorage.removeItem(key);
+
+                cuerpoInspeccion.style.transition = 'grid-template-columns 0.3s ease';
+                cuerpoInspeccion.style.gridTemplateColumns = '';
+            });
+        });
+
+        aplicarAnchosGuardados();
+    }
+
+    function mostrarTablaCaracteristica(caractId, titulo, especificacion, metodo) {
+        if (!contenedorTablaPiezas || !tbodyPiezasDetalle) return;
+
+        if (tablaPiezasTitulo) tablaPiezasTitulo.textContent = titulo ? `Piezas Evaluadas: ${titulo}` : 'Registro de Piezas';
+        if (tablaPiezasEsp) tablaPiezasEsp.textContent = especificacion || '';
+        if (tablaPiezasMet) tablaPiezasMet.textContent = metodo ? `Método: ${metodo}` : '';
+
+        let filtradas = [];
+        if (caractId) {
+            filtradas = lecturasMemoria.filter(l => String(l.caracteristica_id) === String(caractId));
+        } else {
+            filtradas = lecturasMemoria;
+        }
+
+        if (tablaPiezasContador) {
+            tablaPiezasContador.textContent = `${filtradas.length} pieza${filtradas.length === 1 ? '' : 's'}`;
+        }
+
+        if (filtradas.length === 0) {
+            tbodyPiezasDetalle.innerHTML = `
+                <tr class="fila-vacia">
+                    <td colspan="5" class="texto-vacio-tabla">En espera de lecturas... Cada pieza evaluada aparecerá aquí en tiempo real.</td>
+                </tr>
+            `;
+        } else {
+            tbodyPiezasDetalle.innerHTML = filtradas.map(crearFilaPiezaHtml).join('');
+        }
+
+        abrirPanelTabla();
+    }
+
+    window.registrarLecturaEnTabla = function (lectura) {
+        if (!lectura) return;
+
+        // Sincronizar memoria de la sesión
+        const idx = lecturasMemoria.findIndex(l => String(l.caracteristica_id) === String(lectura.caracteristica_id) && String(l.pieza_num) === String(lectura.pieza_num));
+        if (idx >= 0) {
+            lecturasMemoria[idx] = lectura;
+        } else {
+            lecturasMemoria.push(lectura);
+        }
+
+        if (!contenedorTablaPiezas || !tbodyPiezasDetalle) return;
+
+        const filaVacia = tbodyPiezasDetalle.querySelector('.fila-vacia');
+        if (filaVacia) filaVacia.remove();
+
+        const idFila = `fila-pieza-${lectura.caracteristica_id}-${lectura.pieza_num}`;
+        const filaExistente = document.getElementById(idFila);
+        const htmlNuevaFila = crearFilaPiezaHtml(lectura);
+
+        if (filaExistente) {
+            filaExistente.outerHTML = htmlNuevaFila;
+        } else {
+            tbodyPiezasDetalle.insertAdjacentHTML('beforeend', htmlNuevaFila);
+        }
+
+        const totalCaract = lecturasMemoria.filter(l => String(l.caracteristica_id) === String(lectura.caracteristica_id)).length;
+        if (tablaPiezasContador) {
+            tablaPiezasContador.textContent = `${totalCaract} pieza${totalCaract === 1 ? '' : 's'}`;
+        }
+
+        const scrollBox = contenedorTablaPiezas.querySelector('.tabla-piezas-scroll');
+        if (scrollBox) scrollBox.scrollTop = scrollBox.scrollHeight;
+
+        if (!usuarioCerroPanelManualmente) {
+            abrirPanelTabla();
+        }
+    };
+
+    // Escuchar notificaciones desde iframes vía postMessage
+    window.addEventListener('message', function (event) {
+        if (event.data && event.data.tipo === 'REGISTRAR_LECTURA' && event.data.lectura) {
+            if (typeof window.registrarLecturaEnTabla === 'function') {
+                window.registrarLecturaEnTabla(event.data.lectura);
+            }
+        }
+    });
+
+    if (btnCerrarTablaPiezas) {
+        btnCerrarTablaPiezas.addEventListener('click', function () {
+            usuarioCerroPanelManualmente = true;
+            cerrarPanelTabla();
+        });
+    }
+
+    if (btnTogglePanelTabla) {
+        btnTogglePanelTabla.addEventListener('click', function () {
+            if (!contenedorTablaPiezas) return;
+            if (contenedorTablaPiezas.classList.contains('oculto')) {
+                usuarioCerroPanelManualmente = false;
+                if (caractSeleccionada) {
+                    mostrarTablaCaracteristica(caractSeleccionada.id, caractSeleccionada.nombre, caractSeleccionada.especificacion, caractSeleccionada.metodo);
+                } else {
+                    const primerEvaluada = document.querySelector('.item-caracteristica.evaluada');
+                    if (primerEvaluada) {
+                        mostrarTablaCaracteristica(primerEvaluada.dataset.id, primerEvaluada.dataset.nombre, primerEvaluada.dataset.especificacion, primerEvaluada.dataset.metodo);
+                    } else if (lecturasMemoria.length > 0) {
+                        const ult = lecturasMemoria[lecturasMemoria.length - 1];
+                        mostrarTablaCaracteristica(ult.caracteristica_id, ult.especificacion, ult.especificacion, '');
+                    } else {
+                        mostrarTablaCaracteristica(null, 'Registro de Piezas', '', '');
+                    }
+                }
+            } else {
+                usuarioCerroPanelManualmente = true;
+                cerrarPanelTabla();
+            }
+        });
+    }
+
+    // Modal de corrección por error de dedo
+    if (tbodyPiezasDetalle) {
+        tbodyPiezasDetalle.addEventListener('click', function (e) {
+            const btn = e.target.closest('.btn-corregir-lectura');
+            if (!btn) return;
+
+            lecturaObjetivoCorregir = {
+                id: btn.dataset.id,
+                caractId: btn.dataset.caract,
+                piezaNum: btn.dataset.pieza,
+                valor: btn.dataset.valor,
+                esp: btn.dataset.esp,
+                cat: (btn.dataset.cat || 'MEDIBLE').toUpperCase()
+            };
+
+            if (corregirPiezaNum) corregirPiezaNum.textContent = `Pieza #${lecturaObjetivoCorregir.piezaNum}`;
+            if (corregirPiezaEsp) corregirPiezaEsp.textContent = lecturaObjetivoCorregir.esp || '---';
+            if (corregirPiezaPrevia) corregirPiezaPrevia.textContent = lecturaObjetivoCorregir.valor;
+            if (alertaErrorCorregir) {
+                alertaErrorCorregir.classList.add('oculto');
+                alertaErrorCorregir.textContent = '';
+            }
+
+            if (lecturaObjetivoCorregir.cat === 'MEDIBLE') {
+                if (inputNuevoValorCorregir) {
+                    inputNuevoValorCorregir.classList.remove('oculto');
+                    inputNuevoValorCorregir.value = '';
+                    setTimeout(() => inputNuevoValorCorregir.focus(), 120);
+                }
+                if (wrapOpcionesVisual) wrapOpcionesVisual.classList.add('oculto');
+                if (btnConfirmarCorregir) btnConfirmarCorregir.classList.remove('oculto');
+            } else {
+                if (inputNuevoValorCorregir) inputNuevoValorCorregir.classList.add('oculto');
+                if (wrapOpcionesVisual) wrapOpcionesVisual.classList.remove('oculto');
+                if (btnConfirmarCorregir) btnConfirmarCorregir.classList.add('oculto');
+            }
+
+            if (modalCorregir) modalCorregir.classList.remove('oculto');
+        });
+    }
+
+    function cerrarModalCorregir() {
+        if (modalCorregir) modalCorregir.classList.add('oculto');
+        lecturaObjetivoCorregir = null;
+        if (inputNuevoValorCorregir) inputNuevoValorCorregir.value = '';
+        if (alertaErrorCorregir) alertaErrorCorregir.classList.add('oculto');
+    }
+
+    if (btnCancelarCorregir) {
+        btnCancelarCorregir.addEventListener('click', cerrarModalCorregir);
+    }
+
+    function enviarCorreccion(nuevoValor) {
+        if (!lecturaObjetivoCorregir || !urlCorregir) return;
+
+        const valTrim = String(nuevoValor || '').trim();
+        if (!valTrim) {
+            if (alertaErrorCorregir) {
+                alertaErrorCorregir.textContent = 'Ingrese el valor de la lectura.';
+                alertaErrorCorregir.classList.remove('oculto');
+            }
+            return;
+        }
+
+        if (lecturaObjetivoCorregir.cat === 'MEDIBLE' && isNaN(parseFloat(valTrim))) {
+            if (alertaErrorCorregir) {
+                alertaErrorCorregir.textContent = 'Debe ingresar un número válido.';
+                alertaErrorCorregir.classList.remove('oculto');
+            }
+            return;
+        }
+
+        const idPrincipal = hiddenIdPrincipal ? hiddenIdPrincipal.value : '';
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+        const fd = new FormData();
+        fd.append('id_principal', idPrincipal);
+        fd.append('caracteristica_id', lecturaObjetivoCorregir.caractId);
+        fd.append('pieza_num', lecturaObjetivoCorregir.piezaNum);
+        fd.append('lectura_id', lecturaObjetivoCorregir.id || '');
+        fd.append('nuevo_valor', valTrim);
+
+        if (btnConfirmarCorregir) btnConfirmarCorregir.disabled = true;
+
+        fetch(urlCorregir, {
+            method: 'POST',
+            body: fd,
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRFToken': csrfToken
+            }
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (btnConfirmarCorregir) btnConfirmarCorregir.disabled = false;
+
+            if (data.status === 'success') {
+                // Actualizar memoria local
+                const idx = lecturasMemoria.findIndex(l => String(l.caracteristica_id) === String(lecturaObjetivoCorregir.caractId) && String(l.pieza_num) === String(lecturaObjetivoCorregir.piezaNum));
+                if (idx >= 0) {
+                    lecturasMemoria[idx].valor_capturado = data.nuevo_valor;
+                    lecturasMemoria[idx].resultado = data.resultado;
+                    lecturasMemoria[idx].corregido = true;
+                }
+
+                // Actualizar fila en la tabla del DOM
+                const idFila = `fila-pieza-${lecturaObjetivoCorregir.caractId}-${lecturaObjetivoCorregir.piezaNum}`;
+                const filaDom = document.getElementById(idFila);
+                if (filaDom && idx >= 0) {
+                    filaDom.outerHTML = crearFilaPiezaHtml(lecturasMemoria[idx]);
+                }
+
+                // Sincronizar contadores de la estación
+                window.actualizarContadores(data.malos_medibles, data.malos_visuales);
+
+                // Actualizar estado visual de la característica (línea lateral roja vs verde y badge)
+                actualizarEstadoRechazoCaracteristica(lecturaObjetivoCorregir.caractId);
+
+                const piezaNumCorregida = lecturaObjetivoCorregir.piezaNum;
+                cerrarModalCorregir();
+
+                if (data.descontado) {
+                    alert(`✔ Corrección aplicada: Pieza #${piezaNumCorregida} ahora está ACEPTADA.\nEl defecto ha sido descontado de los contadores.`);
+                } else if (data.resultado === 'rechazada') {
+                    alert(`⚠️ Advertencia: El nuevo valor (${data.nuevo_valor}) sigue fuera de límites. La pieza continúa RECHAZADA.`);
+                }
+            } else {
+                if (alertaErrorCorregir) {
+                    alertaErrorCorregir.textContent = data.message || 'Error al aplicar corrección.';
+                    alertaErrorCorregir.classList.remove('oculto');
+                }
+            }
+        })
+        .catch(err => {
+            if (btnConfirmarCorregir) btnConfirmarCorregir.disabled = false;
+            console.error('Error al corregir lectura:', err);
+            if (alertaErrorCorregir) {
+                alertaErrorCorregir.textContent = 'Ocurrió un error al procesar la solicitud.';
+                alertaErrorCorregir.classList.remove('oculto');
+            }
+        });
+    }
+
+    if (btnConfirmarCorregir) {
+        btnConfirmarCorregir.addEventListener('click', function () {
+            if (lecturaObjetivoCorregir && lecturaObjetivoCorregir.cat === 'MEDIBLE') {
+                enviarCorreccion(inputNuevoValorCorregir ? inputNuevoValorCorregir.value : '');
+            }
+        });
+    }
+
+    if (inputNuevoValorCorregir) {
+        inputNuevoValorCorregir.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                enviarCorreccion(inputNuevoValorCorregir.value);
+            }
+        });
+    }
+
+    if (btnVisBueno) {
+        btnVisBueno.addEventListener('click', function () {
+            enviarCorreccion('bueno');
+        });
+    }
+
+    if (btnVisMalo) {
+        btnVisMalo.addEventListener('click', function () {
+            enviarCorreccion('malo');
+        });
+    }
 
     function registrarCaracteristicaEvaluada(idCaract) {
         const idPrincipal = hiddenIdPrincipal ? hiddenIdPrincipal.value : '';
@@ -1276,5 +1890,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
         modalPost.classList.remove('oculto');
     }
+
+    // Inicializar resizers interactivos entre tarjetas para organización a lo ancho
+    inicializarRedimensionadorTarjetas();
 });
 ;

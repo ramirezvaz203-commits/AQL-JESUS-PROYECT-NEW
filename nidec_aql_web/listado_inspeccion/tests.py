@@ -20,7 +20,8 @@ from listado_inspeccion.models import (
     MaterialInspec,
     ColaInspeccion,
     tblrec_catalogonp,
-    tblrec_partprov
+    tblrec_partprov,
+    tblrec_caracteristicas,
 )
 from reportes.models import RegistroInspeccion
 
@@ -30,7 +31,7 @@ class ListadoInspeccionTestCase(TestCase):
     def setUpClass(cls):
         from django.db import connection
         with connection.schema_editor() as editor:
-            for modelo in [tblrec_catalogonp, tblrec_partprov, MaterialInspec, RegistroInspeccion, ColaInspeccion]:
+            for modelo in [tblrec_catalogonp, tblrec_partprov, tblrec_caracteristicas, MaterialInspec, RegistroInspeccion, ColaInspeccion]:
                 try:
                     editor.create_model(modelo)
                 except Exception:
@@ -41,7 +42,7 @@ class ListadoInspeccionTestCase(TestCase):
     def tearDownClass(cls):
         from django.db import connection
         with connection.schema_editor() as editor:
-            for modelo in [RegistroInspeccion, ColaInspeccion, MaterialInspec, tblrec_partprov, tblrec_catalogonp]:
+            for modelo in [RegistroInspeccion, ColaInspeccion, MaterialInspec, tblrec_caracteristicas, tblrec_partprov, tblrec_catalogonp]:
                 try:
                     editor.delete_model(modelo)
                 except Exception:
@@ -384,4 +385,198 @@ class ListadoInspeccionTestCase(TestCase):
         reg = RegistroInspeccion.objects.filter(num_parte='PARTE-REY-NORM-2').first()
         self.assertIsNotNone(reg)
         self.assertEqual(reg.lote, 'ww')
+
+    def test_08_evaluar_y_corregir_lectura_error_dedo(self):
+        """
+        Verifica el registro de lecturas individuales de piezas y el flujo de corrección
+        por error de dedo, descontando el defecto de los contadores cuando se subsana.
+        """
+        np_obj, _ = tblrec_catalogonp.objects.get_or_create(
+            num_parte='PARTE-REY-NORM-2',
+            defaults={'descripcion': 'COMPONENTE TEST'}
+        )
+        carac = tblrec_caracteristicas.objects.create(
+            num_parte=np_obj,
+            caracteristica='0.506',
+            categoria='MEDIBLE',
+            mas=0.508,
+            menos=None,
+            met_inspeccion='PIN GAGE'
+        )
+        item_cola_ini = ColaInspeccion.objects.create(
+            material_id_orig=103,
+            material=self.mat_reynosa_normal_nuevo,
+            num_parte='PARTE-REY-NORM-2',
+            estado='EN_PROCESO'
+        )
+
+        # 1. Registrar lectura rechazada (fuera de límites [0.506, 0.508])
+        eval_resp = self.client.post(
+            reverse('listado_inspeccion:evaluar_medicion'),
+            {
+                'id_principal': '103',
+                'caracteristica_id': str(carac.id_caracteristica),
+                'valor_capturado': '0.504',
+                'pieza_num': '1'
+            }
+        )
+        self.assertEqual(eval_resp.status_code, 200)
+        data_eval = eval_resp.json()
+        self.assertEqual(data_eval['status'], 'success')
+        self.assertEqual(data_eval['resultado'], 'rechazada')
+        self.assertEqual(data_eval['malos_medibles'], 1)
+        self.assertEqual(data_eval['lectura']['especificacion'], '0.506 +0.508')
+
+        # 2. Corregir lectura por error de dedo a 0.507 (conforme)
+        corr_resp = self.client.post(
+            reverse('listado_inspeccion:corregir_lectura'),
+            {
+                'id_principal': '103',
+                'caracteristica_id': str(carac.id_caracteristica),
+                'pieza_num': '1',
+                'nuevo_valor': '0.507'
+            }
+        )
+        self.assertEqual(corr_resp.status_code, 200)
+        data_corr = corr_resp.json()
+        self.assertEqual(data_corr['status'], 'success')
+        self.assertEqual(data_corr['resultado'], 'aceptada')
+        self.assertTrue(data_corr['descontado'])
+        self.assertEqual(data_corr['malos_medibles'], 0)
+
+        # 3. Comprobar que en ColaInspeccion se persistió la corrección
+        item_cola = ColaInspeccion.objects.filter(material_id_orig=103).first()
+        self.assertIsNotNone(item_cola)
+        self.assertEqual(item_cola.malos_medibles, 0)
+        self.assertEqual(len(item_cola.lecturas_detalle), 1)
+        self.assertEqual(item_cola.lecturas_detalle[0]['resultado'], 'aceptada')
+        self.assertEqual(item_cola.lecturas_detalle[0]['valor_capturado'], '0.507')
+        self.assertTrue(item_cola.lecturas_detalle[0]['corregido'])
+
+    def test_09_alerta_roja_rechazo_previo_sin_correccion(self):
+        """
+        Verifica que la estación de inspección y la lista de prioridades
+        detecten y muestren la alerta roja en números de parte con lotes
+        previos rechazados que aún no tienen corrección declarada (SCAR/Desviación).
+        """
+        np_alerta = 'PARTE-ALERTA-RECHAZO'
+        tblrec_catalogonp.objects.get_or_create(
+            num_parte=np_alerta,
+            defaults={'descripcion': 'COMPONENTE EN ALERTA DE CALIDAD'}
+        )
+        mat_alerta = MaterialInspec.objects.create(
+            Item=np_alerta,
+            Supplier='PROVEEDOR-ALERTA',
+            qty=50,
+            UOm='Each',
+            tipo=10,
+            DateT=timezone.now(),
+            Prioridad=2
+        )
+
+        # 1. Crear registro histórico previo de RECHAZADO sin corrección (num_scar=None, num_desviacion=None)
+        reg_rechazado = RegistroInspeccion.objects.create(
+            fecha='2026-11-01',
+            hora_inspeccion='10:00:00',
+            num_parte=np_alerta,
+            lote='LOTE-RECHAZADO-01',
+            estado='RECHAZADO',
+            num_or=501,
+            num_scar=None,
+            num_desviacion=None,
+            descripcion='Defecto visual critico',
+            inspector='AUDITOR_TEST',
+            proveedor='PROVEEDOR-ALERTA',
+            cantidad_lote='50',
+            tipo_lote='Each'
+        )
+
+        # 2. Consultar inspeccion_view y verificar que activa la alerta roja
+        resp = self.client.get(reverse('listado_inspeccion:inspeccion', args=[mat_alerta.id]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.context['tiene_rechazo_previo'])
+        self.assertEqual(resp.context['lote_rechazado_previo'].lote, 'LOTE-RECHAZADO-01')
+        self.assertContains(resp, 'RECHAZO PREVIO')
+        self.assertContains(resp, 'LOTE-RECHAZADO-01')
+
+        # 3. Declarar corrección (asignar num_scar) y verificar que se retira la alerta
+        reg_rechazado.num_scar = 9001
+        reg_rechazado.save()
+
+        resp2 = self.client.get(reverse('listado_inspeccion:inspeccion', args=[mat_alerta.id]))
+        self.assertEqual(resp2.status_code, 200)
+        self.assertFalse(resp2.context['tiene_rechazo_previo'])
+
+    def test_10_linea_roja_caracteristica_con_rechazos(self):
+        """
+        Verifica que las características inspeccionadas con piezas rechazadas
+        se identifiquen en el contexto con 'caracteristicas_con_rechazo' y se marquen
+        con la clase 'con-rechazo', badge 'badge-evaluada-rechazo' y botón de tabla resaltado.
+        """
+        np_obj, _ = tblrec_catalogonp.objects.get_or_create(
+            num_parte='PARTE-LINEA-ROJA',
+            defaults={'descripcion': 'COMPONENTE PRUEBA LINEA ROJA'}
+        )
+        carac_buena = tblrec_caracteristicas.objects.create(
+            num_parte=np_obj,
+            caracteristica='DIM-1',
+            categoria='MEDIBLE',
+            mas=0.1,
+            menos=0.1,
+            met_inspeccion='VERNIER'
+        )
+        carac_mala = tblrec_caracteristicas.objects.create(
+            num_parte=np_obj,
+            caracteristica='VIS-RECHAZADA',
+            categoria='VISUAL',
+            met_inspeccion='VISUAL'
+        )
+        mat = MaterialInspec.objects.create(
+            Item='PARTE-LINEA-ROJA',
+            Supplier='PROV-ROJO',
+            qty=20,
+            UOm='Each',
+            tipo=10,
+            DateT=timezone.now(),
+            Prioridad=1
+        )
+        ColaInspeccion.objects.create(
+            material_id_orig=mat.id,
+            material=mat,
+            num_parte='PARTE-LINEA-ROJA',
+            estado='EN_PROCESO',
+            caracteristicas_evaluadas=[str(carac_buena.id_caracteristica), str(carac_mala.id_caracteristica)],
+            lecturas_detalle=[
+                {
+                    'id': 'lec-1',
+                    'pieza_num': 1,
+                    'caracteristica_id': str(carac_buena.id_caracteristica),
+                    'caracteristica_nombre': 'DIM-1',
+                    'resultado': 'aceptada',
+                    'valor_capturado': '10.0'
+                },
+                {
+                    'id': 'lec-2',
+                    'pieza_num': 1,
+                    'caracteristica_id': str(carac_mala.id_caracteristica),
+                    'caracteristica_nombre': 'VIS-RECHAZADA',
+                    'resultado': 'rechazada',
+                    'valor_capturado': 'malo'
+                }
+            ]
+        )
+
+        resp = self.client.get(reverse('listado_inspeccion:inspeccion', args=[mat.id]))
+        self.assertEqual(resp.status_code, 200)
+
+        # Verificar contexto
+        self.assertIn(str(carac_mala.id_caracteristica), resp.context['caracteristicas_con_rechazo'])
+        self.assertNotIn(str(carac_buena.id_caracteristica), resp.context['caracteristicas_con_rechazo'])
+
+        # Verificar renderizado en HTML:
+        # carac_mala debe tener clase 'con-rechazo' y badge 'badge-evaluada-rechazo'
+        self.assertContains(resp, 'con-rechazo')
+        self.assertContains(resp, 'badge-evaluada-rechazo')
+        self.assertContains(resp, 'badge-evaluada-ok')
+        self.assertContains(resp, 'btn-ver-tabla-caract')
 

@@ -25,6 +25,7 @@ urlpatterns = [
     # 3. Estación de Auditoría Física AQL C=0
     path('inspeccion/<int:id_principal>/', views_inspeccion.inspeccion_view, name='inspeccion'),
     path('inspeccion/evaluar/', views_inspeccion.evaluar_medicion_ajax, name='evaluar_medicion'),
+    path('inspeccion/corregir-lectura/', views_inspeccion.corregir_lectura_ajax, name='corregir_lectura'),
     path('inspeccion/panel-medicion/', views_inspeccion.panel_medicion_frame_view, name='panel_medicion_frame'),
     path('inspeccion/panel-visual/', views_inspeccion.panel_visual_frame_view, name='panel_visual_frame'),
     path('inspeccion/registrar-caracteristica/', views_inspeccion.registrar_caracteristica_ajax, name='registrar_caracteristica'),

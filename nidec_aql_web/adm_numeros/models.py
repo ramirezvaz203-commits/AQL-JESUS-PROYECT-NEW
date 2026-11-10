@@ -225,6 +225,24 @@ class tblrec_caracteristicas(models.Model):
         tol_mas = abs(float(self.mas)) if self.mas is not None else 0.0
         return round(self.valor_nominal + tol_mas, 6)
 
+    @property
+    def texto_display(self) -> str:
+        """
+        Formato de visualización ordenado según las columnas:
+        Caracteristica +mas -menos.
+        Si 'menos' es NULL o vacío, se deja en blanco (omite).
+        """
+        if (self.categoria or '').upper() == 'MEDIBLE':
+            partes = [str(self.caracteristica or '').strip()]
+            if self.mas is not None:
+                m_str = f"{self.mas:.6f}".rstrip('0').rstrip('.')
+                partes.append(f"+{m_str if m_str else '0'}")
+            if self.menos is not None:
+                men_str = f"{self.menos:.6f}".rstrip('0').rstrip('.')
+                partes.append(f"-{men_str if men_str else '0'}")
+            return " ".join(partes)
+        return str(self.caracteristica or '').strip()
+
 
 class herramientas(models.Model):
     """

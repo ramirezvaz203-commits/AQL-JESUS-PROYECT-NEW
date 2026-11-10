@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{% static 'listado_inspeccion/css/visuales.css' %}">
+    <link rel="stylesheet" href="{% static 'listado_inspeccion/css/visuales.css' %}?v={% now 'U' %}">
     <!-- Modo Oscuro Global -->
     <link rel="stylesheet" href="{% static 'css/dark_mode.css' %}">
     <script src="{% static 'js/dark_mode.js' %}"></script>
@@ -41,17 +41,15 @@
         <div class="botones-evaluacion">
             <button type="button" id="btn-go" class="btn-go">
                 <span class="btn-icono-lg">✔</span>
-                <span>CONFORME</span>
-                <small style="opacity: 0.85; font-size: 11px;">BUENO (GO)</small>
+                <span>BUENO</span>
             </button>
             <button type="button" id="btn-nogo" class="btn-nogo">
                 <span class="btn-icono-lg">✖</span>
-                <span>DEFECTUOSO</span>
-                <small style="opacity: 0.85; font-size: 11px;">MALO (NO GO)</small>
+                <span>MALO</span>
             </button>
         </div>
     </div>
 
-    <script src="{% static 'listado_inspeccion/js/visuales.js' %}"></script>
+    <script src="{% static 'listado_inspeccion/js/visuales.js' %}?v={% now 'U' %}"></script>
 </body>
 </html>

@@ -21,6 +21,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const maxVal = parseFloat(params.get('max'));
     const totalMuestra = parseInt(params.get('muestra')) || 1;
     const metodo = params.get('metodo') || 'N/A';
+    const conteoPrevio = parseInt(params.get('conteo_previo')) || 0;
 
     // 2. Inicialización visual de etiquetas e indicadores de tolerancia
     document.getElementById('lbl-nombre').textContent = nombre;
@@ -33,12 +34,13 @@ document.addEventListener('DOMContentLoaded', function () {
     const inputLectura = document.getElementById('input-lectura');
     const btnContinuar = document.getElementById('btn-continuar');
     const lblActual = document.getElementById('lbl-actual');
+    if (lblActual) lblActual.textContent = conteoPrevio;
 
     // Capturamos la URL y el Token CSRF de seguridad inyectados en el HTML
     const urlEvaluar = document.getElementById('url-evaluar').value;
     const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
 
-    let conteo = 0;
+    let conteo = conteoPrevio;
 
     /**
      * Evalúa la lectura dimensional ingresada contra las cotas mínima y máxima,
@@ -78,6 +80,7 @@ document.addEventListener('DOMContentLoaded', function () {
         formData.append('caracteristica_id', idCaract);
         formData.append('id_principal', idPrincipal);
         formData.append('valor_capturado', lectura);
+        formData.append('pieza_num', conteo + 1);
 
         // Envío asíncrono a evaluar_medicion_ajax
         fetch(urlEvaluar, {
@@ -97,9 +100,23 @@ document.addEventListener('DOMContentLoaded', function () {
                         alert("Lectura rechazada: Fuera de tolerancia.");
                     }
 
-                    // Sincronizar los contadores de la ventana principal usando el valor oficial del servidor
-                    if (window.parent.actualizarContadores) {
-                        window.parent.actualizarContadores(data.malos_medibles, data.malos_visuales);
+                    if (window.parent) {
+                        if (typeof window.parent.actualizarContadores === 'function') {
+                            window.parent.actualizarContadores(data.malos_medibles, data.malos_visuales);
+                        }
+
+                        // Registrar y renderizar fila en la tabla de piezas en vivo
+                        if (data.lectura) {
+                            if (typeof window.parent.registrarLecturaEnTabla === 'function') {
+                                try {
+                                    window.parent.registrarLecturaEnTabla(data.lectura);
+                                } catch (err) {
+                                    console.warn("Error en registrarLecturaEnTabla:", err);
+                                }
+                            }
+                            // Notificación adicional vía postMessage por máxima compatibilidad
+                            window.parent.postMessage({ tipo: 'REGISTRAR_LECTURA', lectura: data.lectura }, '*');
+                        }
                     }
 
                     conteo++;

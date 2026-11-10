@@ -85,6 +85,7 @@ class ColaInspeccion(models.Model):
     malos_visuales = models.IntegerField(default=0, db_column='malos_visuales')
     total_defectos = models.IntegerField(default=0, db_column='total_defectos')
     caracteristicas_evaluadas = models.JSONField(default=list, blank=True, db_column='caracteristicas_evaluadas')
+    lecturas_detalle = models.JSONField(default=list, blank=True, null=True, db_column='lecturas_detalle')
     lote_capturado = models.CharField(max_length=100, blank=True, null=True, db_column='lote_capturado')
     uom_capturado = models.CharField(max_length=50, blank=True, null=True, db_column='uom_capturado')
     dictamen_concluido = models.BooleanField(default=False, db_column='dictamen_concluido')

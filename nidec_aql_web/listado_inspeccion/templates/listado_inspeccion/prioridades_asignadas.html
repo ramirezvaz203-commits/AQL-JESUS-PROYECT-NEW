@@ -259,7 +259,14 @@
 
                             <!-- Item / Parte -->
                             <td class="col-item">
-                                <span class="item-codigo">{{ fila.Item }}</span>
+                                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                                    <span class="item-codigo">{{ fila.Item }}</span>
+                                    {% if fila.tiene_rechazo_previo %}
+                                        <span class="badge-alerta-rechazo-tabla" title="⚠️ Lote previo #{{ fila.lote_rechazado_previo.lote }} rechazado sin corrección declarada">
+                                            🔴 RECHAZO PEND.
+                                        </span>
+                                    {% endif %}
+                                </div>
                             </td>
 
                             <!-- Prioridad -->

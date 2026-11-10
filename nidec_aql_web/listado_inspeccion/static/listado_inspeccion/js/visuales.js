@@ -17,6 +17,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const idPrincipal = params.get('id_principal');
     const totalMuestra = parseInt(params.get('muestra')) || 1;
     const metodo = params.get('metodo') || 'N/A';
+    const conteoPrevio = parseInt(params.get('conteo_previo')) || 0;
 
     // 2. Inicialización visual de etiquetas de la característica
     document.getElementById('lbl-nombre-vis').textContent = params.get('nombre') || '---';
@@ -25,11 +26,12 @@ document.addEventListener('DOMContentLoaded', function () {
     if (lblMetodo) lblMetodo.textContent = metodo;
 
     const lblActual = document.getElementById('lbl-actual-vis');
+    if (lblActual) lblActual.textContent = conteoPrevio;
 
     const urlEvaluar = document.getElementById('url-evaluar').value;
     const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
 
-    let conteo = 0;
+    let conteo = conteoPrevio;
 
     /**
      * Registra la evaluación de una pieza individual como conforme ('bueno')
@@ -58,6 +60,7 @@ document.addEventListener('DOMContentLoaded', function () {
         formData.append('caracteristica_id', idCaract);
         formData.append('id_principal', idPrincipal);
         formData.append('valor_capturado', valorCapturado);
+        formData.append('pieza_num', conteo + 1);
 
         fetch(urlEvaluar, {
             method: 'POST',
@@ -77,8 +80,23 @@ document.addEventListener('DOMContentLoaded', function () {
                         alert("Característica visual rechazada (NO GO).");
                     }
 
-                    if (window.parent.actualizarContadores) {
-                        window.parent.actualizarContadores(data.malos_medibles, data.malos_visuales);
+                    if (window.parent) {
+                        if (typeof window.parent.actualizarContadores === 'function') {
+                            window.parent.actualizarContadores(data.malos_medibles, data.malos_visuales);
+                        }
+
+                        // Registrar y renderizar fila en la tabla de piezas en vivo
+                        if (data.lectura) {
+                            if (typeof window.parent.registrarLecturaEnTabla === 'function') {
+                                try {
+                                    window.parent.registrarLecturaEnTabla(data.lectura);
+                                } catch (err) {
+                                    console.warn("Error en registrarLecturaEnTabla:", err);
+                                }
+                            }
+                            // Notificación adicional vía postMessage por máxima compatibilidad
+                            window.parent.postMessage({ tipo: 'REGISTRAR_LECTURA', lectura: data.lectura }, '*');
+                        }
                     }
 
                     conteo++;

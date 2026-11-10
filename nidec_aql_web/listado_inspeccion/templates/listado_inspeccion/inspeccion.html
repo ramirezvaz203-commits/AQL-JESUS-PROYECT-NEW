@@ -32,6 +32,7 @@
     <input type="hidden" id="url_aprobar_skiplot" value="{% url 'listado_inspeccion:aprobar_skiplot_lote' %}">
     <input type="hidden" id="url_descartar_skiplot" value="{% url 'listado_inspeccion:descartar_skiplot' %}">
     <input type="hidden" id="url_actualizar_proveedor" value="{% url 'listado_inspeccion:actualizar_proveedor_lote' %}">
+    <input type="hidden" id="url_corregir_lectura" value="{% url 'listado_inspeccion:corregir_lectura' %}">
     <input type="hidden" id="sin_caracteristicas_flag" value="{{ sin_caracteristicas|yesno:'true,false' }}">
     <input type="hidden" id="num_parte_activo" value="{{ num_parte }}">
 
@@ -39,6 +40,7 @@
     {{ dictamen_previo|json_script:"datos-dictamen-previo" }}
     {{ caracteristicas_evaluadas|json_script:"datos-caracteristicas-evaluadas" }}
     {{ resultado_skiplot|json_script:"datos-skiplot" }}
+    {{ lecturas_previas|json_script:"datos-lecturas-previas" }}
 
     <!-- ====================================================================
          1. BARRA SUPERIOR DE LA ESTACIÓN DE INSPECCIÓN
@@ -56,13 +58,18 @@
         </div>
 
         <div class="topbar-center">
-            <div class="parte-activo-pill">
+            <div class="parte-activo-pill {% if tiene_rechazo_previo %}pill-np-alerta{% endif %}">
                 <span class="parte-label">PARTE ACTIVA:</span>
                 <strong class="parte-codigo">{{ num_parte }}</strong>
+                {% if tiene_rechazo_previo %}
+                    <span class="badge-alerta-topbar" title="⚠️ Lote previo #{{ lote_rechazado_previo.lote }} rechazado sin corrección declarada">
+                        🔴 RECHAZO PREVIO PENDIENTE
+                    </span>
+                {% endif %}
             </div>
         </div>
 
-        <div class="topbar-right" style="display: flex; align-items: center; gap: 12px;">
+        <div class="topbar-right">
             <button type="button" class="btn-reiniciar-inspeccion" id="btn-reiniciar-topbar" title="Reiniciar auditoría actual y poner contadores en 0">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="1 4 1 10 7 10"></polyline>
@@ -91,13 +98,15 @@
                  ------------------------------------------------------------ -->
             <div class="columna col-izq card-panel">
                 <div class="card-panel-header">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                        <polyline points="14 2 14 8 20 8"></polyline>
-                        <line x1="16" y1="13" x2="8" y2="13"></line>
-                        <line x1="16" y1="17" x2="8" y2="17"></line>
-                    </svg>
-                    <span>1. ESPECIFICACIÓN DEL LOTE</span>
+                    <div class="header-titulo-icono">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                            <polyline points="14 2 14 8 20 8"></polyline>
+                            <line x1="16" y1="13" x2="8" y2="13"></line>
+                            <line x1="16" y1="17" x2="8" y2="17"></line>
+                        </svg>
+                        <span>1. ESPECIFICACIÓN DEL LOTE</span>
+                    </div>
                 </div>
 
                 <div class="card-panel-body">
@@ -107,8 +116,35 @@
                     </div>
 
                     <div class="campo">
-                        <label>Número de Parte (Item):</label>
-                        <input type="text" value="{{ num_parte }}" readonly class="input-readonly input-destacado-np">
+                        <div class="label-np-wrap">
+                            <label>Número de Parte (Item):</label>
+                            {% if tiene_rechazo_previo %}
+                                <span class="tag-marca-roja-rechazo" title="Lote anterior #{{ lote_rechazado_previo.lote }} rechazado sin corrección declarada">
+                                    🔴 RECHAZO PREVIO SIN CORRECCIÓN
+                                </span>
+                            {% endif %}
+                        </div>
+                        <input type="text" value="{{ num_parte }}" readonly class="input-readonly input-destacado-np {% if tiene_rechazo_previo %}input-np-alerta-rechazo{% endif %}">
+                        
+                        {% if tiene_rechazo_previo %}
+                            <div class="alerta-rechazo-previo-box">
+                                <div class="alerta-rechazo-icono">⚠️</div>
+                                <div class="alerta-rechazo-texto">
+                                    <strong>ALERTA DE CALIDAD: LOTE PREVIO RECHAZADO SIN CORRECCIÓN</strong>
+                                    <span>
+                                        El lote anterior <strong>#{{ lote_rechazado_previo.lote }}</strong>
+                                        {% if lote_rechazado_previo.fecha %}(evaluado el {{ lote_rechazado_previo.fecha }}){% endif %}
+                                        fue dictaminado como <strong>RECHAZADO</strong>
+                                        {% if lote_rechazado_previo.descripcion and lote_rechazado_previo.descripcion != 'Rechazado' %}
+                                            &bull; Motivo: <em>"{{ lote_rechazado_previo.descripcion }}"</em>
+                                        {% endif %}
+                                        {% if lote_rechazado_previo.num_or %}&bull; OR: <strong>#{{ lote_rechazado_previo.num_or }}</strong>{% endif %}
+                                        {% if total_rechazos_pendientes > 1 %}(y {{ total_rechazos_pendientes|add:"-1" }} lote(s) más){% endif %}
+                                        y no tiene registrada acción correctiva (SCAR) ni desviación autorizada.
+                                    </span>
+                                </div>
+                            </div>
+                        {% endif %}
                     </div>
 
                     <div class="campo">
@@ -170,6 +206,7 @@
                         </button>
                     </div>
                 </div>
+                <div class="card-resizer-handle" data-resizer="0" title="↔ Arrastrar para ajustar ancho | Doble clic para restablecer"></div>
             </div>
 
             <!-- ------------------------------------------------------------
@@ -177,11 +214,13 @@
                  ------------------------------------------------------------ -->
             <div class="columna col-centro card-panel">
                 <div class="card-panel-header">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
-                        <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
-                    </svg>
-                    <span>2. PARÁMETROS Y MUESTREO C=0</span>
+                    <div class="header-titulo-icono">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+                            <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+                        </svg>
+                        <span>2. PARÁMETROS Y MUESTREO C=0</span>
+                    </div>
                 </div>
 
                 <div class="card-panel-body">
@@ -257,18 +296,24 @@
                         </div>
                     </div>
                 </div>
+                <div class="card-resizer-handle" data-resizer="1" title="↔ Arrastrar para ajustar ancho | Doble clic para restablecer"></div>
             </div>
 
             <!-- ------------------------------------------------------------
                  COLUMNA 3: CARACTERÍSTICAS A EVALUAR E IFRAMES DINÁMICOS
                  ------------------------------------------------------------ -->
-            <div class="columna col-der card-panel">
+            <div class="columna col-der card-panel" id="col-matriz-caracteristicas">
                 <div class="card-panel-header">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="9 11 12 14 22 4"></polyline>
-                        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
-                    </svg>
-                    <span>3. MATRIZ DE CARACTERÍSTICAS</span>
+                    <div class="header-titulo-icono">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="9 11 12 14 22 4"></polyline>
+                            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                        </svg>
+                        <span>3. MATRIZ DE CARACTERÍSTICAS</span>
+                    </div>
+                    <button type="button" id="btn-toggle-panel-tabla" class="btn-toggle-tabla-header" title="Abrir o cerrar tarjeta de registro de piezas">
+                        📋 Ver Registro
+                    </button>
                 </div>
 
                 <div class="card-panel-body" style="height: 100%;">
@@ -282,30 +327,43 @@
                         <div class="lista-caracteristicas" id="lista-caracteristicas">
                             {% for car in caracteristicas %}
                                 {% with car_id=car.id_caracteristica|default:car.id_parte|stringformat:"s" %}
-                                <div class="item-caracteristica {% if car_id in caracteristicas_evaluadas %}evaluada{% endif %}"
+                                <div class="item-caracteristica {% if car_id in caracteristicas_evaluadas %}evaluada{% endif %} {% if car_id in caracteristicas_con_rechazo %}con-rechazo{% endif %}"
                                      data-id="{{ car_id }}"
-                                     data-nombre="{{ car.caracteristica }}"
+                                     data-nombre="{{ car.texto_display|default:car.caracteristica }}"
+                                     data-especificacion="{{ car.texto_display|default:car.caracteristica }}"
                                      data-min="{{ car.limite_min }}"
                                      data-max="{{ car.limite_max }}"
                                      data-categoria="{{ car.categoria|upper }}"
                                      data-metodo="{{ car.met_inspeccion|default:'N/A' }}">
                                     
                                     <div class="item-top">
-                                        <strong class="item-nombre">{{ car.caracteristica }}</strong>
-                                        {% if car.categoria|upper == 'MEDIBLE' %}
-                                            <span class="categoria-badge cat-medible">📐 MEDIBLE</span>
-                                        {% else %}
-                                            <span class="categoria-badge cat-visual">👁 VISUAL</span>
-                                        {% endif %}
-                                        {% if car_id in caracteristicas_evaluadas %}
-                                            <span class="categoria-badge cat-completada" style="background-color: #dcfce7; color: #15803d;">✔ EVALUADA</span>
-                                        {% endif %}
+                                        <strong class="item-nombre">
+                                            {% if car.texto_display %}
+                                                {{ car.texto_display }}
+                                            {% elif car.categoria|upper == 'MEDIBLE' %}
+                                                {{ car.caracteristica }} +{{ car.mas|floatformat:"-6" }}{% if car.menos is not None %} -{{ car.menos|floatformat:"-6" }}{% endif %}
+                                            {% else %}
+                                                {{ car.caracteristica }}
+                                            {% endif %}
+                                        </strong>
+                                        <div class="badges-wrap" style="display: flex; gap: 6px; align-items: center;">
+                                            {% if car.categoria|upper == 'MEDIBLE' %}
+                                                <span class="categoria-badge cat-medible">📐 MEDIBLE</span>
+                                            {% else %}
+                                                <span class="categoria-badge cat-visual">👁 VISUAL</span>
+                                            {% endif %}
+                                            {% if car_id in caracteristicas_evaluadas %}
+                                                {% if car_id in caracteristicas_con_rechazo %}
+                                                    <span class="categoria-badge cat-completada badge-evaluada-rechazo">✖ EVALUADA (RECHAZO)</span>
+                                                {% else %}
+                                                    <span class="categoria-badge cat-completada badge-evaluada-ok">✔ EVALUADA</span>
+                                                {% endif %}
+                                                <button type="button" class="btn-ver-tabla-caract" data-id="{{ car_id }}" title="Ver registro individual de piezas">📋 Ver tabla</button>
+                                            {% endif %}
+                                        </div>
                                     </div>
 
                                     <div class="item-detalles">
-                                        {% if car.categoria|upper == 'MEDIBLE' %}
-                                            <span class="item-tolerancia">Tol: [-{{ car.menos|default:0 }} / +{{ car.mas|default:0 }}] &rarr; Límites: [Min: <strong>{{ car.limite_min }}</strong> / Max: <strong>{{ car.limite_max }}</strong>]</span>
-                                        {% endif %}
                                         <span class="item-metodo">Método: {{ car.met_inspeccion|default:"General" }}</span>
                                     </div>
                                 </div>
@@ -326,6 +384,53 @@
                     <!-- Contenedores de Iframes (Paneles de Medición y Visual) -->
                     <iframe id="iframe-medicion" class="iframe-panel oculto" src="about:blank"></iframe>
                     <iframe id="iframe-visual" class="iframe-panel oculto" src="about:blank"></iframe>
+
+                </div>
+                <div class="card-resizer-handle oculto" id="resizer-card-3" data-resizer="2" title="↔ Arrastrar para ajustar ancho | Doble clic para restablecer"></div>
+            </div>
+
+            <!-- ------------------------------------------------------------
+                 COLUMNA 4 / TARJETA LATERAL: REGISTRO DE PIEZAS INSPECCIONADAS
+                 (Renderizada al lado derecho del listado, con opción de abrir/cerrar)
+                 ------------------------------------------------------------ -->
+            <div class="columna col-tabla-lateral card-panel oculto" id="contenedor-tabla-piezas">
+                <div class="card-panel-header tabla-piezas-header-lateral">
+                    <div class="tabla-piezas-titulo-row">
+                        <span class="tabla-piezas-icono">📋</span>
+                        <span class="tabla-piezas-header-texto">REGISTRO DE PIEZAS</span>
+                        <span id="tabla-piezas-contador" class="badge-conteo-piezas">0 piezas</span>
+                    </div>
+                    <button type="button" id="btn-cerrar-tabla-piezas" class="btn-cerrar-tabla-piezas" title="Cerrar tarjeta de registro">
+                        ✕ Cerrar
+                    </button>
+                </div>
+
+                <div class="card-panel-body card-tabla-body">
+                    <div class="tabla-piezas-info-lateral">
+                        <h4 id="tabla-piezas-titulo" class="tabla-piezas-titulo">Piezas Evaluadas</h4>
+                        <div class="tabla-piezas-subinfo">
+                            <span id="tabla-piezas-especificacion" class="tabla-piezas-esp"></span>
+                            <span class="separador-punto">•</span>
+                            <span id="tabla-piezas-metodo" class="tabla-piezas-met"></span>
+                        </div>
+                    </div>
+
+                    <div class="tabla-piezas-scroll">
+                        <table class="tabla-piezas" id="tabla-piezas-detalle">
+                            <thead>
+                                <tr>
+                                    <th style="width: 16%;"># Pieza</th>
+                                    <th style="width: 36%;">Característica / Rango</th>
+                                    <th style="width: 20%;">Lectura</th>
+                                    <th style="width: 16%;">Veredicto</th>
+                                    <th style="width: 12%;">Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-piezas-detalle">
+                                <!-- Filas generadas dinámicamente -->
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
 
@@ -715,6 +820,52 @@
                         </div>
                     </button>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ====================================================================
+         5. VENTANA MODAL PARA CORRECCIÓN DE LECTURA POR ERROR DE DEDO
+         ==================================================================== -->
+    <div id="modal-corregir-lectura" class="modal-overlay oculto">
+        <div class="modal-dialog modal-dialog-pequeno">
+            <div class="modal-header-corregir">
+                <div class="modal-corregir-icono-wrap">✏️</div>
+                <div class="modal-corregir-titulos">
+                    <h3 class="modal-corregir-titulo">Corregir Lectura por Error de Dedo</h3>
+                    <span class="modal-corregir-sub">Modifique el valor ingresado para reevaluar la pieza.</span>
+                </div>
+            </div>
+            <div class="modal-body-corregir">
+                <div class="info-pieza-corregir">
+                    <div class="info-pieza-fila">
+                        <span class="info-lbl">Pieza:</span>
+                        <strong id="corregir-pieza-num" class="info-val">Pieza #1</strong>
+                    </div>
+                    <div class="info-pieza-fila">
+                        <span class="info-lbl">Especificación:</span>
+                        <span id="corregir-pieza-esp" class="info-val mono">---</span>
+                    </div>
+                    <div class="info-pieza-fila">
+                        <span class="info-lbl">Lectura actual:</span>
+                        <span id="corregir-pieza-previa" class="info-val valor-rechazado">---</span>
+                    </div>
+                </div>
+
+                <div class="campo-corregir-wrap" id="wrap-campo-corregir">
+                    <label for="input-nuevo-valor-corregir" id="lbl-nuevo-valor-corregir">Nuevo Valor Medido:</label>
+                    <input type="text" id="input-nuevo-valor-corregir" class="input-corregir" placeholder="Ej. 0.506" autocomplete="off">
+                    <div class="opciones-visual-corregir oculto" id="wrap-opciones-visual">
+                        <button type="button" class="btn-opcion-vis btn-vis-bueno" id="btn-vis-bueno" data-val="bueno">✔ Conforme (Bueno)</button>
+                        <button type="button" class="btn-opcion-vis btn-vis-malo" id="btn-vis-malo" data-val="malo">✖ Defecto (Malo)</button>
+                    </div>
+                </div>
+
+                <div id="alerta-error-corregir" class="alerta-error-corregir oculto"></div>
+            </div>
+            <div class="modal-footer-corregir">
+                <button type="button" id="btn-cancelar-corregir" class="btn-cancelar-corregir">Cancelar</button>
+                <button type="button" id="btn-confirmar-corregir" class="btn-confirmar-corregir">✔ Guardar y Actualizar</button>
             </div>
         </div>
     </div>

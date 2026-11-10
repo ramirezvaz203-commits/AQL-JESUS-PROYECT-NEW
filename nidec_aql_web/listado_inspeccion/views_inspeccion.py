@@ -11,7 +11,9 @@ Controla el flujo integral de la estación de auditoría física:
 =============================================================================
 """
 
+import json
 import os
+import uuid
 from datetime import datetime
 
 from django.conf import settings
@@ -165,6 +167,7 @@ def inspeccion_view(request, id_principal):
         malos_medibles_previos = item_cola.malos_medibles
         malos_visuales_previos = item_cola.malos_visuales
         caracteristicas_evaluadas = [str(x) for x in (item_cola.caracteristicas_evaluadas or [])]
+        lecturas_previas = list(item_cola.lecturas_detalle or [])
         dictamen_concluido = item_cola.dictamen_concluido
         lote_guardado = (item_cola.lote_capturado or '').strip()
         uom_guardado = (item_cola.uom_capturado or '').strip()
@@ -177,11 +180,18 @@ def inspeccion_view(request, id_principal):
         malos_medibles_previos = datos_proceso.get('malos_medibles', 0)
         malos_visuales_previos = datos_proceso.get('malos_visuales', 0)
         caracteristicas_evaluadas = [str(x) for x in datos_proceso.get('caracteristicas_evaluadas', [])]
+        lecturas_previas = list(datos_proceso.get('lecturas_detalle', []))
         dictamen_concluido = datos_proceso.get('dictamen_concluido', False)
         lote_guardado = (datos_proceso.get('lote', '') or '').strip()
         uom_guardado = (datos_proceso.get('uom', '') or '').strip()
         veredicto_previo = datos_proceso.get('veredicto', 'ACEPTADO')
         total_defectos_previo = datos_proceso.get('total_defectos', malos_medibles_previos + malos_visuales_previos)
+
+    caracteristicas_con_rechazo = [
+        str(lec.get('caracteristica_id'))
+        for lec in lecturas_previas
+        if lec.get('resultado') == 'rechazada' and lec.get('caracteristica_id')
+    ]
 
     dictamen_previo = None
     if dictamen_concluido:
@@ -226,6 +236,19 @@ def inspeccion_view(request, id_principal):
                     request.session['inspecciones_proceso'] = inspecciones
                     request.session.modified = True
 
+    # 7.2 Verificación de rechazos previos sin corrección declarada para este Número de Parte
+    rechazos_sin_correccion_qs = RegistroInspeccion.objects.filter(
+        num_parte__iexact=num_parte,
+        estado__iexact='RECHAZADO'
+    ).filter(
+        Q(num_scar__isnull=True) | Q(num_scar=0),
+        Q(num_desviacion__isnull=True) | Q(num_desviacion=0)
+    ).order_by('-fecha', '-id_registro')
+
+    tiene_rechazo_previo = rechazos_sin_correccion_qs.exists()
+    lote_rechazado_previo = rechazos_sin_correccion_qs.first() if tiene_rechazo_previo else None
+    total_rechazos_pendientes = rechazos_sin_correccion_qs.count() if tiene_rechazo_previo else 0
+
     # 8. Preparar contexto para la plantilla
     context = {
         'id_principal': id_principal,
@@ -240,6 +263,11 @@ def inspeccion_view(request, id_principal):
         'proveedor_identificado': proveedor_identificado,
         'proveedores_asociados': proveedores_asociados,
         'sin_caracteristicas': sin_caracteristicas,
+        
+        # Alerta de rechazos previos sin corrección
+        'tiene_rechazo_previo': tiene_rechazo_previo,
+        'lote_rechazado_previo': lote_rechazado_previo,
+        'total_rechazos_pendientes': total_rechazos_pendientes,
         
         # Datos AQL y Muestreo
         'aql_medible': aql_medible_nivel,
@@ -256,6 +284,9 @@ def inspeccion_view(request, id_principal):
         'lote_guardado': lote_guardado,
         'uom_guardado': uom_guardado,
         'caracteristicas_evaluadas': caracteristicas_evaluadas,
+        'caracteristicas_con_rechazo': list(set(caracteristicas_con_rechazo)),
+        'lecturas_previas': lecturas_previas,
+        'lecturas_previas_json': json.dumps(lecturas_previas),
         'dictamen_previo': dictamen_previo,
         'resultado_skiplot': resultado_skiplot
     }
@@ -266,7 +297,8 @@ def inspeccion_view(request, id_principal):
 def evaluar_medicion_ajax(request):
     """
     Recibe la medición vía AJAX, evalúa si es medible o visual,
-    compara contra tolerancias y actualiza los contadores en la sesión.
+    compara contra tolerancias, registra el detalle de la lectura para la pieza
+    y actualiza los contadores en la base de datos (ColaInspeccion) y sesión.
     """
     if request.method != 'POST':
         return JsonResponse({'status': 'error', 'message': 'Método no permitido'}, status=405)
@@ -274,6 +306,7 @@ def evaluar_medicion_ajax(request):
     caracteristica_id = request.POST.get('caracteristica_id')
     valor_capturado = request.POST.get('valor_capturado')  # Lectura del auditor o 'bueno'/'malo'
     id_principal = request.POST.get('id_principal')
+    pieza_num = request.POST.get('pieza_num')
 
     if not caracteristica_id or not str(caracteristica_id).isdigit():
         return JsonResponse({'status': 'error', 'message': 'ID de característica inválido o no proporcionado.'}, status=400)
@@ -301,20 +334,48 @@ def evaluar_medicion_ajax(request):
         if str(valor_capturado).strip().lower() == 'malo':
             resultado = "rechazada"
 
-    # 3. Actualizar contadores de componentes malos en BD (ColaInspeccion) y sesión
+    # 3. Actualizar contadores y lecturas en BD (ColaInspeccion) y sesión
     item_cola = ColaInspeccion.objects.filter(
         Q(material_id=id_principal) | Q(material_id_orig=id_principal)
     ).first()
 
-    if resultado == "rechazada":
-        if item_cola:
+    lecturas_actuales = []
+    if item_cola and item_cola.lecturas_detalle:
+        lecturas_actuales = list(item_cola.lecturas_detalle)
+    else:
+        str_id = str(id_principal)
+        sesion_proc = request.session.get('inspecciones_proceso', {}).get(str_id, {})
+        lecturas_actuales = list(sesion_proc.get('lecturas_detalle', []))
+
+    num_pieza_int = int(pieza_num) if (pieza_num and str(pieza_num).isdigit()) else (
+        len([l for l in lecturas_actuales if str(l.get('caracteristica_id')) == str(carac.id_caracteristica)]) + 1
+    )
+
+    lectura_nueva = {
+        'id': str(uuid.uuid4())[:8],
+        'pieza_num': num_pieza_int,
+        'caracteristica_id': str(carac.id_caracteristica),
+        'caracteristica_nombre': str(carac.caracteristica),
+        'especificacion': carac.texto_display,
+        'categoria': 'MEDIBLE' if es_medible else 'VISUAL',
+        'valor_capturado': str(valor_capturado).strip(),
+        'resultado': resultado,
+        'metodo': carac.met_inspeccion or 'General',
+        'hora': datetime.now().strftime('%H:%M:%S'),
+        'corregido': False
+    }
+    lecturas_actuales.append(lectura_nueva)
+
+    if item_cola:
+        item_cola.lecturas_detalle = lecturas_actuales
+        if resultado == "rechazada":
             if es_medible:
                 item_cola.malos_medibles += 1
             else:
                 item_cola.malos_visuales += 1
             item_cola.total_defectos = item_cola.malos_medibles + item_cola.malos_visuales
-            item_cola.estado = 'EN_PROCESO'
-            item_cola.save()
+        item_cola.estado = 'EN_PROCESO'
+        item_cola.save()
 
     # Soporte para sesión en caso de pruebas locales o fallback
     if 'inspecciones_proceso' not in request.session:
@@ -324,19 +385,22 @@ def evaluar_medicion_ajax(request):
     if str_id not in request.session['inspecciones_proceso']:
         request.session['inspecciones_proceso'][str_id] = {
             'malos_medibles': item_cola.malos_medibles if item_cola else 0,
-            'malos_visuales': item_cola.malos_visuales if item_cola else 0
+            'malos_visuales': item_cola.malos_visuales if item_cola else 0,
+            'lecturas_detalle': []
         }
+
+    request.session['inspecciones_proceso'][str_id]['lecturas_detalle'] = lecturas_actuales
 
     if resultado == "rechazada":
         if es_medible:
             request.session['inspecciones_proceso'][str_id]['malos_medibles'] = (
-                item_cola.malos_medibles if item_cola else request.session['inspecciones_proceso'][str_id]['malos_medibles'] + 1
+                item_cola.malos_medibles if item_cola else request.session['inspecciones_proceso'][str_id].get('malos_medibles', 0) + 1
             )
         else:
             request.session['inspecciones_proceso'][str_id]['malos_visuales'] = (
-                item_cola.malos_visuales if item_cola else request.session['inspecciones_proceso'][str_id]['malos_visuales'] + 1
+                item_cola.malos_visuales if item_cola else request.session['inspecciones_proceso'][str_id].get('malos_visuales', 0) + 1
             )
-        request.session.modified = True
+    request.session.modified = True
 
     resp_med = item_cola.malos_medibles if item_cola else request.session['inspecciones_proceso'][str_id]['malos_medibles']
     resp_vis = item_cola.malos_visuales if item_cola else request.session['inspecciones_proceso'][str_id]['malos_visuales']
@@ -346,7 +410,138 @@ def evaluar_medicion_ajax(request):
         'categoria': 'MEDIBLE' if es_medible else 'VISUAL',
         'resultado': resultado,
         'malos_medibles': resp_med,
-        'malos_visuales': resp_vis
+        'malos_visuales': resp_vis,
+        'lectura': lectura_nueva
+    })
+
+
+def corregir_lectura_ajax(request):
+    """
+    Permite corregir una lectura previa por error de dedo.
+    Reevalúa el nuevo valor contra los límites de la característica.
+    Si una lectura rechazada se convierte en aceptada, descuenta el defecto de los contadores.
+    """
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'message': 'Método no permitido'}, status=405)
+
+    id_principal = request.POST.get('id_principal')
+    caracteristica_id = request.POST.get('caracteristica_id')
+    pieza_num = request.POST.get('pieza_num')
+    lectura_id = request.POST.get('lectura_id')
+    nuevo_valor = request.POST.get('nuevo_valor', '').strip()
+
+    if not id_principal or not caracteristica_id or not nuevo_valor:
+        return JsonResponse({'status': 'error', 'message': 'Parámetros insuficientes para la corrección.'}, status=400)
+
+    carac = get_object_or_404(tblrec_caracteristicas, pk=caracteristica_id)
+    es_medible = (carac.categoria or '').strip().upper() == 'MEDIBLE'
+
+    # Evaluación del nuevo valor
+    nuevo_resultado = "aceptada"
+    if es_medible:
+        try:
+            val = float(nuevo_valor)
+            limite_min = carac.limite_min
+            limite_max = carac.limite_max
+            if not ((limite_min - 1e-9) <= val <= (limite_max + 1e-9)):
+                nuevo_resultado = "rechazada"
+        except (ValueError, TypeError):
+            return JsonResponse({'status': 'error', 'message': 'Debe ingresar un valor numérico válido.'}, status=400)
+    else:
+        if nuevo_valor.lower() == 'malo':
+            nuevo_resultado = "rechazada"
+
+    # Recuperar lecturas
+    item_cola = ColaInspeccion.objects.filter(
+        Q(material_id=id_principal) | Q(material_id_orig=id_principal)
+    ).first()
+
+    lecturas = []
+    if item_cola and item_cola.lecturas_detalle:
+        lecturas = list(item_cola.lecturas_detalle)
+    else:
+        str_id = str(id_principal)
+        sesion_proc = request.session.get('inspecciones_proceso', {}).get(str_id, {})
+        lecturas = list(sesion_proc.get('lecturas_detalle', []))
+
+    # Buscar la lectura a corregir
+    lectura_encontrada = None
+    for lec in lecturas:
+        coincide_id = lectura_id and str(lec.get('id')) == str(lectura_id)
+        coincide_pieza = pieza_num and str(lec.get('caracteristica_id')) == str(caracteristica_id) and str(lec.get('pieza_num')) == str(pieza_num)
+        if coincide_id or coincide_pieza:
+            lectura_encontrada = lec
+            break
+
+    resultado_anterior = lectura_encontrada.get('resultado') if lectura_encontrada else 'rechazada'
+
+    if lectura_encontrada:
+        lectura_encontrada['valor_capturado'] = nuevo_valor
+        lectura_encontrada['resultado'] = nuevo_resultado
+        lectura_encontrada['corregido'] = True
+        lectura_encontrada['hora_correccion'] = datetime.now().strftime('%H:%M:%S')
+
+    descontado = False
+    if resultado_anterior == 'rechazada' and nuevo_resultado == 'aceptada':
+        descontado = True
+        if item_cola:
+            if es_medible:
+                item_cola.malos_medibles = max(0, item_cola.malos_medibles - 1)
+            else:
+                item_cola.malos_visuales = max(0, item_cola.malos_visuales - 1)
+            item_cola.total_defectos = item_cola.malos_medibles + item_cola.malos_visuales
+    elif resultado_anterior == 'aceptada' and nuevo_resultado == 'rechazada':
+        if item_cola:
+            if es_medible:
+                item_cola.malos_medibles += 1
+            else:
+                item_cola.malos_visuales += 1
+            item_cola.total_defectos = item_cola.malos_medibles + item_cola.malos_visuales
+
+    if item_cola:
+        item_cola.lecturas_detalle = lecturas
+        item_cola.save()
+
+    # Actualizar sesión
+    str_id = str(id_principal)
+    if 'inspecciones_proceso' not in request.session:
+        request.session['inspecciones_proceso'] = {}
+    if str_id not in request.session['inspecciones_proceso']:
+        request.session['inspecciones_proceso'][str_id] = {}
+
+    datos_sesion = request.session['inspecciones_proceso'][str_id]
+    datos_sesion['lecturas_detalle'] = lecturas
+    if item_cola:
+        datos_sesion['malos_medibles'] = item_cola.malos_medibles
+        datos_sesion['malos_visuales'] = item_cola.malos_visuales
+        datos_sesion['total_defectos'] = item_cola.total_defectos
+    else:
+        if resultado_anterior == 'rechazada' and nuevo_resultado == 'aceptada':
+            if es_medible:
+                datos_sesion['malos_medibles'] = max(0, datos_sesion.get('malos_medibles', 0) - 1)
+            else:
+                datos_sesion['malos_visuales'] = max(0, datos_sesion.get('malos_visuales', 0) - 1)
+        elif resultado_anterior == 'aceptada' and nuevo_resultado == 'rechazada':
+            if es_medible:
+                datos_sesion['malos_medibles'] = datos_sesion.get('malos_medibles', 0) + 1
+            else:
+                datos_sesion['malos_visuales'] = datos_sesion.get('malos_visuales', 0) + 1
+        datos_sesion['total_defectos'] = datos_sesion.get('malos_medibles', 0) + datos_sesion.get('malos_visuales', 0)
+
+    request.session.modified = True
+
+    resp_med = item_cola.malos_medibles if item_cola else datos_sesion.get('malos_medibles', 0)
+    resp_vis = item_cola.malos_visuales if item_cola else datos_sesion.get('malos_visuales', 0)
+
+    return JsonResponse({
+        'status': 'success',
+        'resultado': nuevo_resultado,
+        'descontado': descontado,
+        'nuevo_valor': nuevo_valor,
+        'pieza_num': lectura_encontrada.get('pieza_num') if lectura_encontrada else pieza_num,
+        'malos_medibles': resp_med,
+        'malos_visuales': resp_vis,
+        'mensaje': 'Lectura corregida exitosamente a Conforme.' if nuevo_resultado == 'aceptada' else 'La nueva lectura sigue fuera de tolerancia.'
     })
 
 
@@ -466,6 +661,7 @@ def reiniciar_inspeccion_ajax(request):
         item_cola.malos_visuales = 0
         item_cola.total_defectos = 0
         item_cola.caracteristicas_evaluadas = []
+        item_cola.lecturas_detalle = []
         item_cola.lote_capturado = ''
         item_cola.uom_capturado = ''
         item_cola.dictamen_concluido = False
