@@ -256,6 +256,18 @@ fieldset.card-seccion {
     cursor: pointer;
 }
 
+.switch-alerta-label {
+    color: #991b1b;
+}
+
+.switch-alerta-label input[type="checkbox"] {
+    accent-color: #dc2626;
+}
+
+.switch-alerta-label:hover {
+    color: #dc2626;
+}
+
 .grid-skiplot {
     grid-template-columns: 1fr 1fr;
 }

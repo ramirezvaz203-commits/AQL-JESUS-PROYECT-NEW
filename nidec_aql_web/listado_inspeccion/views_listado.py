@@ -12,6 +12,7 @@ compartida `ColaInspeccion` para ocultarlo inmediatamente en todas las terminale
 import random
 from django.http import JsonResponse
 from django.shortcuts import render, redirect
+from django.urls import reverse
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.cache import never_cache
 from django.db.models import Case, When, Value, IntegerField, Q, Exists, OuterRef
@@ -72,14 +73,17 @@ def listado_view(request):
                 }
                 request.session.modified = True
 
+        url_prioridades = reverse('listado_inspeccion:prioridades')
+
         if request.headers.get('x-requested-with') == 'XMLHttpRequest':
             return JsonResponse({
                 'status': 'success',
                 'mensaje': 'Información guardada',
-                'item_id': str(item_id) if item_id is not None else ''
+                'item_id': str(item_id) if item_id is not None else '',
+                'redirect_url': url_prioridades,
             })
 
-        return redirect('listado_inspeccion:listado')
+        return redirect('listado_inspeccion:prioridades')
 
     # Subconsulta SQL directa para excluir materiales que ya están en la cola activa
     en_cola_subquery = ColaInspeccion.objects.filter(

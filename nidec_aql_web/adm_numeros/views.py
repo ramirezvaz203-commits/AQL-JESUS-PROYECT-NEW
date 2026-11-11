@@ -147,6 +147,7 @@ def api_get_detalles_np(request):
                 'aql_medible': '',
                 'aql_visual': '',
                 'skip_lot_habilitado': False,
+                'alerta_calidad': False,
                 'frecuencia_auditoria': 0.2000,
                 'frecuencia_auditoria_limite': 0.2000,
                 'meta_lotes_aprobados': 10,
@@ -181,6 +182,10 @@ def api_get_detalles_np(request):
 
         # Sincronización Skip-Lot ISO 2859-3 dinámica y retrocompatible
         skip_lot_habilitado = bool(partprov.skip_lot_habilitado if (partprov and partprov.skip_lot_habilitado is not None) else (partprov.skiplot_habilitado if partprov else False))
+        alerta_calidad_val = bool(
+            (partprov and bool(getattr(partprov, 'alerta_calidad', False))) or
+            (catalogo and bool(getattr(catalogo, 'alerta_calidad', False)))
+        )
         frecuencia_auditoria_val = float(partprov.frecuencia_auditoria_limite if (partprov and partprov.frecuencia_auditoria_limite is not None) else (partprov.frecuencia_auditoria if (partprov and partprov.frecuencia_auditoria is not None) else 0.2000))
         meta_lotes_aprobados_val = partprov.meta_lotes_aprobados if (partprov and partprov.meta_lotes_aprobados is not None) else (partprov.meta_lotes if (partprov and partprov.meta_lotes is not None) else 10)
         meta_piezas_acumuladas_val = partprov.meta_piezas_acumuladas if (partprov and partprov.meta_piezas_acumuladas is not None) else 100
@@ -219,6 +224,7 @@ def api_get_detalles_np(request):
             'aql_visual': aql_visual,
             # Campos dinámicos ISO 2859-3
             'skip_lot_habilitado': skip_lot_habilitado,
+            'alerta_calidad': alerta_calidad_val,
             'frecuencia_auditoria': frecuencia_auditoria_val,
             'frecuencia_auditoria_limite': frecuencia_auditoria_val,
             'meta_lotes_aprobados': meta_lotes_aprobados_val,
@@ -263,6 +269,7 @@ def api_guardar_np(request):
     aql_medible = data.get('aql_medible')
     aql_visual = data.get('aql_visual')
     skip_lot_habilitado = bool(data.get('skip_lot_habilitado', False))
+    alerta_calidad = bool(data.get('alerta_calidad', False))
     caracteristicas_lista = data.get('caracteristicas', [])
 
     if not num_parte:
@@ -298,6 +305,7 @@ def api_guardar_np(request):
             catalogo, _ = tblrec_catalogonp.objects.get_or_create(num_parte=num_parte)
             catalogo.descripcion = descripcion
             catalogo.num_eco = num_eco_val
+            catalogo.alerta_calidad = alerta_calidad
             catalogo.save()
 
             # -------------------------------------------------------------
@@ -321,6 +329,7 @@ def api_guardar_np(request):
                 partprov.skip_lot_habilitado = skip_lot_habilitado
                 partprov.lotes_saltar = lotes_saltar_val
                 partprov.estado_skiplot = estado_skiplot_val
+                partprov.alerta_calidad = alerta_calidad
 
                 partprov.save()
             else:
@@ -337,6 +346,7 @@ def api_guardar_np(request):
                     estado_skiplot=estado_skiplot_val,
                     lotes_consecutivos_aprobados=0,
                     muestras_acumuladas_visual=0,
+                    alerta_calidad=alerta_calidad,
                 )
 
             # -------------------------------------------------------------

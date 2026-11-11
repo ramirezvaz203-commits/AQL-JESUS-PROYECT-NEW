@@ -63,8 +63,8 @@
     <!-- LADO DERECHO: DETALLE -->
     <div class="columna-derecha">
         <div class="formulario-contenedor">
-            <!-- Nota: Hemos quitado el 'onsubmit' de aquí para manejarlo en el archivo JS separado -->
-            <form id="form-captura" method="POST" action="{% url 'listado_inspeccion:listado' %}">
+            <!-- Formulario de captura y confirmación de lote -->
+            <form id="form-captura" method="POST" action="{% url 'listado_inspeccion:listado' %}" data-url-prioridades="{% url 'listado_inspeccion:prioridades' %}">
                 {% csrf_token %}
                 <input type="hidden" name="item_id" value="{{ detalle.id }}">    
                 
@@ -107,24 +107,7 @@
         </div>
     </div>
 
-    <!-- 2. CUADRO DE DIÁLOGO (MODAL) OCULTO POR DEFECTO -->
-    <div id="modal-confirmacion" class="modal-fondo">
-        <div class="modal-contenido">
-            <h2 style="color: #009b4a; margin-bottom: 20px;">Información guardada</h2>
-            
-            <div class="modal-botones">
-                <!-- Usamos 'data-url' para pasar la URL de Django al JS externo -->
-                <button type="button" id="btn-quedar" class="btn-modal btn-gris" data-url="{% url 'listado_inspeccion:listado' %}">
-                    Permanecer en el Listado
-                </button>
-                
-                <!-- URL placeholder para el submodulo "Inspecciones" que aún no creas -->
-                <button type="button" id="btn-inspecciones" class="btn-modal btn-verde" data-url="{% url 'listado_inspeccion:prioridades' %}">
-                    Ir a Inspección de Materiales
-                </button>
-            </div>
-        </div>
-    </div>
+    <!-- 2. ALERTA DE CANTIDAD NO COINCIDENTE -->
     <div id="modal-alerta-cantidad" class="modal-fondo">
         <div class="modal-contenido">
             <!-- Título en rojo para llamar la atención -->

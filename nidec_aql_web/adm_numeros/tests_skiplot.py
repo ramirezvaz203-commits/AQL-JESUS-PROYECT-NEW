@@ -221,6 +221,7 @@ class ControlSkipLotNueveSalteosTests(TestCase):
             'aql_medible': 0.65,
             'aql_visual': 0.65,
             'skip_lot_habilitado': True,
+            'alerta_calidad': True,
             'caracteristicas': []
         }
 
@@ -230,13 +231,22 @@ class ControlSkipLotNueveSalteosTests(TestCase):
 
         self.partprov.refresh_from_db()
         self.assertTrue(self.partprov.skip_lot_habilitado)
+        self.assertTrue(self.partprov.alerta_calidad)
         self.assertEqual(self.partprov.lotes_saltar, 9)
+
+        self.np_test.refresh_from_db()
+        self.assertTrue(self.np_test.alerta_calidad)
 
         # Ahora deshabilitar
         payload['skip_lot_habilitado'] = False
+        payload['alerta_calidad'] = False
         req2 = self.factory.post(url, data=json.dumps(payload), content_type='application/json')
         res2 = api_guardar_np(req2)
         self.assertEqual(res2.status_code, 200)
 
         self.partprov.refresh_from_db()
         self.assertFalse(self.partprov.skip_lot_habilitado)
+        self.assertFalse(self.partprov.alerta_calidad)
+
+        self.np_test.refresh_from_db()
+        self.assertFalse(self.np_test.alerta_calidad)

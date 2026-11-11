@@ -7,36 +7,49 @@
  * - Valida que la cantidad física confirmada por el auditor coincida con la
  *   cantidad registrada en el recibo de almacén.
  * - Envía el formulario vía AJAX (`POST`) a `listado_view` para persistir el
- *   lote en `ColaInspeccion`, removiendo la fila en tiempo real del DOM.
- * - Ofrece navegación directa hacia la Cola de Prioridades o permanencia en
- *   el listado.
+ *   lote en `ColaInspeccion`.
+ * - Redirige automáticamente a la Cola de Prioridades e Inspección para evitar
+ *   que el auditor permanezca seleccionando o confirmando otros lotes.
  * =============================================================================
  */
 
 document.addEventListener('DOMContentLoaded', function() {
     const form = document.getElementById('form-captura');
-    const modal = document.getElementById('modal-confirmacion');
     const modalAlerta = document.getElementById('modal-alerta-cantidad');
     const btnCerrarAlerta = document.getElementById('btn-cerrar-alerta');
-    const btnQuedar = document.getElementById('btn-quedar');
-    const btnInspecciones = document.getElementById('btn-inspecciones');
+    const btnGuardar = form ? form.querySelector('.btn-guardar') : null;
+
+    if (!form) return;
 
     // 1. Interceptar el envío del formulario de confirmación de material
     form.addEventListener('submit', function(event) {
         event.preventDefault(); // Detiene el envío tradicional
 
-        const qtyOriginal = document.getElementById('qty_original').value;
-        const qtyCapturada = document.querySelector('[name=cantidad_auditor]').value;
+        const qtyOriginalEl = document.getElementById('qty_original');
+        const qtyOriginal = qtyOriginalEl ? qtyOriginalEl.value : '';
+        const qtyCapturadaInput = document.querySelector('[name=cantidad_auditor]');
+        const qtyCapturada = qtyCapturadaInput ? qtyCapturadaInput.value : '';
 
         // Validación: Si la cantidad capturada no coincide con la original, mostrar alerta y no enviar
         if (Number(qtyCapturada) !== Number(qtyOriginal)) {
-            modalAlerta.style.display = 'flex';
+            if (modalAlerta) {
+                modalAlerta.style.display = 'flex';
+            } else {
+                alert('Las cantidades no coinciden, por favor verifique.');
+            }
             return;
+        }
+
+        // Deshabilitar botón para prevenir envíos duplicados
+        if (btnGuardar) {
+            btnGuardar.disabled = true;
+            btnGuardar.textContent = 'Guardando...';
         }
 
         // A. Empaquetar todos los datos del formulario (fecha, cantidad, item_id y token CSRF)
         const formData = new FormData(form);
-        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+        const csrfTokenEl = document.querySelector('[name=csrfmiddlewaretoken]');
+        const csrfToken = csrfTokenEl ? csrfTokenEl.value : '';
 
         // B. Enviar los datos a Django vía AJAX sin recargar la página
         fetch(form.action, {
@@ -50,44 +63,34 @@ document.addEventListener('DOMContentLoaded', function() {
         .then(response => response.json())
         .then(data => {
             if (data.status === 'success') {
-                // Remover inmediatamente la fila del listado visual para reflejar su paso a la cola
-                const idAuditado = data.item_id || (form.querySelector('[name=item_id]') ? form.querySelector('[name=item_id]').value : '');
-                if (idAuditado) {
-                    const filaItem = document.querySelector(`.fila-item[data-id="${idAuditado}"]`);
-                    if (filaItem) {
-                        filaItem.remove();
-                    }
-                    const tbody = document.querySelector('.tabla-listado tbody');
-                    if (tbody && tbody.querySelectorAll('.fila-item').length === 0) {
-                        tbody.innerHTML = '<tr><td colspan="3" style="padding: 20px; color: #666;">No hay registros pendientes.</td></tr>';
-                    }
+                // Redirigir automáticamente a Cola de Inspección y Prioridades
+                const urlDestino = data.redirect_url || form.dataset.urlPrioridades || '/listado-inspeccion/prioridades/';
+                window.location.href = urlDestino;
+            } else {
+                alert(data.mensaje || data.message || "Hubo un error al guardar.");
+                if (btnGuardar) {
+                    btnGuardar.disabled = false;
+                    btnGuardar.textContent = 'Guardar';
                 }
-                modal.style.display = 'flex';
             }
         })
         .catch(error => {
             alert("Hubo un error al guardar.");
             console.error(error);
+            if (btnGuardar) {
+                btnGuardar.disabled = false;
+                btnGuardar.textContent = 'Guardar';
+            }
         });
     });
 
-    btnCerrarAlerta.addEventListener('click', function() {
-        modalAlerta.style.display = 'none';
-    });
+    if (btnCerrarAlerta && modalAlerta) {
+        btnCerrarAlerta.addEventListener('click', function() {
+            modalAlerta.style.display = 'none';
+        });
+    }
 
-    // 2. Acción para permanecer en el Listado de Almacén
-    btnQuedar.addEventListener('click', function() {
-        const urlListado = this.getAttribute('data-url');
-        window.location.href = urlListado;
-    });
-
-    // 3. Acción para dirigirse a la Cola de Prioridades e Inspección
-    btnInspecciones.addEventListener('click', function() {
-        const urlInspecciones = this.getAttribute('data-url');
-        window.location.href = urlInspecciones;
-    });
-
-    // 4. Si el navegador regresa mediante caché bfcache (botón Atrás), forzar recarga fresca
+    // 2. Si el navegador regresa mediante caché bfcache (botón Atrás), forzar recarga fresca
     window.addEventListener('pageshow', function(event) {
         if (event.persisted) {
             window.location.reload();

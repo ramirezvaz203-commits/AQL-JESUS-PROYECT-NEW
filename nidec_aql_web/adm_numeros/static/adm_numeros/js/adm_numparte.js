@@ -133,10 +133,14 @@ function cargarDatosNP(silencioso = false) {
                 actualizarResaltadoAql();
             }
 
-            // Sincronizar casilla Skip Lot (General y ECO)
+            // Sincronizar casilla Skip Lot y Alerta de Calidad
             const chkSkipLot = document.getElementById('skip_lot_habilitado');
             if (chkSkipLot) {
                 chkSkipLot.checked = Boolean(data.skip_lot_habilitado);
+            }
+            const chkAlerta = document.getElementById('alerta_calidad');
+            if (chkAlerta) {
+                chkAlerta.checked = Boolean(data.alerta_calidad);
             }
 
             // Sincronizar Tarjeta 4: Características
@@ -206,6 +210,9 @@ function guardarConfiguracion(event) {
     const chkSkipLot = document.getElementById('skip_lot_habilitado');
     const skipLotHabilitado = chkSkipLot ? chkSkipLot.checked : false;
 
+    const chkAlerta = document.getElementById('alerta_calidad');
+    const alertaCalidad = chkAlerta ? chkAlerta.checked : false;
+
     // Recolectar lista dinámica de características
     const caracteristicasArray = recolectarDatosTablaCaracteristicas();
 
@@ -217,6 +224,7 @@ function guardarConfiguracion(event) {
         aql_medible: aqlMedible !== '' ? parseFloat(aqlMedible) : null,
         aql_visual: aqlVisual !== '' ? parseFloat(aqlVisual) : null,
         skip_lot_habilitado: skipLotHabilitado,
+        alerta_calidad: alertaCalidad,
         // Características de calidad
         caracteristicas: caracteristicasArray
     };
@@ -771,8 +779,10 @@ function limpiarFormulario() {
     limpiarInputsSubvista('VISUAL');
     cambiarModoCaptura('TABLA');
 
-    // Restablecer Skip Lot
+    // Restablecer Skip Lot y Alerta
     toggleSkipLotCampos();
+    const chkAlerta = document.getElementById('alerta_calidad');
+    if (chkAlerta) chkAlerta.checked = false;
 
     // Restablecer AQL y tabla interactiva si el módulo está cargado
     if (typeof fijarObjetivoAql === 'function') {

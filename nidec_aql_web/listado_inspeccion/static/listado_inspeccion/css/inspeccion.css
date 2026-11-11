@@ -498,38 +498,6 @@ body {
     pointer-events: none;
 }
 
-.label-np-wrap {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-
-.tag-marca-roja-rechazo {
-    font-size: 11px;
-    font-weight: 800;
-    color: #b91c1c;
-    background: #fee2e2;
-    border: 1px solid #f87171;
-    padding: 2px 8px;
-    border-radius: 6px;
-    letter-spacing: 0.3px;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    animation: pulsoAlertaRoja 2s infinite ease-in-out;
-}
-
-@keyframes pulsoAlertaRoja {
-    0%, 100% {
-        box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.4);
-    }
-    50% {
-        box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.15);
-    }
-}
-
 .input-destacado-np {
     font-family: monospace;
     font-size: 17px;
@@ -537,61 +505,6 @@ body {
     color: var(--nidec-green-dark) !important;
     background-color: var(--nidec-green-light) !important;
     border-color: #bbf7d0 !important;
-}
-
-.input-destacado-np.input-np-alerta-rechazo {
-    border-color: #ef4444 !important;
-    background-color: #fef2f2 !important;
-    color: #991b1b !important;
-    box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2) !important;
-}
-
-.alerta-rechazo-previo-box {
-    margin-top: 8px;
-    background: #fff1f2;
-    border: 1px solid #fecdd3;
-    border-left: 4px solid #e11d48;
-    border-radius: 8px;
-    padding: 10px 14px;
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    animation: fadeInAlertaRechazo 0.3s ease-out;
-}
-
-@keyframes fadeInAlertaRechazo {
-    from {
-        opacity: 0;
-        transform: translateY(-4px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-.alerta-rechazo-icono {
-    font-size: 18px;
-    line-height: 1.2;
-}
-
-.alerta-rechazo-texto {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-}
-
-.alerta-rechazo-texto strong {
-    font-size: 12.5px;
-    font-weight: 800;
-    color: #9f1239;
-    letter-spacing: 0.2px;
-}
-
-.alerta-rechazo-texto span {
-    font-size: 12px;
-    color: #881337;
-    line-height: 1.45;
 }
 
 .input-qty-total {
@@ -2758,5 +2671,3 @@ body.dark-theme .campo-rechazo textarea {
     box-shadow: none;
     transform: none;
 }
-
-

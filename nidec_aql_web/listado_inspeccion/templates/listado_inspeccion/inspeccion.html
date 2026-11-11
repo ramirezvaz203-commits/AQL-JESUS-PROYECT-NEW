@@ -116,35 +116,8 @@
                     </div>
 
                     <div class="campo">
-                        <div class="label-np-wrap">
-                            <label>Número de Parte (Item):</label>
-                            {% if tiene_rechazo_previo %}
-                                <span class="tag-marca-roja-rechazo" title="Lote anterior #{{ lote_rechazado_previo.lote }} rechazado sin corrección declarada">
-                                    🔴 RECHAZO PREVIO SIN CORRECCIÓN
-                                </span>
-                            {% endif %}
-                        </div>
-                        <input type="text" value="{{ num_parte }}" readonly class="input-readonly input-destacado-np {% if tiene_rechazo_previo %}input-np-alerta-rechazo{% endif %}">
-                        
-                        {% if tiene_rechazo_previo %}
-                            <div class="alerta-rechazo-previo-box">
-                                <div class="alerta-rechazo-icono">⚠️</div>
-                                <div class="alerta-rechazo-texto">
-                                    <strong>ALERTA DE CALIDAD: LOTE PREVIO RECHAZADO SIN CORRECCIÓN</strong>
-                                    <span>
-                                        El lote anterior <strong>#{{ lote_rechazado_previo.lote }}</strong>
-                                        {% if lote_rechazado_previo.fecha %}(evaluado el {{ lote_rechazado_previo.fecha }}){% endif %}
-                                        fue dictaminado como <strong>RECHAZADO</strong>
-                                        {% if lote_rechazado_previo.descripcion and lote_rechazado_previo.descripcion != 'Rechazado' %}
-                                            &bull; Motivo: <em>"{{ lote_rechazado_previo.descripcion }}"</em>
-                                        {% endif %}
-                                        {% if lote_rechazado_previo.num_or %}&bull; OR: <strong>#{{ lote_rechazado_previo.num_or }}</strong>{% endif %}
-                                        {% if total_rechazos_pendientes > 1 %}(y {{ total_rechazos_pendientes|add:"-1" }} lote(s) más){% endif %}
-                                        y no tiene registrada acción correctiva (SCAR) ni desviación autorizada.
-                                    </span>
-                                </div>
-                            </div>
-                        {% endif %}
+                        <label>Número de Parte (Item):</label>
+                        <input type="text" value="{{ num_parte }}" readonly class="input-readonly input-destacado-np">
                     </div>
 
                     <div class="campo">
@@ -168,7 +141,7 @@
                                         data-muestra-med="{{ prov.muestra_medible }}"
                                         data-muestra-vis="{{ prov.muestra_visual }}"
                                         {% if proveedor_identificado and prov.proveedor == proveedor %}selected{% endif %}>
-                                    {{ prov.proveedor }} (AQL Med: {{ prov.aql_medible }} | Vis: {{ prov.aql_visual }})
+                                    {{ prov.proveedor }}
                                 </option>
                             {% endfor %}
                         </select>

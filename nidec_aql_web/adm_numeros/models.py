@@ -18,6 +18,7 @@ class tblrec_catalogonp(models.Model):
     num_parte = models.CharField(primary_key=True, max_length=50, db_column='Num_Parte')
     descripcion = models.CharField(max_length=50, db_column='Descripcion', blank=True, null=True)
     num_eco = models.IntegerField(db_column='Num_ECO', blank=True, null=True)
+    alerta_calidad = models.BooleanField(db_column='alerta_calidad', default=False, blank=True, null=True)
 
     class Meta:
         managed = False
@@ -90,6 +91,13 @@ class tblrec_partprov(models.Model):
         blank=True,
         null=True,
         help_text='Meta de piezas físicas acumuladas y aprobadas configurada para activar la fase de salteo.'
+    )
+    alerta_calidad = models.BooleanField(
+        db_column='alerta_calidad',
+        default=False,
+        blank=True,
+        null=True,
+        help_text='Casilla de Alerta de Calidad. Si está activa, muestra una marca roja de advertencia en cola de prioridades e inspección.'
     )
 
     # =========================================================================

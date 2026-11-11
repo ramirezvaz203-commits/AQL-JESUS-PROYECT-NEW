@@ -453,17 +453,20 @@ class ListadoInspeccionTestCase(TestCase):
         self.assertEqual(item_cola.lecturas_detalle[0]['valor_capturado'], '0.507')
         self.assertTrue(item_cola.lecturas_detalle[0]['corregido'])
 
-    def test_09_alerta_roja_rechazo_previo_sin_correccion(self):
+    def test_09_alerta_roja_casilla_adm_numparte(self):
         """
-        Verifica que la estación de inspección y la lista de prioridades
-        detecten y muestren la alerta roja en números de parte con lotes
-        previos rechazados que aún no tienen corrección declarada (SCAR/Desviación).
+        Verifica que la alerta roja en la estación de inspección y cola de prioridades
+        se active cuando la casilla 'alerta_calidad' esté habilitada en adm_numparte,
+        y desaparezca cuando se desactive la casilla.
         """
-        np_alerta = 'PARTE-ALERTA-RECHAZO'
-        tblrec_catalogonp.objects.get_or_create(
+        np_alerta = 'PARTE-ALERTA-CASILLA'
+        cat_obj, _ = tblrec_catalogonp.objects.get_or_create(
             num_parte=np_alerta,
-            defaults={'descripcion': 'COMPONENTE EN ALERTA DE CALIDAD'}
+            defaults={'descripcion': 'COMPONENTE EN ALERTA DE CALIDAD', 'alerta_calidad': True}
         )
+        cat_obj.alerta_calidad = True
+        cat_obj.save()
+
         mat_alerta = MaterialInspec.objects.create(
             Item=np_alerta,
             Supplier='PROVEEDOR-ALERTA',
@@ -473,39 +476,37 @@ class ListadoInspeccionTestCase(TestCase):
             DateT=timezone.now(),
             Prioridad=2
         )
-
-        # 1. Crear registro histórico previo de RECHAZADO sin corrección (num_scar=None, num_desviacion=None)
-        reg_rechazado = RegistroInspeccion.objects.create(
-            fecha='2026-11-01',
-            hora_inspeccion='10:00:00',
+        ColaInspeccion.objects.create(
+            material_id_orig=mat_alerta.id,
+            material=mat_alerta,
             num_parte=np_alerta,
-            lote='LOTE-RECHAZADO-01',
-            estado='RECHAZADO',
-            num_or=501,
-            num_scar=None,
-            num_desviacion=None,
-            descripcion='Defecto visual critico',
-            inspector='AUDITOR_TEST',
-            proveedor='PROVEEDOR-ALERTA',
-            cantidad_lote='50',
-            tipo_lote='Each'
+            estado='PENDIENTE'
         )
 
-        # 2. Consultar inspeccion_view y verificar que activa la alerta roja
-        resp = self.client.get(reverse('listado_inspeccion:inspeccion', args=[mat_alerta.id]))
-        self.assertEqual(resp.status_code, 200)
-        self.assertTrue(resp.context['tiene_rechazo_previo'])
-        self.assertEqual(resp.context['lote_rechazado_previo'].lote, 'LOTE-RECHAZADO-01')
-        self.assertContains(resp, 'RECHAZO PREVIO')
-        self.assertContains(resp, 'LOTE-RECHAZADO-01')
+        # 1. Consultar inspección y prioridades con alerta_calidad = True
+        resp_insp = self.client.get(reverse('listado_inspeccion:inspeccion', args=[mat_alerta.id]))
+        self.assertEqual(resp_insp.status_code, 200)
+        self.assertTrue(resp_insp.context['tiene_rechazo_previo'])
+        self.assertContains(resp_insp, 'pill-np-alerta')
+        self.assertContains(resp_insp, 'badge-alerta-topbar')
 
-        # 3. Declarar corrección (asignar num_scar) y verificar que se retira la alerta
-        reg_rechazado.num_scar = 9001
-        reg_rechazado.save()
+        resp_prio = self.client.get(reverse('listado_inspeccion:prioridades'))
+        self.assertEqual(resp_prio.status_code, 200)
+        self.assertContains(resp_prio, 'badge-alerta-rechazo-tabla')
 
-        resp2 = self.client.get(reverse('listado_inspeccion:inspeccion', args=[mat_alerta.id]))
-        self.assertEqual(resp2.status_code, 200)
-        self.assertFalse(resp2.context['tiene_rechazo_previo'])
+        # 2. Desactivar casilla (alerta_calidad = False) y verificar que desaparece la alerta
+        cat_obj.alerta_calidad = False
+        cat_obj.save()
+
+        resp_insp2 = self.client.get(reverse('listado_inspeccion:inspeccion', args=[mat_alerta.id]))
+        self.assertEqual(resp_insp2.status_code, 200)
+        self.assertFalse(resp_insp2.context['tiene_rechazo_previo'])
+        self.assertNotContains(resp_insp2, 'pill-np-alerta')
+        self.assertNotContains(resp_insp2, 'badge-alerta-topbar')
+
+        resp_prio2 = self.client.get(reverse('listado_inspeccion:prioridades'))
+        self.assertEqual(resp_prio2.status_code, 200)
+        self.assertNotContains(resp_prio2, 'badge-alerta-rechazo-tabla')
 
     def test_10_linea_roja_caracteristica_con_rechazos(self):
         """
@@ -579,4 +580,3 @@ class ListadoInspeccionTestCase(TestCase):
         self.assertContains(resp, 'badge-evaluada-rechazo')
         self.assertContains(resp, 'badge-evaluada-ok')
         self.assertContains(resp, 'btn-ver-tabla-caract')
-

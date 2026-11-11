@@ -6,10 +6,156 @@ vía socket TCP/IP directo a impresoras industriales Zebra.
 =============================================================================
 """
 
+import logging
+import math
+import os
 import socket
 from datetime import datetime
 from django.conf import settings
 from django.http import JsonResponse
+
+try:
+    from PIL import Image, ImageDraw, ImageFont
+    HAS_PIL = True
+except ImportError:
+    HAS_PIL = False
+
+logger = logging.getLogger(__name__)
+
+
+def obtener_fuente_calibri(tamano, bold=False):
+    """
+    Obtiene la fuente Calibri del sistema Windows si está disponible.
+    """
+    if not HAS_PIL:
+        return None
+    windir = os.environ.get('WINDIR', r'C:\Windows')
+    nombre_fuente = 'calibrib.ttf' if bold else 'calibri.ttf'
+    ruta = os.path.join(windir, 'Fonts', nombre_fuente)
+    if os.path.exists(ruta):
+        try:
+            return ImageFont.truetype(ruta, tamano)
+        except Exception:
+            pass
+    return ImageFont.load_default()
+
+
+def dibujar_texto_extendido(im, xy, text, font, escala_x=1.25, fill=0, anchor='mt'):
+    """
+    Dibuja texto aplicando escala anamórfica horizontal (estiramiento del ancho)
+    manteniendo la altura tipográfica intacta y retornando la tupla del bounding box (x0, y0, x1, y1).
+    """
+    dummy = ImageDraw.Draw(Image.new('L', (1, 1), 255))
+    bbox = dummy.textbbox((0, 0), text, font=font)
+    w = bbox[2] - bbox[0]
+    h = bbox[3] - bbox[1]
+
+    txt_im = Image.new('L', (w, h), 255)
+    d_txt = ImageDraw.Draw(txt_im)
+    d_txt.text((-bbox[0], -bbox[1]), text, font=font, fill=fill)
+
+    nuevo_w = int(w * escala_x)
+    resized = txt_im.resize((nuevo_w, h), resample=Image.Resampling.BILINEAR)
+    binarized = resized.point(lambda p: 0 if p < 160 else 255, mode='1')
+
+    pos_x = xy[0] - nuevo_w // 2 if anchor == 'mt' else xy[0]
+    pos_y = xy[1]
+
+    im.paste(binarized, (pos_x, pos_y))
+    return (pos_x, pos_y, pos_x + nuevo_w, pos_y + h)
+
+
+def generar_zpl_grafico_calibri(lote, fecha_formateada, conteo, width=900, height=592):
+    """
+    Dibuja la etiqueta FIR-004 en memoria usando la tipografía oficial Calibri (Cuerpo)
+    y retorna el comando ZPL completo con el bloque gráfico ^GFA de alta resolución (300 DPI).
+    """
+    if not HAS_PIL:
+        raise ImportError("El módulo 'Pillow' (PIL) no está instalado en el entorno de Python actual.")
+
+    im = Image.new('1', (width, height), 1)  # 1-bit monocromático (1=blanco, 0=negro)
+    d = ImageDraw.Draw(im)
+
+    font_head = obtener_fuente_calibri(65, bold=True)
+    font_sub = obtener_fuente_calibri(46, bold=True)
+    font_bold = obtener_fuente_calibri(70, bold=True)
+    font_prov_lbl = obtener_fuente_calibri(30, bold=False)
+    font_prov_val = obtener_fuente_calibri(42, bold=True)
+    font_meta = obtener_fuente_calibri(42, bold=True)
+    font_conteo = obtener_fuente_calibri(42, bold=True)
+
+    center_x = width // 2
+    # Márgenes físicos: 0.8 cm lados (94 dots), 0.85 cm arriba (100 dots), 0.52 cm abajo (61 dots) @ 300 DPI
+    margin_x = round(0.8 * 300 / 2.54)   # 94 dots (0.8 cm)
+    top_y = round(0.85 * 300 / 2.54)     # 100 dots (0.85 cm)
+    margin_left = margin_x
+    margin_right = width - margin_x
+
+    # Escala horizontal para ensanchar las letras del encabezado y aprobación (Método 1)
+    escala_ancho = 1.25
+
+    # 1. MOTORES  REYNOSA (65 pt extendido a 125% ancho)
+    bbox_mot = dibujar_texto_extendido(im, (center_x, top_y), 'MOTORES  REYNOSA', font_head, escala_x=escala_ancho, anchor='mt')
+
+    # 2. CONTROL DE CALIDAD (46 pt extendido a 125% ancho)
+    y_sub = bbox_mot[3] + 18
+    bbox_sub = dibujar_texto_extendido(im, (center_x, y_sub), 'CONTROL DE CALIDAD', font_sub, escala_x=escala_ancho, anchor='mt')
+
+    # 3. APROBADO PARA + Subrayado exacto (70 pt extendido a 125% ancho)
+    y_aprob = bbox_sub[3] + 20
+    text_aprob = 'APROBADO PARA'
+    bbox_aprob = dibujar_texto_extendido(im, (center_x, y_aprob), text_aprob, font_bold, escala_x=escala_ancho, anchor='mt')
+    d.line([(bbox_aprob[0], bbox_aprob[3] + 4), (bbox_aprob[2], bbox_aprob[3] + 4)], fill=0, width=4)
+    bottom_aprob = bbox_aprob[3] + 8
+
+    # 4. PRODUCCION + Subrayado exacto (70 pt extendido a 125% ancho)
+    y_prod = bottom_aprob + 30
+    text_prod = 'PRODUCCION'
+    bbox_prod = dibujar_texto_extendido(im, (center_x, y_prod), text_prod, font_bold, escala_x=escala_ancho, anchor='mt')
+    d.line([(bbox_prod[0], bbox_prod[3] + 4), (bbox_prod[2], bbox_prod[3] + 4)], fill=0, width=4)
+    bottom_prod = bbox_prod[3] + 8
+
+    # 5. FECHA / LOTE PROVEEDOR
+    y_prov_lbl = bottom_prod + 16
+    d.text((margin_left, y_prov_lbl), 'FECHA / LOTE PROVEEDOR', font=font_prov_lbl, fill=0)
+    bbox_prov_lbl = d.textbbox((margin_left, y_prov_lbl), 'FECHA / LOTE PROVEEDOR', font=font_prov_lbl)
+
+    y_prov_val = bbox_prov_lbl[3] + 4
+    prov_val = f'{fecha_formateada} / {lote}'
+    bbox_prov = d.textbbox((margin_left, y_prov_val), prov_val, font=font_prov_val)
+    d.text((margin_left, y_prov_val), prov_val, font=font_prov_val, fill=0)
+    d.line([(bbox_prov[0], bbox_prov[3] + 3), (bbox_prov[2] + 8, bbox_prov[3] + 3)], fill=0, width=3)
+    bottom_prov = bbox_prov[3] + 6
+
+    # 6. LOTE: {lote} y FECHA {fecha_formateada}
+    y_meta = bottom_prov + 16
+    d.text((margin_left, y_meta), f'LOTE: {lote}', font=font_meta, fill=0)
+    d.text((margin_right, y_meta), f'FECHA {fecha_formateada}', font=font_meta, fill=0, anchor='ra')
+    bbox_meta = d.textbbox((margin_left, y_meta), f'LOTE: {lote}', font=font_meta)
+
+    # 7. Línea divisoria horizontal continua
+    y_line = bbox_meta[3] + 12
+    d.line([(margin_left, y_line), (margin_right, y_line)], fill=0, width=3)
+
+    # 8. Conteo y FIR-004 (finaliza exactamente con 0.52 cm de margen inferior)
+    y_foot = y_line + 20
+    d.text((margin_left + 40, y_foot), conteo, font=font_conteo, fill=0)
+    bbox_fecha = d.textbbox((margin_right, y_meta), f'FECHA {fecha_formateada}', font=font_meta, anchor='ra')
+    center_fecha = (bbox_fecha[0] + bbox_fecha[2]) // 2
+    d.text((center_fecha, y_foot), 'FIR-004', font=font_meta, fill=0, anchor='mt')
+
+    # Conversión a formato ZPL ^GFA (Hexadecimal 1-bit)
+    bytes_per_row = math.ceil(width / 8)
+    total_bytes = bytes_per_row * height
+    raw_data = im.tobytes()
+    inverted = bytes(~b & 0xFF for b in raw_data)
+    hex_data = inverted.hex().upper()
+
+    return f"""^XA
+^PW{width}
+^LL{height}
+^FO0,0^GFA,{total_bytes},{total_bytes},{bytes_per_row},{hex_data}^FS
+^XZ"""
 
 
 def enviar_etiqueta_zebra(ip, zpl_codigo, puerto=9100):
@@ -55,10 +201,12 @@ def imprimir_etiqueta_ajax(request):
 
     ip_impresora = getattr(settings, 'IP_IMPRESORA_ZEBRA', '10.112.137.70')
     puerto_impresora = getattr(settings, 'PUERTO_IMPRESORA_ZEBRA', 9100)
-    tamano_etiqueta = getattr(settings, 'TAMANO_ETIQUETA_ZEBRA', '80x54')
+    tamano_etiqueta = getattr(settings, 'TAMANO_ETIQUETA_ZEBRA', '76x50')
 
     ahora = datetime.now()
     fecha_formateada = f"{ahora.month}/{ahora.day}/{ahora.year}"
+    prov_text = f"{fecha_formateada} / {lote}"
+    ancho_sub_prov = max(250, int(len(prov_text) * 14.2) + 8)
 
     # Generar etiquetas individuales con conteo "n  de n"
     zpl_etiquetas = []
@@ -97,13 +245,8 @@ def imprimir_etiqueta_ajax(request):
 ^FO250,352^A0N,34,30^FB465,1,0,R^FDFECHA {fecha_formateada}^FS
 ^FO250,402^A0N,34,30^FB465,1,0,R^FDFIR-004^FS
 ^XZ"""
-        else:
-            # Tamaño 80.10 mm de largo x 53.64 mm de ancho (946 x 634 dots @ 300 DPI)
-            # Estilo fiel a etiqueta física FIR-004:
-            # - Mensaje de aprobación destacado dentro de un rectángulo de borde grueso (8 dots): APROBADO PARA PRODUCCION (102x102 dots)
-            # - Encabezado MOTORES REYNOSA (76x74 dots) y CONTROL DE CALIDAD (52x48 dots)
-            # - Subrayados eliminados según solicitud
-            # - Línea divisoria y pie con fuente reducida -2 pt (44x40 dots) reposicionado más abajo: LOTE, Conteo, Fecha y FIR-004
+        elif tamano_etiqueta == '80x54':
+            # Tamaño 80.10 mm de ancho x 53.64 mm de largo (946 x 634 dots @ 300 DPI)
             zpl_individual = f"""^XA
 ^PW946
 ^LL634
@@ -117,6 +260,40 @@ def imprimir_etiqueta_ajax(request):
 ^FO45,558^A0N,44,40^FD{conteo}^FS
 ^FO400,492^A0N,44,40^FB501,1,0,R^FDFECHA {fecha_formateada}^FS
 ^FO400,558^A0N,44,40^FB501,1,0,R^FDFIR-004^FS
+^XZ"""
+        else:
+            # Tamaño 76.14 mm de ancho x 50.15 mm de largo (900 x 592 dots @ 300 DPI)
+            # Renderizado fiel con tipografía oficial Calibri (Cuerpo) vía gráficos nativos ZPL ^GFA
+            try:
+                zpl_individual = generar_zpl_grafico_calibri(lote, fecha_formateada, conteo, width=900, height=592)
+            except Exception as e:
+                # Fallback nativo ZPL en caso de excepción en renderizado gráfico
+                logger.warning(f"Fallback a ZPL nativo para etiqueta: {e}")
+                zpl_individual = f"""^XA
+^PW900
+^LL592
+
+^FO12,30^A0N,64,60^FB900,1,0,C^FDMOTORES  REYNOSA^FS
+^FO12,96^A0N,44,40^FB900,1,0,C^FDCONTROL DE CALIDAD^FS
+
+^FO12,156^A0N,76,72^FB900,1,0,C^FDAPROBADO PARA^FS
+^FO194,228^GB520,4,4^FS
+
+^FO12,242^A0N,76,72^FB900,1,0,C^FDPRODUCCION^FS
+^FO258,314^GB390,4,4^FS
+
+^FO60,350^A0N,28,26^FDFECHA / LOTE PROVEEDOR^FS
+^FO60,384^A0N,38,34^FD{prov_text}^FS
+^FO60,424^GB{ancho_sub_prov},3,3^FS
+
+^FO60,448^A0N,40,36^FDLOTE: {lote}^FS
+^FO480,448^A0N,40,36^FB360,1,0,R^FDFECHA {fecha_formateada}^FS
+
+^FO50,490^GB800,3,3^FS
+
+^FO100,510^A0N,36,32^FD{conteo}^FS
+^FO550,510^A0N,42,38^FB290,1,0,C^FDFIR-004^FS
+
 ^XZ"""
 
         zpl_etiquetas.append(zpl_individual)

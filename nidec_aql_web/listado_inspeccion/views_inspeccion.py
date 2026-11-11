@@ -236,18 +236,19 @@ def inspeccion_view(request, id_principal):
                     request.session['inspecciones_proceso'] = inspecciones
                     request.session.modified = True
 
-    # 7.2 Verificación de rechazos previos sin corrección declarada para este Número de Parte
-    rechazos_sin_correccion_qs = RegistroInspeccion.objects.filter(
+    # 7.2 Verificación de Alerta de Calidad activa configurada en adm_numparte
+    tiene_alerta_catalogo = tblrec_catalogonp.objects.filter(
         num_parte__iexact=num_parte,
-        estado__iexact='RECHAZADO'
-    ).filter(
-        Q(num_scar__isnull=True) | Q(num_scar=0),
-        Q(num_desviacion__isnull=True) | Q(num_desviacion=0)
-    ).order_by('-fecha', '-id_registro')
+        alerta_calidad=True
+    ).exists()
+    tiene_alerta_partprov = tblrec_partprov.objects.filter(
+        num_parte__num_parte__iexact=num_parte,
+        alerta_calidad=True
+    ).exists()
 
-    tiene_rechazo_previo = rechazos_sin_correccion_qs.exists()
-    lote_rechazado_previo = rechazos_sin_correccion_qs.first() if tiene_rechazo_previo else None
-    total_rechazos_pendientes = rechazos_sin_correccion_qs.count() if tiene_rechazo_previo else 0
+    tiene_rechazo_previo = bool(tiene_alerta_catalogo or tiene_alerta_partprov)
+    lote_rechazado_previo = None
+    total_rechazos_pendientes = 1 if tiene_rechazo_previo else 0
 
     # 8. Preparar contexto para la plantilla
     context = {

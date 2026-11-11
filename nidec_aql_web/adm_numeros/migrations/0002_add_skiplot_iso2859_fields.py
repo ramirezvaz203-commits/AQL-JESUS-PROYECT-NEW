@@ -18,7 +18,8 @@ class Migration(migrations.Migration):
                 CREATE TABLE IF NOT EXISTS tblrec_catalogonp (
                     Num_Parte VARCHAR(50) PRIMARY KEY,
                     Descripcion VARCHAR(50),
-                    Num_ECO INT
+                    Num_ECO INT,
+                    alerta_calidad TINYINT(1) DEFAULT 0
                 );
 
                 CREATE TABLE IF NOT EXISTS tblrec_partprov (
@@ -39,7 +40,8 @@ class Migration(migrations.Migration):
                     meta_piezas_acumuladas INT DEFAULT 100,
                     estado_skiplot VARCHAR(20) DEFAULT 'CALIFICANDO',
                     lotes_consecutivos_aprobados INT DEFAULT 0,
-                    muestras_acumuladas_visual INT DEFAULT 0
+                    muestras_acumuladas_visual INT DEFAULT 0,
+                    alerta_calidad TINYINT(1) DEFAULT 0
                 );
 
                 CREATE TABLE IF NOT EXISTS tblrec_caracteristicas (

@@ -81,30 +81,30 @@ def prioridades_asignadas_view(request):
         key=lambda x: (0 if x.get('Prioridad') == 1 else 1, x.get('DateT') or default_dt)
     )
 
-    # 3.1 Identificar números de parte con rechazos previos sin corrección declarada
+    # 3.1 Identificar números de parte con alerta de calidad activa configurada en adm_numparte
     items_unicos = {x['Item'].strip() for x in inspecciones_pendientes if x.get('Item')}
-    partes_con_rechazo = {}
+    partes_con_alerta = set()
     if items_unicos:
-        from reportes.models import RegistroInspeccion
-        from django.db.models import Q
-        rechazos_qs = RegistroInspeccion.objects.filter(
-            num_parte__in=items_unicos,
-            estado__iexact='RECHAZADO'
-        ).filter(
-            Q(num_scar__isnull=True) | Q(num_scar=0),
-            Q(num_desviacion__isnull=True) | Q(num_desviacion=0)
-        ).order_by('-fecha', '-id_registro')
-
-        for r in rechazos_qs:
-            np_key = (r.num_parte or '').strip().upper()
-            if np_key and np_key not in partes_con_rechazo:
-                partes_con_rechazo[np_key] = r
+        from adm_numeros.models import tblrec_catalogonp, tblrec_partprov
+        nps_catalogo = set(
+            tblrec_catalogonp.objects.filter(
+                num_parte__in=items_unicos,
+                alerta_calidad=True
+            ).values_list('num_parte', flat=True)
+        )
+        nps_partprov = set(
+            tblrec_partprov.objects.filter(
+                num_parte__num_parte__in=items_unicos,
+                alerta_calidad=True
+            ).values_list('num_parte__num_parte', flat=True)
+        )
+        partes_con_alerta = {str(np).strip().upper() for np in (nps_catalogo | nps_partprov)}
 
     for x in inspecciones_pendientes:
         np_item = (x.get('Item') or '').strip().upper()
-        if np_item in partes_con_rechazo:
+        if np_item in partes_con_alerta:
             x['tiene_rechazo_previo'] = True
-            x['lote_rechazado_previo'] = partes_con_rechazo[np_item]
+            x['lote_rechazado_previo'] = None
         else:
             x['tiene_rechazo_previo'] = False
             x['lote_rechazado_previo'] = None
