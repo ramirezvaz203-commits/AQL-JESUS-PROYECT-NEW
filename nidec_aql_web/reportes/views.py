@@ -12,7 +12,7 @@ from datetime import datetime
 
 from django.shortcuts import render
 from django.http import JsonResponse, HttpResponse
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_POST, require_GET
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.core.cache import cache
 from django.db.models import Q, Count
@@ -24,8 +24,8 @@ import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 
-from main.decorators import permiso_modulo_requerido
-from reportes.models import RegistroInspeccion
+from main.decorators import permiso_modulo_requerido, es_gerente_o_supervisor, requiere_gerente_o_supervisor
+from reportes.models import RegistroInspeccion, DetalleInspeccion
 from recepcion.models import HistRecibos
 from listado_inspeccion.views_impresion import imprimir_etiqueta_ajax as imprimir_etiqueta_servicio
 
@@ -308,6 +308,7 @@ def listado_registros_view(request):
     querystring_export = params_copia.urlencode()
 
     usuario_actual = obtener_usuario_actual(request)
+    puede_modificar = es_gerente_o_supervisor(request)
 
     hay_filtros_activos = bool(
         f_lote or f_parte or f_proveedor or f_inspector or f_estado or
@@ -341,6 +342,7 @@ def listado_registros_view(request):
         'querystring_sin_page': querystring_sin_page,
         'querystring_export': querystring_export,
         'usuario_actual': usuario_actual,
+        'puede_modificar': puede_modificar,
     }
 
     return render(request, 'reportes/listado_registros.html', context)
@@ -543,6 +545,8 @@ def exportar_excel_view(request):
     return response
 
 
+@login_required(login_url='main:login')
+@requiere_gerente_o_supervisor
 @require_POST
 def modificar_estado_ajax(request):
     """
@@ -683,6 +687,8 @@ def modificar_estado_ajax(request):
     })
 
 
+@login_required(login_url='main:login')
+@requiere_gerente_o_supervisor
 @require_POST
 def modificar_lote_ajax(request):
     """
@@ -800,3 +806,70 @@ def imprimir_etiqueta_reportes_ajax(request):
             pass
 
     return resp
+
+
+@login_required(login_url='main:login')
+@permiso_modulo_requerido('acceso_reportes')
+@require_GET
+def obtener_detalles_inspeccion_ajax(request):
+    """
+    Endpoint AJAX para obtener las características inspeccionadas en `tblrec_inspecciones`
+    asociadas a un `id_registro` seleccionado desde la tabla de reportes.
+    """
+    id_registro_raw = (request.GET.get('id_registro') or '').strip()
+
+    if not id_registro_raw or not id_registro_raw.isdigit():
+        return JsonResponse({
+            'status': 'error',
+            'message': 'Identificador de registro inválido o no proporcionado.'
+        }, status=400)
+
+    id_registro = int(id_registro_raw)
+    registro = RegistroInspeccion.objects.filter(pk=id_registro).first()
+    detalles_qs = DetalleInspeccion.objects.filter(id_registro=id_registro).order_by('id_inspeccion')
+
+    if not registro and not detalles_qs.exists():
+        return JsonResponse({
+            'status': 'error',
+            'message': f'No existe ningún registro de inspección con ID #{id_registro}.'
+        }, status=404)
+
+    detalles = []
+    for det in detalles_qs:
+        fecha_fmt = ''
+        if det.fecha_registro:
+            fecha_fmt = det.fecha_registro.strftime('%Y-%m-%d %H:%M')
+        elif registro and registro.fecha:
+            hora_str = registro.hora_inspeccion.strftime('%H:%M') if hasattr(registro.hora_inspeccion, 'strftime') else str(registro.hora_inspeccion or '')
+            fecha_fmt = f"{registro.fecha} {hora_str}".strip()
+
+        detalles.append({
+            'id_inspeccion': det.id_inspeccion,
+            'id_registro': det.id_registro,
+            'lote': det.lote if det.lote is not None else (registro.lote if registro else ''),
+            'num_parte': det.num_parte if det.num_parte is not None else (registro.num_parte if registro else ''),
+            'componente': det.componente,
+            'caracteristica': det.caracteristica or '',
+            'lectura': det.lectura,
+            'intervaloini': det.intervaloini,
+            'intervalofin': det.intervalofin,
+            'met_inspeccion': det.met_inspeccion or '',
+            'estado': det.estado or '',
+            'fecha_registro': fecha_fmt,
+            'inspector': det.inspector if det.inspector is not None else (registro.inspector if registro else ''),
+            'estado_registro': det.estado_registro if det.estado_registro is not None else (registro.estado if registro else ''),
+            'descripcion': det.descripcion if det.descripcion is not None else '',
+        })
+
+    return JsonResponse({
+        'status': 'success',
+        'total': len(detalles),
+        'registro': {
+            'id_registro': id_registro,
+            'lote': registro.lote if registro else (detalles[0]['lote'] if detalles else ''),
+            'num_parte': registro.num_parte if registro else (detalles[0]['num_parte'] if detalles else ''),
+            'estado': registro.estado if registro else (detalles[0]['estado_registro'] if detalles else ''),
+            'inspector': registro.inspector if registro else (detalles[0]['inspector'] if detalles else ''),
+        },
+        'detalles': detalles,
+    })

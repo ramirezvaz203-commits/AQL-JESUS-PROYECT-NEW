@@ -203,12 +203,258 @@ fieldset.card-seccion {
     margin-top: 14px;
 }
 
+/* Grid de formulario General y ECO (12 Columnas Proporcionales y Armónicas) */
 .grid-general {
-    grid-template-columns: 1fr 1fr;
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 16px 20px;
+    align-items: start;
+}
+
+/* Fila 1: NP (50%) y Proveedor (50%) */
+.grid-general .campo-np {
+    grid-column: span 6;
+}
+
+.grid-general .campo-proveedor {
+    grid-column: span 6;
+}
+
+/* Fila 2: Descripción (75%) y ECO Actual (25%) */
+.grid-general .campo-descripcion {
+    grid-column: span 9;
+}
+
+.grid-general .campo-eco {
+    grid-column: span 3;
+}
+
+/* Fila 3: Casillas / Switches de Control de Calidad (50% / 50%) */
+.grid-general .casilla-card {
+    grid-column: span 6;
 }
 
 .grid-general .full-width {
-    grid-column: span 2;
+    grid-column: span 12;
+}
+
+@media (max-width: 992px) {
+    .grid-general .campo-descripcion {
+        grid-column: span 8;
+    }
+    .grid-general .campo-eco {
+        grid-column: span 4;
+    }
+}
+
+@media (max-width: 768px) {
+    .grid-general .campo-np,
+    .grid-general .campo-proveedor,
+    .grid-general .campo-descripcion,
+    .grid-general .campo-eco,
+    .grid-general .casilla-card {
+        grid-column: span 12;
+    }
+}
+
+/* ==========================================================================
+   TARJETAS DE CASILLAS / SWITCHES INTERACTIVOS DE CALIDAD
+   ========================================================================== */
+.casilla-card {
+    background: #ffffff;
+    border: 1.5px solid var(--color-borde-suave);
+    border-radius: 8px;
+    padding: 12px 16px;
+    transition: all 0.2s ease-in-out;
+    display: flex;
+    align-items: center;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    min-height: 60px;
+    box-sizing: border-box;
+}
+
+.casilla-card:hover {
+    border-color: #cbd5e1;
+    background-color: #f8fafc;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+}
+
+.casilla-label {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    cursor: pointer;
+    user-select: none;
+    margin: 0;
+}
+
+.casilla-input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+}
+
+/* Switch Toggle Visual */
+.casilla-switch {
+    width: 44px;
+    height: 24px;
+    background-color: #cbd5e1;
+    border-radius: 24px;
+    position: relative;
+    flex-shrink: 0;
+    transition: background-color 0.25s ease, box-shadow 0.2s ease;
+}
+
+.casilla-switch::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    background-color: #ffffff;
+    border-radius: 50%;
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.casilla-input:focus-visible + .casilla-switch {
+    outline: 2px solid var(--nidec-verde);
+    outline-offset: 2px;
+}
+
+/* Estado Activo: Skip Lot (Verde Nidec) */
+.casilla-input:checked + .casilla-switch {
+    background-color: var(--nidec-verde);
+}
+
+.casilla-input:checked + .casilla-switch::after {
+    transform: translateX(20px);
+}
+
+.casilla-card.casilla-skiplot:has(.casilla-input:checked),
+.casilla-card.casilla-skiplot.activa {
+    background-color: #f4faf5;
+    border-color: var(--nidec-verde-borde);
+    box-shadow: 0 2px 8px rgba(0, 155, 74, 0.12);
+}
+
+/* Estado Activo: Alerta de Calidad (Rojo Alerta) */
+.casilla-input:checked + .casilla-switch.switch-alerta {
+    background-color: #dc2626;
+}
+
+.casilla-card.casilla-alerta:has(.casilla-input:checked),
+.casilla-card.casilla-alerta.activa {
+    background-color: #fef2f2;
+    border-color: #fca5a5;
+    box-shadow: 0 2px 8px rgba(220, 38, 38, 0.12);
+}
+
+/* Tipografía e Iconos de la Casilla */
+.casilla-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.casilla-titulo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #1e293b;
+    line-height: 1.3;
+}
+
+.casilla-skiplot .casilla-titulo {
+    color: #166534;
+}
+
+.casilla-alerta .casilla-titulo {
+    color: #991b1b;
+}
+
+.icono-casilla {
+    flex-shrink: 0;
+    color: var(--nidec-verde);
+}
+
+.punto-alerta {
+    font-size: 13px;
+    flex-shrink: 0;
+    display: inline-block;
+}
+
+.casilla-desc {
+    font-size: 11.5px;
+    color: #64748b;
+    line-height: 1.3;
+}
+
+.casilla-card.casilla-skiplot:has(.casilla-input:checked) .casilla-desc,
+.casilla-card.casilla-skiplot.activa .casilla-desc {
+    color: #15803d;
+}
+
+.casilla-card.casilla-alerta:has(.casilla-input:checked) .casilla-desc,
+.casilla-card.casilla-alerta.activa .casilla-desc {
+    color: #b91c1c;
+}
+
+/* Compatibilidad con Modo Oscuro */
+[data-theme="dark"] .casilla-card {
+    background: #1e293b;
+    border-color: #334155;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+
+[data-theme="dark"] .casilla-card:hover {
+    border-color: #475569;
+    background: #24344d;
+}
+
+[data-theme="dark"] .casilla-switch {
+    background-color: #475569;
+}
+
+[data-theme="dark"] .casilla-card.casilla-skiplot:has(.casilla-input:checked),
+[data-theme="dark"] .casilla-card.casilla-skiplot.activa {
+    background-color: rgba(0, 155, 74, 0.15);
+    border-color: rgba(34, 197, 94, 0.5);
+}
+
+[data-theme="dark"] .casilla-skiplot .casilla-titulo {
+    color: #86efac;
+}
+
+[data-theme="dark"] .casilla-card.casilla-alerta:has(.casilla-input:checked),
+[data-theme="dark"] .casilla-card.casilla-alerta.activa {
+    background-color: rgba(239, 68, 68, 0.15);
+    border-color: rgba(248, 113, 113, 0.5);
+}
+
+[data-theme="dark"] .casilla-alerta .casilla-titulo {
+    color: #fca5a5;
+}
+
+[data-theme="dark"] .casilla-desc {
+    color: #94a3b8;
+}
+
+[data-theme="dark"] .casilla-card.casilla-skiplot:has(.casilla-input:checked) .casilla-desc,
+[data-theme="dark"] .casilla-card.casilla-skiplot.activa .casilla-desc {
+    color: #bbf7d0;
+}
+
+[data-theme="dark"] .casilla-card.casilla-alerta:has(.casilla-input:checked) .casilla-desc,
+[data-theme="dark"] .casilla-card.casilla-alerta.activa .casilla-desc {
+    color: #fecaca;
 }
 
 /* NOTA: Los estilos de la Tarjeta 2 (Criterios AQL y Plan de Muestreo C=0)

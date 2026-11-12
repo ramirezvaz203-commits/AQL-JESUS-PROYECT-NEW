@@ -1328,15 +1328,36 @@ document.addEventListener('DOMContentLoaded', function () {
                 .then(resData => {
                     if (resData.status === 'success') {
                         permitirNavegacion = true; // Desactiva alerta beforeunload
-                        mostrarModalPostInspeccion(resData, dictamenData.veredicto, inputLoteVal);
+                        const currentId = hiddenIdPrincipal ? hiddenIdPrincipal.value : '';
+                        if (currentId) {
+                            sessionStorage.removeItem('skiplot_descartado_' + currentId);
+                        }
+                        const destino = resData.url_prioridades || resData.url_redireccion || '/prioridades/';
+                        window.location.href = destino;
                     } else {
                         alert("Error al guardar el cierre del lote: " + (resData.message || 'Error desconocido'));
                         btnFinal.disabled = false;
+                        btnFinal.innerHTML = `
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                                <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                                <polyline points="7 3 7 8 15 8"></polyline>
+                            </svg>
+                            Guardar Dictamen y Concluir Lote
+                        `;
                     }
                 })
                 .catch(err => {
                     alert("No se pudo guardar el registro. Intente nuevamente.");
                     btnFinal.disabled = false;
+                    btnFinal.innerHTML = `
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                            <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                            <polyline points="7 3 7 8 15 8"></polyline>
+                        </svg>
+                        Guardar Dictamen y Concluir Lote
+                    `;
                 });
         };
 
@@ -1737,7 +1758,8 @@ document.addEventListener('DOMContentLoaded', function () {
                         sessionStorage.removeItem('skiplot_descartado_' + currentId);
                     }
                     permitirNavegacion = true;
-                    mostrarModalPostInspeccion(resData, 'SKIPLOT', loteVal);
+                    const destino = resData.url_prioridades || resData.url_redireccion || '/prioridades/';
+                    window.location.href = destino;
                 })
                 .catch(err => {
                     console.error("Error en aprobación Skip-Lot:", err);
@@ -1784,111 +1806,12 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // =========================================================================
-    // MODAL DE NAVEGACIÓN POST-INSPECCIÓN (SIGUIENTE LOTE / PRIORIDADES / REPORTES)
+    // NAVEGACIÓN POST-INSPECCIÓN: REDIRECCIÓN DIRECTA A PRIORIDADES ASIGNADAS
     // =========================================================================
     function mostrarModalPostInspeccion(resData, veredictoModo, loteTexto) {
-        const modalVeredicto = document.getElementById('modal-veredicto');
-        const modalSkiplot = document.getElementById('modal-skiplot');
-        const modalPost = document.getElementById('modal-post-inspeccion');
-
-        if (modalVeredicto) modalVeredicto.classList.add('oculto');
-        if (modalSkiplot) modalSkiplot.classList.add('oculto');
-
-        if (!modalPost) {
-            window.location.href = resData.url_prioridades || resData.url_redireccion;
-            return;
-        }
-
-        const bannerEl = document.getElementById('post-inspeccion-banner');
-        const bannerIcono = document.getElementById('post-banner-icono');
-        const bannerTitulo = document.getElementById('post-banner-titulo');
-        const bannerSub = document.getElementById('post-banner-sub');
-
-        if (veredictoModo === 'RECHAZADO') {
-            if (bannerEl) bannerEl.className = 'post-inspeccion-banner post-banner-rechazado';
-            if (bannerIcono) bannerIcono.textContent = '✖';
-            if (bannerTitulo) bannerTitulo.textContent = `Lote ${loteTexto || ''} registrado como RECHAZADO`;
-            if (bannerSub) bannerSub.textContent = 'El dictamen de rechazo y métricas PPM han sido guardados en el historial.';
-        } else if (veredictoModo === 'SKIPLOT') {
-            if (bannerEl) bannerEl.className = 'post-inspeccion-banner post-banner-skiplot';
-            if (bannerIcono) bannerIcono.textContent = '⚡';
-            if (bannerTitulo) bannerTitulo.textContent = `Lote ${loteTexto || ''} liberado por Skip-Lot (ISO 2859-3)`;
-            if (bannerSub) bannerSub.textContent = 'El lote fue aprobado automáticamente a inventario disponible.';
-        } else {
-            if (bannerEl) bannerEl.className = 'post-inspeccion-banner post-banner-aceptado';
-            if (bannerIcono) bannerIcono.textContent = '✔';
-            if (bannerTitulo) bannerTitulo.textContent = `Lote ${loteTexto || ''} registrado como ACEPTADO`;
-            if (bannerSub) bannerSub.textContent = 'El dictamen de aprobación ha sido guardado exitosamente en el historial.';
-        }
-
-        const sigInfo = resData.siguiente_lote || {};
-        const haySiguiente = Boolean(resData.hay_siguiente_lote && sigInfo.hay_siguiente);
-
-        const badgeCola = document.getElementById('post-cola-badge');
-        const restantesEl = document.getElementById('post-cola-restantes');
-        const detalleColaEl = document.getElementById('post-cola-detalle');
-        const lblSigTitulo = document.getElementById('lbl-post-siguiente-titulo');
-        const lblSigSub = document.getElementById('lbl-post-siguiente-sub');
-
-        if (haySiguiente) {
-            if (badgeCola) {
-                badgeCola.textContent = sigInfo.es_urgente ? '🔥 SIGUIENTE EN COLA (URGENTE)' : '📦 SIGUIENTE EN COLA';
-                badgeCola.className = sigInfo.es_urgente ? 'post-cola-badge badge-urgente' : 'post-cola-badge';
-            }
-            if (restantesEl) {
-                restantesEl.textContent = `${sigInfo.total_restantes} lote(s) pendiente(s)`;
-            }
-            if (detalleColaEl) {
-                detalleColaEl.innerHTML = `
-                    Próximo lote listo: <strong>#${sigInfo.id_siguiente} &bull; Parte ${sigInfo.num_parte_siguiente}</strong>
-                    (Proveedor: <strong>${sigInfo.proveedor_siguiente}</strong> &bull; Cantidad: <strong>${sigInfo.cantidad_siguiente}</strong>)
-                `;
-            }
-            if (lblSigTitulo) lblSigTitulo.textContent = `Ir al Siguiente Lote a Evaluar (${sigInfo.num_parte_siguiente})`;
-            if (lblSigSub) lblSigSub.textContent = `Continuar inmediatamente con el Lote #${sigInfo.id_siguiente} en la estación de inspección`;
-        } else {
-            if (badgeCola) {
-                badgeCola.textContent = '✔ COLA COMPLETADA';
-                badgeCola.className = 'post-cola-badge badge-completada';
-            }
-            if (restantesEl) {
-                restantesEl.textContent = '0 lotes pendientes';
-            }
-            if (detalleColaEl) {
-                detalleColaEl.innerHTML = `No hay más lotes en espera de inspección en este momento. Al elegir siguiente lote se recargará <strong>Prioridades Asignadas</strong>.`;
-            }
-            if (lblSigTitulo) lblSigTitulo.textContent = 'Siguiente Lote (Cola vacía — Ir a Prioridades Asignadas)';
-            if (lblSigSub) lblSigSub.textContent = 'Ya no hay más lotes por inspeccionar; se recargará la página de Prioridades Asignadas';
-        }
-
-        const btnPostSiguiente = document.getElementById('btn-post-siguiente-lote');
-        const btnPostPrioridades = document.getElementById('btn-post-prioridades');
-        const btnPostReportes = document.getElementById('btn-post-reportes');
-
-        const urlSiguiente = resData.url_siguiente_lote || resData.url_prioridades;
-        const urlPrioridades = resData.url_prioridades || '/prioridades/';
-        const urlReportes = resData.url_reportes || resData.url_redireccion;
-
-        if (btnPostSiguiente) {
-            btnPostSiguiente.onclick = function () {
-                permitirNavegacion = true;
-                window.location.href = urlSiguiente;
-            };
-        }
-        if (btnPostPrioridades) {
-            btnPostPrioridades.onclick = function () {
-                permitirNavegacion = true;
-                window.location.href = urlPrioridades;
-            };
-        }
-        if (btnPostReportes) {
-            btnPostReportes.onclick = function () {
-                permitirNavegacion = true;
-                window.location.href = urlReportes;
-            };
-        }
-
-        modalPost.classList.remove('oculto');
+        permitirNavegacion = true;
+        const destino = (resData && (resData.url_prioridades || resData.url_redireccion)) || '/prioridades/';
+        window.location.href = destino;
     }
 
     // Inicializar resizers interactivos entre tarjetas para organización a lo ancho

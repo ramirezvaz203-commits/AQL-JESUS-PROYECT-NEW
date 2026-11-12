@@ -144,9 +144,10 @@ body {
    2. CONTENEDOR PRINCIPAL Y HERO
    ============================================================================= */
 .main-container {
-    max-width: 1560px;
+    max-width: 98.5%;
+    width: 98.5%;
     margin: 0 auto;
-    padding: 24px 28px 48px 28px;
+    padding: 20px 16px 48px 16px;
 }
 
 .page-header {
@@ -257,6 +258,12 @@ body {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
     gap: 14px 16px;
+}
+
+@media (min-width: 1350px) {
+    .filter-grid-avanzado {
+        grid-template-columns: repeat(5, 1fr);
+    }
 }
 
 .filter-group {
@@ -1640,5 +1647,168 @@ body {
 [data-theme="dark"] .input-stepper-reporte {
     background: #0f172a;
     border-color: #475569;
+    color: #f8fafc;
+}
+
+/* =============================================================================
+   SELECCIÓN DE FILA Y TABLA DE DETALLES DE INSPECCIÓN
+   ============================================================================= */
+.fila-reporte {
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.fila-reporte.fila-seleccionada {
+    background-color: #ecfdf5 !important;
+    box-shadow: inset 4px 0 0 var(--nidec-green);
+}
+
+.barra-seleccion-detalles {
+    position: sticky;
+    bottom: 16px;
+    z-index: 40;
+    margin: 16px 0 0 0;
+    padding: 12px 18px;
+    background-color: #ffffff;
+    border: 1px solid var(--nidec-green);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.seleccion-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 13.5px;
+    color: var(--text-primary);
+}
+
+.seleccion-badge {
+    background-color: var(--nidec-green-light);
+    color: var(--nidec-green-dark);
+    font-weight: 700;
+    font-family: monospace, sans-serif;
+    padding: 4px 10px;
+    border-radius: var(--radius-pill);
+}
+
+.seleccion-acciones {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.btn-ver-detalles {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: linear-gradient(135deg, var(--nidec-green) 0%, var(--nidec-green-dark) 100%);
+    color: #ffffff;
+    border: none;
+    border-radius: var(--radius-sm);
+    padding: 8px 16px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    box-shadow: 0 2px 6px rgba(0, 155, 74, 0.28);
+}
+
+.btn-ver-detalles:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(0, 155, 74, 0.36);
+}
+
+.btn-ver-detalles:disabled {
+    opacity: 0.7;
+    cursor: wait;
+}
+
+.btn-limpiar-seleccion {
+    background: transparent;
+    border: 1px solid var(--border-subtle);
+    color: var(--text-secondary);
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-sm);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.btn-limpiar-seleccion:hover {
+    background-color: #f1f5f9;
+    color: var(--text-primary);
+}
+
+.detalles-card {
+    margin-top: 22px;
+}
+
+.detalles-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.detalles-meta-resumen {
+    font-size: 13px;
+    color: var(--text-secondary);
+    font-weight: 600;
+}
+
+.btn-cerrar-detalles {
+    padding: 6px 12px !important;
+    font-size: 12.5px !important;
+}
+
+.td-centrada,
+.td-numerica {
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.td-lote-detalle {
+    font-weight: 700;
+    font-family: monospace, sans-serif;
+}
+
+.detalle-valor-vacio {
+    color: #94a3b8;
+}
+
+[data-theme="dark"] .fila-reporte.fila-seleccionada {
+    background-color: #064e3b !important;
+}
+
+[data-theme="dark"] .barra-seleccion-detalles {
+    background-color: #1e293b;
+    border-color: #10b981;
+}
+
+[data-theme="dark"] .seleccion-info,
+[data-theme="dark"] .detalles-meta-resumen {
+    color: #e2e8f0;
+}
+
+[data-theme="dark"] .seleccion-badge {
+    background-color: #064e3b;
+    color: #6ee7b7;
+}
+
+[data-theme="dark"] .btn-limpiar-seleccion {
+    border-color: #475569;
+    color: #cbd5e1;
+}
+
+[data-theme="dark"] .btn-limpiar-seleccion:hover {
+    background-color: #334155;
     color: #f8fafc;
 }

@@ -42,8 +42,9 @@ def obtener_fuente_calibri(tamano, bold=False):
 
 def dibujar_texto_extendido(im, xy, text, font, escala_x=1.25, fill=0, anchor='mt'):
     """
-    Dibuja texto aplicando escala anamórfica horizontal (estiramiento del ancho)
-    manteniendo la altura tipográfica intacta y retornando la tupla del bounding box (x0, y0, x1, y1).
+    Dibuja texto aplicando escala anamórfica horizontal (estiramiento del ancho),
+    centrando ópticamente según los píxeles reales de tinta para una simetría perfecta,
+    y retornando la tupla del bounding box (x0, y0, x1, y1) exacto de la tinta.
     """
     dummy = ImageDraw.Draw(Image.new('L', (1, 1), 255))
     bbox = dummy.textbbox((0, 0), text, font=font)
@@ -58,11 +59,20 @@ def dibujar_texto_extendido(im, xy, text, font, escala_x=1.25, fill=0, anchor='m
     resized = txt_im.resize((nuevo_w, h), resample=Image.Resampling.BILINEAR)
     binarized = resized.point(lambda p: 0 if p < 160 else 255, mode='1')
 
-    pos_x = xy[0] - nuevo_w // 2 if anchor == 'mt' else xy[0]
-    pos_y = xy[1]
-
-    im.paste(binarized, (pos_x, pos_y))
-    return (pos_x, pos_y, pos_x + nuevo_w, pos_y + h)
+    # Centrado óptico de tinta para simetría bilateral al píxel exacto
+    inv = Image.eval(binarized, lambda p: 255 if p == 0 else 0)
+    ink = inv.getbbox()
+    if ink:
+        ink_w = ink[2] - ink[0]
+        pos_x = xy[0] - ink[0] - (ink_w // 2) if anchor == 'mt' else xy[0]
+        pos_y = xy[1]
+        im.paste(binarized, (pos_x, pos_y))
+        return (pos_x + ink[0], pos_y + ink[1], pos_x + ink[2], pos_y + ink[3])
+    else:
+        pos_x = xy[0] - nuevo_w // 2 if anchor == 'mt' else xy[0]
+        pos_y = xy[1]
+        im.paste(binarized, (pos_x, pos_y))
+        return (pos_x, pos_y, pos_x + nuevo_w, pos_y + h)
 
 
 def generar_zpl_grafico_calibri(lote, fecha_formateada, conteo, width=900, height=592):
@@ -79,7 +89,7 @@ def generar_zpl_grafico_calibri(lote, fecha_formateada, conteo, width=900, heigh
     font_head = obtener_fuente_calibri(65, bold=True)
     font_sub = obtener_fuente_calibri(46, bold=True)
     font_bold = obtener_fuente_calibri(70, bold=True)
-    font_prov_lbl = obtener_fuente_calibri(30, bold=False)
+    font_prov_lbl = obtener_fuente_calibri(30, bold=True)
     font_prov_val = obtener_fuente_calibri(42, bold=True)
     font_meta = obtener_fuente_calibri(42, bold=True)
     font_conteo = obtener_fuente_calibri(42, bold=True)
@@ -87,7 +97,7 @@ def generar_zpl_grafico_calibri(lote, fecha_formateada, conteo, width=900, heigh
     center_x = width // 2
     # Márgenes físicos: 0.8 cm lados (94 dots), 0.85 cm arriba (100 dots), 0.52 cm abajo (61 dots) @ 300 DPI
     margin_x = round(0.8 * 300 / 2.54)   # 94 dots (0.8 cm)
-    top_y = round(0.85 * 300 / 2.54)     # 100 dots (0.85 cm)
+    top_y = round(0.8 * 300 / 2.54)     # 100 dots (0.85 cm)
     margin_left = margin_x
     margin_right = width - margin_x
 
@@ -138,7 +148,7 @@ def generar_zpl_grafico_calibri(lote, fecha_formateada, conteo, width=900, heigh
     d.line([(margin_left, y_line), (margin_right, y_line)], fill=0, width=3)
 
     # 8. Conteo y FIR-004 (finaliza exactamente con 0.52 cm de margen inferior)
-    y_foot = y_line + 20
+    y_foot = y_line + 30
     d.text((margin_left + 40, y_foot), conteo, font=font_conteo, fill=0)
     bbox_fecha = d.textbbox((margin_right, y_meta), f'FECHA {fecha_formateada}', font=font_meta, anchor='ra')
     center_fecha = (bbox_fecha[0] + bbox_fecha[2]) // 2

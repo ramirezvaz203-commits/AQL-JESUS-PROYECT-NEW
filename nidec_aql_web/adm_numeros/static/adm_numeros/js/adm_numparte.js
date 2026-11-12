@@ -10,6 +10,7 @@ const API_BASE = '/adm-numeros/api/';
 document.addEventListener('DOMContentLoaded', function () {
     // Inicializar componentes al cargar el DOM
     inicializarEventos();
+    inicializarCasillasCalidad();
     cargarListaNPs();
     cargarListaHerramientas();
     toggleSkipLotCampos();
@@ -142,6 +143,7 @@ function cargarDatosNP(silencioso = false) {
             if (chkAlerta) {
                 chkAlerta.checked = Boolean(data.alerta_calidad);
             }
+            actualizarEstilosCasillas();
 
             // Sincronizar Tarjeta 4: Características
             const listaCaract = data.caracteristicas || data.caracteristicas_prov || [];
@@ -670,6 +672,32 @@ function actualizarMetasUI() {}
 function actualizarBadgeEstadoUI() {}
 
 /**
+ * Inicializa listeners en las casillas interactivas de Skip Lot y Alerta de Calidad
+ */
+function inicializarCasillasCalidad() {
+    ['skip_lot_habilitado', 'alerta_calidad'].forEach(id => {
+        const input = document.getElementById(id);
+        if (!input) return;
+        input.addEventListener('change', actualizarEstilosCasillas);
+    });
+    actualizarEstilosCasillas();
+}
+
+/**
+ * Sincroniza la clase activa en las tarjetas de casillas según su estado checked
+ */
+function actualizarEstilosCasillas() {
+    ['skip_lot_habilitado', 'alerta_calidad'].forEach(id => {
+        const input = document.getElementById(id);
+        if (!input) return;
+        const card = input.closest('.casilla-card');
+        if (card) {
+            card.classList.toggle('activa', Boolean(input.checked));
+        }
+    });
+}
+
+/**
  * Carga la lista global de Números de Parte en el Datalist para autocompletado
  */
 function cargarListaNPs() {
@@ -781,8 +809,11 @@ function limpiarFormulario() {
 
     // Restablecer Skip Lot y Alerta
     toggleSkipLotCampos();
+    const chkSkipLot = document.getElementById('skip_lot_habilitado');
+    if (chkSkipLot) chkSkipLot.checked = false;
     const chkAlerta = document.getElementById('alerta_calidad');
     if (chkAlerta) chkAlerta.checked = false;
+    actualizarEstilosCasillas();
 
     // Restablecer AQL y tabla interactiva si el módulo está cargado
     if (typeof fijarObjetivoAql === 'function') {

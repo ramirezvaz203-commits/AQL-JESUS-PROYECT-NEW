@@ -117,33 +117,46 @@
                             </button>
                         </div>
                         <div class="card-body-grid grid-general">
-                            <div class="form-group">
+                            <div class="form-group campo-np">
                                 <label for="np_general">Número de Parte: <span class="requerido">*</span></label>
                                 <input type="text" id="np_general" name="num_parte" class="form-control" placeholder="Ej. X677246980000" required>
                             </div>
-                            <div class="form-group">
+                            <div class="form-group campo-proveedor">
                                 <label for="proveedor_general">Proveedor: <span class="requerido">*</span></label>
                                 <input type="text" id="proveedor_general" name="proveedor" class="form-control" placeholder="Ej. EAM IO Plant Paragould" required>
                             </div>
-                            <div class="form-group full-width">
+                            <div class="form-group campo-descripcion">
                                 <label for="descripcion">Descripción del Componente:</label>
                                 <input type="text" id="descripcion" name="descripcion" class="form-control" placeholder="Ej. ROTOR ENSAMBLADO MOTOR 1/2 HP">
                             </div>
-                            <div class="form-group">
+                            <div class="form-group campo-eco">
                                 <label for="eco">ECO Actual:</label>
                                 <input type="number" id="eco" name="eco" class="form-control" placeholder="Ej. 1234">
                             </div>
-                            <div class="form-group" style="display: flex; flex-direction: row; align-items: flex-end; gap: 20px; padding-bottom: 8px; flex-wrap: wrap;">
-                                <label class="switch-label" style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none;">
-                                    <input type="checkbox" id="skip_lot_habilitado" name="skip_lot_habilitado">
-                                    <span class="switch-texto">Habilitar inspección reducida (Skip Lot)</span>
+                            <div class="casilla-card casilla-skiplot">
+                                <label class="casilla-label" for="skip_lot_habilitado" title="Habilitar o deshabilitar regla de inspección reducida">
+                                    <input type="checkbox" id="skip_lot_habilitado" name="skip_lot_habilitado" class="casilla-input">
+                                    <span class="casilla-switch"></span>
+                                    <div class="casilla-info">
+                                        <div class="casilla-titulo">
+                                            <svg class="icono-casilla" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                                                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                                                <polyline points="9 12 11 14 15 10"></polyline>
+                                            </svg>
+                                            <span>Habilitar Skip Lot</span>
+                                        </div>
+                                    </div>
                                 </label>
-                                <label class="switch-label switch-alerta-label" style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none;" title="Activar marca de alerta roja en cola de prioridades y estación de inspección">
-                                    <input type="checkbox" id="alerta_calidad" name="alerta_calidad">
-                                    <span class="switch-texto" style="display: inline-flex; align-items: center; gap: 5px;">
-                                        <span style="font-size: 14px;">🔴</span>
-                                        <span>Alerta de Calidad / Rechazo</span>
-                                    </span>
+                            </div>
+                            <div class="casilla-card casilla-alerta">
+                                <label class="casilla-label" for="alerta_calidad" title="Activar marca de alerta roja en cola de prioridades y estación de inspección">
+                                    <input type="checkbox" id="alerta_calidad" name="alerta_calidad" class="casilla-input">
+                                    <span class="casilla-switch switch-alerta"></span>
+                                    <div class="casilla-info">
+                                        <div class="casilla-titulo">
+                                            <span class="punto-alerta">🔴</span>
+                                            <span>Alerta de Calidad</span>
+                                        </div>
                                 </label>
                             </div>
                         </div>

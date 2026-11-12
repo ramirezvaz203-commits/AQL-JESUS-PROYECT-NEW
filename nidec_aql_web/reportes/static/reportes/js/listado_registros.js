@@ -21,7 +21,8 @@ function getReportesUrls() {
     return {
         urlModificarEstado: config.urlModificarEstado || '/reportes/api/modificar-estado/',
         urlImprimirEtiqueta: config.urlImprimirEtiqueta || '/reportes/api/imprimir-etiqueta/',
-        urlModificarLote: config.urlModificarLote || '/reportes/api/modificar-lote/'
+        urlModificarLote: config.urlModificarLote || '/reportes/api/modificar-lote/',
+        urlDetallesInspeccion: config.urlDetallesInspeccion || '/reportes/api/detalles-inspeccion/'
     };
 }
 
@@ -45,6 +46,11 @@ let estadoOriginal = '';
  */
 function abrirModalModificacion(btn) {
     const modal = document.getElementById('modalModificacion');
+    if (!modal) {
+        mostrarToast('Acceso denegado: La modificación de dictámenes está restringida exclusivamente para el grupo de Gerentes y Supervisores.', 'error');
+        return;
+    }
+
     const modalIdRegistro = document.getElementById('modalIdRegistro');
     const modalSummaryId = document.getElementById('modalSummaryId');
     const modalSummaryLote = document.getElementById('modalSummaryLote');
@@ -57,8 +63,6 @@ function abrirModalModificacion(btn) {
     const modalNumOr = document.getElementById('modalNumOr');
     const modalNumScar = document.getElementById('modalNumScar');
     const modalMotivo = document.getElementById('modalMotivo');
-
-    if (!modal) return;
 
     const id = btn.getAttribute('data-id');
     const lote = btn.getAttribute('data-lote');
@@ -575,7 +579,14 @@ function solicitarConfirmacionLoteInline(input) {
     const btnConfirmarCambioLote = document.getElementById('btnConfirmarCambioLote');
 
     if (!input) return;
-    if (modalConfirmLote && modalConfirmLote.classList.contains('active')) {
+    if (!modalConfirmLote) {
+        mostrarToast('Acceso denegado: La modificación de lotes está restringida exclusivamente para el grupo de Gerentes y Supervisores.', 'error');
+        const orig = (input.getAttribute('data-original') || '').trim();
+        input.value = orig;
+        verificarCambioLoteInline(input);
+        return;
+    }
+    if (modalConfirmLote.classList.contains('active')) {
         return;
     }
 
@@ -729,9 +740,204 @@ function toggleComentarioCompleto(contenedor) {
 }
 
 // =============================================================================
+// SELECCIÓN DE FILA Y DETALLES DE CARACTERÍSTICAS INSPECCIONADAS
+// =============================================================================
+let registroSeleccionado = null;
+
+function crearCeldaDetalle(valor, extraClass) {
+    const td = document.createElement('td');
+    if (extraClass) td.className = extraClass;
+    if (valor === null || valor === undefined || valor === '') {
+        const spanVacio = document.createElement('span');
+        spanVacio.className = 'detalle-valor-vacio';
+        spanVacio.textContent = '—';
+        td.appendChild(spanVacio);
+    } else {
+        td.textContent = String(valor);
+    }
+    return td;
+}
+
+function crearCeldaEstadoDetalle(valor) {
+    const td = document.createElement('td');
+    const texto = (valor || '').trim();
+    if (!texto) {
+        const spanVacio = document.createElement('span');
+        spanVacio.className = 'detalle-valor-vacio';
+        spanVacio.textContent = '—';
+        td.appendChild(spanVacio);
+        return td;
+    }
+
+    const upper = texto.toUpperCase();
+    const badge = document.createElement('span');
+    if (upper === 'ACEPTADO' || upper === 'APROBADO' || upper === 'BUENO') {
+        badge.className = 'badge-status badge-aceptado';
+    } else if (upper === 'RECHAZADO' || upper === 'MALO') {
+        badge.className = 'badge-status badge-rechazado';
+    } else {
+        badge.className = 'badge-status badge-desconocido';
+    }
+    badge.textContent = texto;
+    td.appendChild(badge);
+    return td;
+}
+
+function seleccionarFilaReporte(fila) {
+    if (!fila) return;
+    const id = fila.getAttribute('data-id');
+    if (!id) return;
+
+    document.querySelectorAll('#tablaRegistros tbody tr.fila-seleccionada').forEach(tr => {
+        tr.classList.remove('fila-seleccionada');
+    });
+    fila.classList.add('fila-seleccionada');
+
+    const inputLote = fila.querySelector('.input-lote-inline');
+    const loteActual = inputLote ? inputLote.value.trim() : (fila.getAttribute('data-lote') || '---');
+
+    registroSeleccionado = {
+        id: id,
+        lote: loteActual || '---',
+        parte: fila.getAttribute('data-parte') || '---',
+        estado: fila.getAttribute('data-estado') || ''
+    };
+
+    const barra = document.getElementById('barraSeleccionDetalles');
+    const badgeId = document.getElementById('seleccionBadgeId');
+    const metaLote = document.getElementById('seleccionMetaLote');
+    const metaParte = document.getElementById('seleccionMetaParte');
+
+    if (badgeId) badgeId.textContent = `#${registroSeleccionado.id}`;
+    if (metaLote) metaLote.textContent = registroSeleccionado.lote;
+    if (metaParte) metaParte.textContent = registroSeleccionado.parte;
+    if (barra) barra.style.display = 'flex';
+}
+
+function limpiarSeleccionFila() {
+    registroSeleccionado = null;
+    document.querySelectorAll('#tablaRegistros tbody tr.fila-seleccionada').forEach(tr => {
+        tr.classList.remove('fila-seleccionada');
+    });
+    const barra = document.getElementById('barraSeleccionDetalles');
+    if (barra) barra.style.display = 'none';
+}
+
+function cerrarDetallesInspeccion() {
+    const seccion = document.getElementById('seccionDetallesInspeccion');
+    if (seccion) seccion.style.display = 'none';
+}
+
+function renderizarTablaDetalles(data) {
+    const seccion = document.getElementById('seccionDetallesInspeccion');
+    const tbody = document.getElementById('tbodyDetallesInspeccion');
+    const badgeReg = document.getElementById('badgeDetallesRegistro');
+    const badgeTotal = document.getElementById('badgeTotalDetalles');
+    const metaResumen = document.getElementById('detallesMetaResumen');
+
+    if (!seccion || !tbody) return;
+
+    const reg = data.registro || {};
+    const detalles = Array.isArray(data.detalles) ? data.detalles : [];
+
+    if (badgeReg) badgeReg.textContent = `Registro #${reg.id_registro || '---'}`;
+    if (badgeTotal) {
+        badgeTotal.textContent = `${detalles.length} ${detalles.length === 1 ? 'característica' : 'características'}`;
+    }
+    if (metaResumen) {
+        metaResumen.textContent = `Lote: ${reg.lote || '---'} • Parte: ${reg.num_parte || '---'}`;
+    }
+
+    tbody.innerHTML = '';
+
+    if (detalles.length === 0) {
+        const trVacio = document.createElement('tr');
+        const tdVacio = document.createElement('td');
+        tdVacio.colSpan = 15;
+        tdVacio.className = 'td-empty-state';
+        tdVacio.textContent = 'No hay características inspeccionadas registradas para este registro.';
+        trVacio.appendChild(tdVacio);
+        tbody.appendChild(trVacio);
+    } else {
+        detalles.forEach(item => {
+            const tr = document.createElement('tr');
+            tr.appendChild(crearCeldaDetalle(item.id_inspeccion, 'td-id'));
+            tr.appendChild(crearCeldaDetalle(item.id_registro, 'td-id'));
+            tr.appendChild(crearCeldaDetalle(item.lote, 'td-lote-detalle'));
+            tr.appendChild(crearCeldaDetalle(item.num_parte, 'td-parte'));
+            tr.appendChild(crearCeldaDetalle(item.componente, 'td-centrada'));
+            tr.appendChild(crearCeldaDetalle(item.caracteristica));
+            tr.appendChild(crearCeldaDetalle(item.lectura, 'td-numerica'));
+            tr.appendChild(crearCeldaDetalle(item.intervaloini, 'td-numerica'));
+            tr.appendChild(crearCeldaDetalle(item.intervalofin, 'td-numerica'));
+            tr.appendChild(crearCeldaDetalle(item.met_inspeccion));
+            tr.appendChild(crearCeldaEstadoDetalle(item.estado));
+            tr.appendChild(crearCeldaDetalle(item.fecha_registro));
+            tr.appendChild(crearCeldaDetalle(item.inspector));
+            tr.appendChild(crearCeldaEstadoDetalle(item.estado_registro));
+            tr.appendChild(crearCeldaDetalle(item.descripcion));
+            tbody.appendChild(tr);
+        });
+    }
+
+    seccion.style.display = 'block';
+    seccion.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function cargarDetallesInspeccion() {
+    if (!registroSeleccionado || !registroSeleccionado.id) {
+        mostrarToast('Seleccione primero una fila de la tabla de reportes.', 'error');
+        return;
+    }
+
+    const btn = document.getElementById('btnVerDetallesRegistro');
+    const spanTexto = btn ? btn.querySelector('span') : null;
+    if (btn) btn.disabled = true;
+    if (spanTexto) spanTexto.textContent = 'Cargando...';
+
+    const { urlDetallesInspeccion } = getReportesUrls();
+    const url = `${urlDetallesInspeccion}?id_registro=${encodeURIComponent(registroSeleccionado.id)}`;
+
+    fetch(url, {
+        method: 'GET',
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(res => res.json().then(data => ({ ok: res.ok, data })))
+    .then(({ ok, data }) => {
+        if (!ok || data.status !== 'success') {
+            mostrarToast((data && data.message) || 'No se pudieron cargar los detalles de inspección.', 'error');
+            return;
+        }
+        renderizarTablaDetalles(data);
+    })
+    .catch(err => {
+        console.error(err);
+        mostrarToast('Error de conexión al consultar las características inspeccionadas.', 'error');
+    })
+    .finally(() => {
+        if (btn) btn.disabled = false;
+        if (spanTexto) spanTexto.textContent = 'Ver detalles';
+    });
+}
+
+// =============================================================================
 // INICIALIZACIÓN Y EVENT LISTENERS GLOBALES
 // =============================================================================
 document.addEventListener('DOMContentLoaded', function () {
+    const tbodyRegistros = document.querySelector('#tablaRegistros tbody');
+    if (tbodyRegistros) {
+        tbodyRegistros.addEventListener('click', function (e) {
+            if (e.target.closest('input, button, a, select, textarea, .comentario-wrap, .lote-inline-wrap')) {
+                return;
+            }
+            const fila = e.target.closest('tr.fila-reporte');
+            if (fila) {
+                seleccionarFilaReporte(fila);
+            }
+        });
+    }
     const modal = document.getElementById('modalModificacion');
     const modalPrint = document.getElementById('modalImpresionZebra');
     const modalConfirmLote = document.getElementById('modalConfirmarLote');

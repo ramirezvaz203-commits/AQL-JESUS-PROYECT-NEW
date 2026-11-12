@@ -41,7 +41,7 @@ from listado_inspeccion.utils import (
     buscar_archivo_dibujo,
     calcular_metricas_rechazo,
 )
-from reportes.models import RegistroInspeccion
+from reportes.models import RegistroInspeccion, DetalleInspeccion
 
 
 @login_required(login_url='main:login')
@@ -806,6 +806,69 @@ def parse_int_or_none(val):
     return None
 
 
+def _persistir_detalles_inspeccion(nuevo_registro, lecturas_detalle, numero_parte):
+    """
+    Persiste las lecturas individuales de características inspeccionadas en `tblrec_inspecciones`
+    vinculadas al `id_registro` recién generado en `tblrec_registros`.
+    """
+    if not lecturas_detalle or not isinstance(lecturas_detalle, list):
+        return
+
+    caracs_map = {
+        str(c.id_caracteristica): c
+        for c in tblrec_caracteristicas.objects.filter(num_parte_id=numero_parte)
+    }
+
+    fecha_reg = timezone.now()
+    detalles_a_crear = []
+    for lec in lecturas_detalle:
+        if not isinstance(lec, dict):
+            continue
+
+        carac = caracs_map.get(str(lec.get('caracteristica_id') or ''))
+        es_medible = (lec.get('categoria') or '').strip().upper() == 'MEDIBLE'
+
+        lectura_val = None
+        if es_medible:
+            try:
+                lectura_val = float(lec.get('valor_capturado'))
+            except (TypeError, ValueError):
+                lectura_val = None
+
+        intervalo_ini = carac.limite_min if (es_medible and carac) else None
+        intervalo_fin = carac.limite_max if (es_medible and carac) else None
+
+        res_raw = (lec.get('resultado') or '').strip().lower()
+        if es_medible:
+            estado_det = 'Aceptado' if res_raw == 'aceptada' else 'Rechazado'
+        else:
+            estado_det = 'BUENO' if res_raw == 'aceptada' else 'MALO'
+
+        pieza = lec.get('pieza_num')
+        comp_val = int(pieza) if (pieza is not None and str(pieza).isdigit()) else None
+        espec = (lec.get('especificacion') or lec.get('caracteristica_nombre') or '')[:255]
+
+        detalles_a_crear.append(DetalleInspeccion(
+            id_registro=nuevo_registro.id_registro,
+            lote=nuevo_registro.lote,
+            num_parte=nuevo_registro.num_parte,
+            componente=comp_val,
+            caracteristica=espec,
+            lectura=lectura_val,
+            intervaloini=intervalo_ini,
+            intervalofin=intervalo_fin,
+            met_inspeccion=(lec.get('metodo') or (carac.met_inspeccion if carac else '') or '')[:150],
+            estado=estado_det,
+            fecha_registro=fecha_reg,
+            inspector=(nuevo_registro.inspector or '')[:100],
+            estado_registro=(nuevo_registro.estado or '')[:50],
+            descripcion=(nuevo_registro.descripcion or '')[:500] or None,
+        ))
+
+    if detalles_a_crear:
+        DetalleInspeccion.objects.bulk_create(detalles_a_crear)
+
+
 def guardar_cierre_lote_ajax(request):
     """
     Guarda el veredicto final en tblrec_registros y limpia la memoria temporal
@@ -913,6 +976,14 @@ def guardar_cierre_lote_ajax(request):
             ppms_totales=ppm_tot[:50],
         )
 
+        # Persistir lecturas por característica en tblrec_inspecciones
+        lecturas_cierre = (
+            list(item_cola.lecturas_detalle)
+            if (item_cola and item_cola.lecturas_detalle)
+            else list(datos_sesion.get('lecturas_detalle', []))
+        )
+        _persistir_detalles_inspeccion(nuevo_registro, lecturas_cierre, numero_parte_inspeccionado)
+
         # Actualización del motor dinámico Skip-Lot (ISO 2859-3)
         if partprov:
             from adm_numeros.services_skiplot import procesar_resultado_inspeccion
@@ -971,14 +1042,19 @@ def guardar_cierre_lote_ajax(request):
     elif id_principal:
         MaterialInspec.objects.filter(pk=id_principal).delete()
 
-    url_nueva_pagina = reverse('reportes:listado')
+    url_reportes = reverse('reportes:listado')
     url_prioridades = reverse('listado_inspeccion:prioridades')
     info_siguiente = obtener_siguiente_lote_cola(request, excluir_id=id_principal)
 
+    messages.success(
+        request,
+        f"Lote {lote_final} ({numero_parte_inspeccionado}) dictaminado como {nuevo_registro.estado} y guardado exitosamente."
+    )
+
     return JsonResponse({
         'status': 'success',
-        'url_redireccion': url_nueva_pagina,
-        'url_reportes': url_nueva_pagina,
+        'url_redireccion': url_prioridades,
+        'url_reportes': url_reportes,
         'url_prioridades': url_prioridades,
         'url_siguiente_lote': info_siguiente['url_siguiente'],
         'hay_siguiente_lote': info_siguiente['hay_siguiente'],

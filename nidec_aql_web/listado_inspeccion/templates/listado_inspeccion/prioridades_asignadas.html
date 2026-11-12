@@ -59,6 +59,18 @@
 
     <main class="main-container">
 
+        <!-- Mensajes del Sistema (Éxito al guardar inspección) -->
+        {% if messages %}
+        <div class="mensajes-alertas-container" style="margin-bottom: 20px;">
+            {% for message in messages %}
+            <div class="alerta-sistema alerta-{{ message.tags|default:'info' }}" style="padding: 12px 18px; border-radius: 8px; font-weight: 600; font-size: 0.95rem; margin-bottom: 8px; display: flex; align-items: center; gap: 10px; {% if message.tags == 'success' %}background: rgba(16, 185, 129, 0.15); color: #059669; border: 1px solid #10b981;{% elif message.tags == 'error' %}background: rgba(239, 68, 68, 0.15); color: #dc2626; border: 1px solid #ef4444;{% else %}background: rgba(59, 130, 246, 0.15); color: #2563eb; border: 1px solid #3b82f6;{% endif %}">
+                <span>{% if message.tags == 'success' %}✔{% elif message.tags == 'error' %}✖{% else %}ℹ{% endif %}</span>
+                <div>{{ message }}</div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
         <!-- ================================================================
              2. TARJETAS DE MÉTRICAS RÁPIDAS
              ================================================================ -->

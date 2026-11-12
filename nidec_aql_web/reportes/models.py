@@ -71,3 +71,35 @@ class RegistroInspeccion(models.Model):
 
     def __str__(self):
         return f"Inspección #{self.id_registro} - Lote {self.lote} ({self.num_parte}): {self.estado}"
+
+
+class DetalleInspeccion(models.Model):
+    """
+    Representa el detalle por característica y pieza inspeccionada de un registro
+    de inspección en `tblrec_inspecciones`.
+    """
+    id_inspeccion = models.AutoField(primary_key=True, db_column='id_inspeccion')
+    id_registro = models.IntegerField(db_column='id_registro', db_index=True)
+    lote = models.CharField(max_length=100, db_column='lote', blank=True, null=True, db_index=True)
+    num_parte = models.CharField(max_length=255, db_column='num_parte', blank=True, null=True, db_index=True)
+    componente = models.IntegerField(db_column='componente', blank=True, null=True)
+    caracteristica = models.CharField(max_length=255, db_column='caracteristica', blank=True, null=True)
+    lectura = models.FloatField(db_column='lectura', blank=True, null=True)
+    intervaloini = models.FloatField(db_column='intervaloini', blank=True, null=True)
+    intervalofin = models.FloatField(db_column='intervalofin', blank=True, null=True)
+    met_inspeccion = models.CharField(max_length=150, db_column='met_inspeccion', blank=True, null=True)
+    estado = models.CharField(max_length=50, db_column='estado', blank=True, null=True)
+    fecha_registro = models.DateTimeField(db_column='fecha_registro', blank=True, null=True)
+    inspector = models.CharField(max_length=100, db_column='inspector', blank=True, null=True)
+    estado_registro = models.CharField(max_length=50, db_column='estado_registro', blank=True, null=True)
+    descripcion = models.CharField(max_length=500, db_column='descripcion', blank=True, null=True)
+
+    class Meta:
+        managed = True
+        db_table = 'tblrec_inspecciones'
+        verbose_name = 'Detalle de Inspección'
+        verbose_name_plural = 'Detalles de Inspección'
+        ordering = ['id_inspeccion']
+
+    def __str__(self):
+        return f"Detalle #{self.id_inspeccion} (Reg #{self.id_registro}) - {self.caracteristica or ''}"

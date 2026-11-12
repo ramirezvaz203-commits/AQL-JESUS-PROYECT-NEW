@@ -24,4 +24,7 @@ urlpatterns = [
 
     # Endpoint AJAX para impresión de etiquetas Zebra FIR-004
     path('api/imprimir-etiqueta/', views.imprimir_etiqueta_reportes_ajax, name='imprimir_etiqueta'),
+
+    # Endpoint AJAX para consultar características inspeccionadas por id_registro
+    path('api/detalles-inspeccion/', views.obtener_detalles_inspeccion_ajax, name='detalles_inspeccion'),
 ]

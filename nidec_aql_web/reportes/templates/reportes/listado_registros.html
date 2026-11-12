@@ -10,10 +10,22 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- Estilos Corporativos Nidec (Unificado) -->
-    <link rel="stylesheet" href="{% static 'reportes/css/reportes.css' %}">
+    <link rel="stylesheet" href="{% static 'reportes/css/reportes.css' %}?v={% now 'U' %}">
     <!-- Modo Oscuro Global -->
     <link rel="stylesheet" href="{% static 'css/dark_mode.css' %}">
     <script src="{% static 'js/dark_mode.js' %}"></script>
+    <style>
+        .main-container {
+            max-width: 98.5% !important;
+            width: 98.5% !important;
+            padding: 20px 16px 48px 16px !important;
+        }
+        @media (min-width: 1350px) {
+            .filter-grid-avanzado {
+                grid-template-columns: repeat(5, 1fr) !important;
+            }
+        }
+    </style>
 </head>
 <body>
 
@@ -310,13 +322,20 @@
                     </thead>
                     <tbody>
                         {% for fila in registros %}
-                        <tr id="fila-{{ fila.id_registro }}">
+                        <tr id="fila-{{ fila.id_registro }}"
+                            class="fila-reporte"
+                            data-id="{{ fila.id_registro }}"
+                            data-lote="{{ fila.lote }}"
+                            data-parte="{{ fila.num_parte }}"
+                            data-estado="{{ fila.estado }}"
+                            title="Clic para seleccionar registro #{{ fila.id_registro }} y cargar Ver detalles">
                             <td class="td-id">#{{ fila.id_registro }}</td>
                             <td>
                                 <div style="font-weight: 600;">{{ fila.fecha|date:"d/m/Y"|default:fila.fecha }}</div>
                                 <div style="font-size: 11px; color: var(--text-muted);">{{ fila.hora_inspeccion|time:"H:i"|default:fila.hora_inspeccion }}</div>
                             </td>
                             <td class="td-lote">
+                                {% if puede_modificar %}
                                 <div class="lote-inline-wrap">
                                     <input type="text"
                                            class="input-lote-inline"
@@ -339,6 +358,9 @@
                                         </svg>
                                     </button>
                                 </div>
+                                {% else %}
+                                <span class="badge-lote-estatico" style="font-weight: 700; color: #1e293b;">{{ fila.lote }}</span>
+                                {% endif %}
                             </td>
                             <td class="td-parte">{{ fila.num_parte }}</td>
                             <td>{{ fila.proveedor|default:"N/A" }}</td>
@@ -423,6 +445,7 @@
                                     {% endif %}
 
                                     <!-- Ranura 2 (94px): Botón Modificar siempre en la misma coordenada horizontal -->
+                                    {% if puede_modificar %}
                                     <button type="button" 
                                             class="btn-modificar-dictamen"
                                             title="Modificar dictamen o resolver error"
@@ -443,6 +466,9 @@
                                         </svg>
                                         Modificar
                                     </button>
+                                    {% else %}
+                                    <div class="slot-accion-vacio" aria-hidden="true"></div>
+                                    {% endif %}
                                 </div>
                             </td>
                         </tr>
@@ -503,8 +529,75 @@
             </div>
         </section>
 
+        <!-- BARRA CONTEXTUAL DE SELECCIÓN DE FILA ("VER DETALLES") -->
+        <div class="barra-seleccion-detalles" id="barraSeleccionDetalles" style="display: none;" role="region" aria-label="Acciones del registro seleccionado">
+            <div class="seleccion-info">
+                <span class="seleccion-badge" id="seleccionBadgeId">#---</span>
+                <span class="seleccion-meta">
+                    Lote: <strong id="seleccionMetaLote">---</strong> &bull;
+                    Num. Parte: <strong id="seleccionMetaParte">---</strong>
+                </span>
+            </div>
+            <div class="seleccion-acciones">
+                <button type="button" class="btn-ver-detalles" id="btnVerDetallesRegistro" onclick="cargarDetallesInspeccion()">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                        <circle cx="12" cy="12" r="3"></circle>
+                    </svg>
+                    <span>Ver detalles</span>
+                </button>
+                <button type="button" class="btn-limpiar-seleccion" onclick="limpiarSeleccionFila()" title="Deseleccionar fila">&times;</button>
+            </div>
+        </div>
+
+        <!-- ================================================================
+             5B. TABLA DE DETALLES DE CARACTERÍSTICAS INSPECCIONADAS
+             ================================================================ -->
+        <section class="table-card detalles-card" id="seccionDetallesInspeccion" style="display: none;">
+            <div class="table-header-bar">
+                <div class="table-header-title">
+                    <span>Características Inspeccionadas</span>
+                    <span class="badge-total-filas" id="badgeDetallesRegistro">#---</span>
+                    <span class="badge-total-filas" id="badgeTotalDetalles">0 registros</span>
+                </div>
+                <div class="detalles-header-actions">
+                    <span class="detalles-meta-resumen" id="detallesMetaResumen"></span>
+                    <button type="button" class="btn-clear btn-cerrar-detalles" onclick="cerrarDetallesInspeccion()" title="Ocultar tabla de detalles">
+                        Cerrar
+                    </button>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="nidec-table" id="tablaDetallesInspeccion">
+                    <thead>
+                        <tr>
+                            <th>id_inspeccion</th>
+                            <th>id_registro</th>
+                            <th>lote</th>
+                            <th>num_parte</th>
+                            <th>componente</th>
+                            <th>caracteristica</th>
+                            <th>lectura</th>
+                            <th>intervaloini</th>
+                            <th>intervalofin</th>
+                            <th>met_inspeccion</th>
+                            <th>estado</th>
+                            <th>fecha_registro</th>
+                            <th>inspector</th>
+                            <th>estado</th>
+                            <th>descripcion</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbodyDetallesInspeccion">
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
     </main>
 
+    {% if puede_modificar %}
     <!-- ====================================================================
          6. MODAL INTERACTIVO: MODIFICACIÓN DE ESTADO / DICTAMEN
          ==================================================================== -->
@@ -631,6 +724,7 @@
             </div>
         </div>
     </div>
+    {% endif %}
 
     <!-- ====================================================================
          6.B. MODAL INTERACTIVO: IMPRESIÓN DE ETIQUETAS ZEBRA FIR-004
@@ -723,6 +817,7 @@
         </div>
     </div>
 
+    {% if puede_modificar %}
     <!-- ====================================================================
          6.C. MODAL DE CONFIRMACIÓN: CAMBIO RÁPIDO DE NÚMERO DE LOTE
          ==================================================================== -->
@@ -784,6 +879,7 @@
             </div>
         </div>
     </div>
+    {% endif %}
 
     <!-- CONTENEDOR DE TOASTS -->
     <div class="toast-container" id="toastContainer"></div>
@@ -796,7 +892,9 @@
         window.REPORTES_CONFIG = {
             urlModificarEstado: "{% url 'reportes:modificar_estado' %}",
             urlImprimirEtiqueta: "{% url 'reportes:imprimir_etiqueta' %}",
-            urlModificarLote: "{% url 'reportes:modificar_lote' %}"
+            urlModificarLote: "{% url 'reportes:modificar_lote' %}",
+            urlDetallesInspeccion: "{% url 'reportes:detalles_inspeccion' %}",
+            puedeModificar: {{ puede_modificar|yesno:"true,false" }}
         };
     </script>
     <script src="{% static 'reportes/js/listado_registros.js' %}"></script>
