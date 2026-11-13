@@ -809,7 +809,7 @@ def parse_int_or_none(val):
 def _persistir_detalles_inspeccion(nuevo_registro, lecturas_detalle, numero_parte):
     """
     Persiste las lecturas individuales de características inspeccionadas en `tblrec_inspecciones`
-    vinculadas al `id_registro` recién generado en `tblrec_registros`.
+    vinculadas al `id_registro` recién generado en `tblrec_registros`, incluyendo `proveedor`.
     """
     if not lecturas_detalle or not isinstance(lecturas_detalle, list):
         return
@@ -852,6 +852,7 @@ def _persistir_detalles_inspeccion(nuevo_registro, lecturas_detalle, numero_part
             id_registro=nuevo_registro.id_registro,
             lote=nuevo_registro.lote,
             num_parte=nuevo_registro.num_parte,
+            proveedor=(nuevo_registro.proveedor or '')[:150] or None,
             componente=comp_val,
             caracteristica=espec,
             lectura=lectura_val,

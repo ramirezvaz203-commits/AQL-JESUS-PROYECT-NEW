@@ -12,10 +12,13 @@ from datetime import datetime
 
 from django.shortcuts import render
 from django.http import JsonResponse, HttpResponse
+from django.conf import settings
+from django.core.mail import EmailMessage
 from django.views.decorators.http import require_POST, require_GET
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.core.cache import cache
 from django.db.models import Q, Count
+from django.db.models.functions import ExtractYear
 from django.contrib.auth.decorators import login_required
 from django.contrib.admin.models import LogEntry, CHANGE
 from django.contrib.contenttypes.models import ContentType
@@ -26,6 +29,15 @@ from openpyxl.utils import get_column_letter
 
 from main.decorators import permiso_modulo_requerido, es_gerente_o_supervisor, requiere_gerente_o_supervisor
 from reportes.models import RegistroInspeccion, DetalleInspeccion
+from reportes.fir001 import (
+    construir_cuerpo_correo_fir001,
+    extraer_datos_fir001,
+    generar_workbook_fir001,
+    nombre_archivo_fir001,
+    parsear_correos_destinatarios,
+    usuario_tiene_correo_valido,
+    workbook_to_bytes,
+)
 from recepcion.models import HistRecibos
 from listado_inspeccion.views_impresion import imprimir_etiqueta_ajax as imprimir_etiqueta_servicio
 
@@ -309,6 +321,7 @@ def listado_registros_view(request):
 
     usuario_actual = obtener_usuario_actual(request)
     puede_modificar = es_gerente_o_supervisor(request)
+    usuario_tiene_email, usuario_email = usuario_tiene_correo_valido(request.user)
 
     hay_filtros_activos = bool(
         f_lote or f_parte or f_proveedor or f_inspector or f_estado or
@@ -343,6 +356,8 @@ def listado_registros_view(request):
         'querystring_export': querystring_export,
         'usuario_actual': usuario_actual,
         'puede_modificar': puede_modificar,
+        'usuario_tiene_email': usuario_tiene_email,
+        'usuario_email': usuario_email,
     }
 
     return render(request, 'reportes/listado_registros.html', context)
@@ -808,46 +823,79 @@ def imprimir_etiqueta_reportes_ajax(request):
     return resp
 
 
-@login_required(login_url='main:login')
-@permiso_modulo_requerido('acceso_reportes')
-@require_GET
-def obtener_detalles_inspeccion_ajax(request):
+def _filtrar_detalles_caracteristicas(params):
     """
-    Endpoint AJAX para obtener las características inspeccionadas en `tblrec_inspecciones`
-    asociadas a un `id_registro` seleccionado desde la tabla de reportes.
+    Valida y aplica los filtros (`num_parte`, `mes`, `anio`) sobre DetalleInspeccion.
+    Retorna `(queryset, filtros_dict, error_message)`.
     """
-    id_registro_raw = (request.GET.get('id_registro') or '').strip()
+    num_parte = (params.get('num_parte') or '').strip()
+    mes_raw = (params.get('mes') or '').strip()
+    anio_raw = (params.get('anio') or '').strip()
 
-    if not id_registro_raw or not id_registro_raw.isdigit():
-        return JsonResponse({
-            'status': 'error',
-            'message': 'Identificador de registro inválido o no proporcionado.'
-        }, status=400)
+    mes_int = None
+    if mes_raw:
+        if not mes_raw.isdigit() or not (1 <= int(mes_raw) <= 12):
+            return None, None, 'El filtro de mes debe ser un número entre 1 y 12.'
+        mes_int = int(mes_raw)
 
-    id_registro = int(id_registro_raw)
-    registro = RegistroInspeccion.objects.filter(pk=id_registro).first()
-    detalles_qs = DetalleInspeccion.objects.filter(id_registro=id_registro).order_by('id_inspeccion')
+    anio_int = None
+    if anio_raw:
+        if not anio_raw.isdigit() or len(anio_raw) != 4:
+            return None, None, 'El filtro de año debe tener formato numérico de 4 dígitos (ej. 2026).'
+        anio_int = int(anio_raw)
 
-    if not registro and not detalles_qs.exists():
-        return JsonResponse({
-            'status': 'error',
-            'message': f'No existe ningún registro de inspección con ID #{id_registro}.'
-        }, status=404)
+    qs = DetalleInspeccion.objects.all().order_by('-fecha_registro', '-id_registro', 'id_inspeccion')
+
+    if num_parte:
+        qs = qs.filter(num_parte__iexact=num_parte)
+    if mes_int is not None:
+        qs = qs.filter(fecha_registro__month=mes_int)
+    if anio_int is not None:
+        qs = qs.filter(fecha_registro__year=anio_int)
+
+    filtros = {
+        'num_parte': num_parte,
+        'mes_int': mes_int,
+        'anio_int': anio_int,
+        'mes': str(mes_int) if mes_int is not None else '',
+        'anio': str(anio_int) if anio_int is not None else '',
+    }
+    return qs, filtros, None
+
+
+def _serializar_detalles_caracteristicas(items):
+    """
+    Serializa instancias de DetalleInspeccion aplicando respaldo de `proveedor`
+    desde `RegistroInspeccion` en lote (O(1) queries) para registros históricos.
+    """
+    ids_registros = {
+        det.id_registro for det in items
+        if det.id_registro and not (det.proveedor or '').strip()
+    }
+    registros_map = {}
+    if ids_registros:
+        for reg in RegistroInspeccion.objects.filter(id_registro__in=ids_registros).only(
+            'id_registro', 'proveedor', 'lote', 'num_parte', 'inspector', 'estado'
+        ):
+            registros_map[reg.id_registro] = reg
 
     detalles = []
-    for det in detalles_qs:
+    for det in items:
+        reg_rel = registros_map.get(det.id_registro)
+        proveedor_val = (det.proveedor or '').strip()
+        if not proveedor_val and reg_rel:
+            proveedor_val = (reg_rel.proveedor or '').strip()
+
         fecha_fmt = ''
         if det.fecha_registro:
             fecha_fmt = det.fecha_registro.strftime('%Y-%m-%d %H:%M')
-        elif registro and registro.fecha:
-            hora_str = registro.hora_inspeccion.strftime('%H:%M') if hasattr(registro.hora_inspeccion, 'strftime') else str(registro.hora_inspeccion or '')
-            fecha_fmt = f"{registro.fecha} {hora_str}".strip()
 
         detalles.append({
             'id_inspeccion': det.id_inspeccion,
             'id_registro': det.id_registro,
-            'lote': det.lote if det.lote is not None else (registro.lote if registro else ''),
-            'num_parte': det.num_parte if det.num_parte is not None else (registro.num_parte if registro else ''),
+            'lote': det.lote if det.lote is not None else '',
+            'num_parte': det.num_parte if det.num_parte is not None else '',
+            'proveedor': proveedor_val,
             'componente': det.componente,
             'caracteristica': det.caracteristica or '',
             'lectura': det.lectura,
@@ -856,20 +904,395 @@ def obtener_detalles_inspeccion_ajax(request):
             'met_inspeccion': det.met_inspeccion or '',
             'estado': det.estado or '',
             'fecha_registro': fecha_fmt,
-            'inspector': det.inspector if det.inspector is not None else (registro.inspector if registro else ''),
-            'estado_registro': det.estado_registro if det.estado_registro is not None else (registro.estado if registro else ''),
-            'descripcion': det.descripcion if det.descripcion is not None else '',
+            'inspector': det.inspector or '',
+            'estado_registro': det.estado_registro or '',
+            'descripcion': det.descripcion or '',
         })
+    return detalles
+
+
+@login_required(login_url='main:login')
+@permiso_modulo_requerido('acceso_reportes')
+@require_GET
+def detalles_caracteristicas_ajax(request):
+    """
+    Endpoint AJAX para consultar todas las características inspeccionadas en
+    `tblrec_inspecciones` para un número de parte, con filtros opcionales de
+    `num_parte`, `mes` y `anio`.
+    """
+    page_raw = request.GET.get('page', 1)
+
+    try:
+        per_page = int(request.GET.get('per_page', 100))
+    except (TypeError, ValueError):
+        per_page = 100
+    if per_page not in (25, 50, 100, 200):
+        per_page = 100
+
+    qs, filtros, error_msg = _filtrar_detalles_caracteristicas(request.GET)
+    if error_msg:
+        return JsonResponse({'status': 'error', 'message': error_msg}, status=400)
+
+    num_parte = filtros['num_parte']
+    anio_int = filtros['anio_int']
+
+    paginator = Paginator(qs, per_page)
+    try:
+        page_obj = paginator.page(page_raw)
+    except PageNotAnInteger:
+        page_obj = paginator.page(1)
+    except EmptyPage:
+        page_obj = paginator.page(paginator.num_pages)
+
+    detalles = _serializar_detalles_caracteristicas(list(page_obj.object_list))
+
+    # Opciones dinámicas para los filtros de la vista de detalles (num_parte, mes, año)
+    partes_set = {
+        p.strip() for p in DetalleInspeccion.objects.exclude(num_parte__isnull=True)
+        .exclude(num_parte='')
+        .values_list('num_parte', flat=True)
+        .distinct()
+        if p and p.strip()
+    }
+    partes_set.update(
+        p.strip() for p in RegistroInspeccion.objects.exclude(num_parte__isnull=True)
+        .exclude(num_parte='')
+        .values_list('num_parte', flat=True)
+        .distinct()
+        if p and p.strip()
+    )
+    if num_parte:
+        partes_set.add(num_parte)
+
+    anios_set = {
+        int(y) for y in DetalleInspeccion.objects.exclude(fecha_registro__isnull=True)
+        .annotate(anio=ExtractYear('fecha_registro'))
+        .values_list('anio', flat=True)
+        .distinct()
+        if y is not None
+    }
+    if anio_int is not None:
+        anios_set.add(anio_int)
+    if not anios_set:
+        anios_set.add(datetime.now().year)
 
     return JsonResponse({
         'status': 'success',
-        'total': len(detalles),
-        'registro': {
-            'id_registro': id_registro,
-            'lote': registro.lote if registro else (detalles[0]['lote'] if detalles else ''),
-            'num_parte': registro.num_parte if registro else (detalles[0]['num_parte'] if detalles else ''),
-            'estado': registro.estado if registro else (detalles[0]['estado_registro'] if detalles else ''),
-            'inspector': registro.inspector if registro else (detalles[0]['inspector'] if detalles else ''),
+        'total': paginator.count,
+        'page': page_obj.number,
+        'num_pages': paginator.num_pages,
+        'per_page': per_page,
+        'has_previous': page_obj.has_previous(),
+        'has_next': page_obj.has_next(),
+        'start_index': page_obj.start_index() if paginator.count else 0,
+        'end_index': page_obj.end_index() if paginator.count else 0,
+        'filtros': {
+            'num_parte': filtros['num_parte'],
+            'mes': filtros['mes'],
+            'anio': filtros['anio'],
+        },
+        'opciones': {
+            'num_partes': sorted(partes_set),
+            'anios': sorted(anios_set, reverse=True),
         },
         'detalles': detalles,
+    })
+
+
+@login_required(login_url='main:login')
+@permiso_modulo_requerido('acceso_reportes')
+@require_GET
+def exportar_detalles_excel_view(request):
+    """
+    Genera un archivo Excel (.xlsx) corporativo con las características inspeccionadas
+    en `tblrec_inspecciones` filtradas por `num_parte`, `mes` y `anio`, incluyendo
+    la columna `proveedor`.
+    """
+    qs, filtros, error_msg = _filtrar_detalles_caracteristicas(request.GET)
+    if error_msg:
+        return HttpResponse(error_msg, status=400)
+
+    items_export = _serializar_detalles_caracteristicas(list(qs[:10000]))
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Detalle Caracteristicas"
+    ws.views.sheetView[0].showGridLines = True
+
+    color_verde_nidec = "009B4A"
+    color_verde_suave = "DCFCE7"
+    color_rojo_suave = "FEE2E2"
+    color_gris_borde = "CBD5E1"
+
+    font_titulo = Font(name="Calibri", size=14, bold=True, color=color_verde_nidec)
+    font_subtitulo = Font(name="Calibri", size=10, italic=True, color="475569")
+    font_header = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
+    font_data = Font(name="Calibri", size=10, color="0F172A")
+    font_aceptado = Font(name="Calibri", size=10, bold=True, color="166534")
+    font_rechazado = Font(name="Calibri", size=10, bold=True, color="991B1B")
+
+    fill_header = PatternFill(start_color=color_verde_nidec, end_color=color_verde_nidec, fill_type="solid")
+    fill_aceptado = PatternFill(start_color=color_verde_suave, end_color=color_verde_suave, fill_type="solid")
+    fill_rechazado = PatternFill(start_color=color_rojo_suave, end_color=color_rojo_suave, fill_type="solid")
+    fill_zebra = PatternFill(start_color="F8FAFC", end_color="F8FAFC", fill_type="solid")
+
+    borde_fino = Border(
+        left=Side(style='thin', color=color_gris_borde),
+        right=Side(style='thin', color=color_gris_borde),
+        top=Side(style='thin', color=color_gris_borde),
+        bottom=Side(style='thin', color=color_gris_borde),
+    )
+
+    align_center = Alignment(horizontal="center", vertical="center")
+    align_left = Alignment(horizontal="left", vertical="center")
+    align_right = Alignment(horizontal="right", vertical="center")
+
+    ws.merge_cells("A1:P1")
+    ws["A1"] = "NIDEC MOTORES REYNOSA • REPORTE DE CARACTERÍSTICAS INSPECCIONADAS"
+    ws["A1"].font = font_titulo
+    ws["A1"].alignment = align_left
+
+    parte_label = filtros['num_parte'] or "Todos"
+    mes_label = filtros['mes'] or "Todos"
+    anio_label = filtros['anio'] or "Todos"
+    fecha_reporte = datetime.now().strftime("%d/%m/%Y %H:%M")
+    usuario_rep = obtener_usuario_actual(request)
+
+    ws.merge_cells("A2:P2")
+    ws["A2"] = (
+        f"Num. Parte: {parte_label} | Mes: {mes_label} | Año: {anio_label} | "
+        f"Generado el {fecha_reporte} por {usuario_rep} | Total registros: {len(items_export)}"
+    )
+    ws["A2"].font = font_subtitulo
+    ws["A2"].alignment = align_left
+
+    encabezados = [
+        "id_inspeccion",
+        "id_registro",
+        "lote",
+        "num_parte",
+        "proveedor",
+        "componente",
+        "caracteristica",
+        "lectura",
+        "intervaloini",
+        "intervalofin",
+        "met_inspeccion",
+        "estado",
+        "fecha_registro",
+        "inspector",
+        "estado_registro",
+        "descripcion",
+    ]
+
+    fila_header = 4
+    ws.row_dimensions[fila_header].height = 24
+    for col_idx, col_name in enumerate(encabezados, start=1):
+        cell = ws.cell(row=fila_header, column=col_idx, value=col_name)
+        cell.font = font_header
+        cell.fill = fill_header
+        cell.alignment = align_center
+        cell.border = borde_fino
+
+    fila_actual = 5
+    for d in items_export:
+        ws.row_dimensions[fila_actual].height = 20
+        valores_fila = [
+            d['id_inspeccion'],
+            d['id_registro'],
+            d['lote'],
+            d['num_parte'],
+            d['proveedor'] or "N/A",
+            d['componente'],
+            d['caracteristica'],
+            d['lectura'],
+            d['intervaloini'],
+            d['intervalofin'],
+            d['met_inspeccion'],
+            d['estado'],
+            d['fecha_registro'],
+            d['inspector'],
+            d['estado_registro'],
+            d['descripcion'],
+        ]
+
+        es_par = (fila_actual % 2 == 0)
+        for col_idx, val in enumerate(valores_fila, start=1):
+            cell = ws.cell(row=fila_actual, column=col_idx, value=val)
+            cell.font = font_data
+            cell.border = borde_fino
+            if es_par:
+                cell.fill = fill_zebra
+
+            if col_idx in (1, 2, 3, 6, 12, 13, 15):
+                cell.alignment = align_center
+            elif col_idx in (8, 9, 10):
+                cell.alignment = align_right
+            else:
+                cell.alignment = align_left
+
+            if col_idx in (12, 15):
+                estado_str = str(val or "").strip().upper()
+                if estado_str in ("ACEPTADO", "APROBADO", "BUENO"):
+                    cell.font = font_aceptado
+                    cell.fill = fill_aceptado
+                elif estado_str in ("RECHAZADO", "MALO"):
+                    cell.font = font_rechazado
+                    cell.fill = fill_rechazado
+
+        fila_actual += 1
+
+    for col in ws.columns:
+        max_len = 0
+        col_letter = get_column_letter(col[0].column)
+        for cell in col:
+            if cell.row in (1, 2):
+                continue
+            v = str(cell.value if cell.value is not None else '')
+            if len(v) > max_len:
+                max_len = len(v)
+        ws.column_dimensions[col_letter].width = max(max_len + 3, 12)
+
+    parte_slug = re.sub(r'[^A-Za-z0-9_-]+', '_', filtros['num_parte']) if filtros['num_parte'] else 'Todos'
+    nombre_archivo = f"Reporte_Caracteristicas_{parte_slug}_{datetime.now().strftime('%Y%m%d_%H%M')}.xlsx"
+    response = HttpResponse(
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
+    response['Content-Disposition'] = f'attachment; filename="{nombre_archivo}"'
+    wb.save(response)
+    return response
+
+
+def _registrar_auditoria_fir001(request, datos, accion_msg):
+    """Registra en django_admin_log las acciones ejecutadas sobre FIR-001 cuando existe el registro."""
+    if not getattr(request.user, 'is_authenticated', False):
+        return
+    id_reg = parse_int_or_none(datos.get('id_registro'))
+    if not id_reg:
+        return
+    try:
+        registro = RegistroInspeccion.objects.filter(pk=id_reg).first()
+        if not registro:
+            return
+        ct = ContentType.objects.get_for_model(registro)
+        LogEntry.objects.create(
+            user_id=request.user.id,
+            content_type_id=ct.pk,
+            object_id=str(registro.pk),
+            object_repr=f"Lote {registro.lote} (Parte {registro.num_parte})",
+            action_flag=CHANGE,
+            change_message=accion_msg[:500],
+        )
+    except Exception:
+        pass
+
+
+@login_required(login_url='main:login')
+@permiso_modulo_requerido('acceso_reportes')
+@require_POST
+def generar_excel_fir001_view(request):
+    """
+    Genera y descarga el archivo Excel (.xlsx) del formato FIR-001
+    ("RECHAZADO NO USAR") con la información capturada en el modal.
+    """
+    datos = extraer_datos_fir001(request.POST)
+    wb = generar_workbook_fir001(datos)
+    nombre_archivo = nombre_archivo_fir001(datos)
+
+    _registrar_auditoria_fir001(
+        request,
+        datos,
+        f"Generación de formato Excel FIR-001 (Folio #{datos['folio'] or 'S/N'}) por {obtener_usuario_actual(request)}."
+    )
+
+    response = HttpResponse(
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
+    response['Content-Disposition'] = f'attachment; filename="{nombre_archivo}"'
+    wb.save(response)
+    return response
+
+
+@login_required(login_url='main:login')
+@permiso_modulo_requerido('acceso_reportes')
+@require_POST
+def enviar_correo_fir001_ajax(request):
+    """
+    Envía por correo electrónico el resumen FIR-001 y el archivo Excel (.xlsx)
+    adjunto a los departamentos indicados. Exclusivo para usuarios que tengan
+    un correo electrónico registrado y válido en el sistema.
+    """
+    es_valido, email_remitente = usuario_tiene_correo_valido(request.user)
+    if not es_valido:
+        return JsonResponse({
+            'status': 'error',
+            'message': 'Acceso denegado: Su cuenta no tiene un correo electrónico registrado y válido en el sistema para enviar información a departamentos.'
+        }, status=403)
+
+    destinatarios_raw = request.POST.get('destinatarios', '')
+    correos_validos, correos_invalidos = parsear_correos_destinatarios(destinatarios_raw)
+
+    if correos_invalidos:
+        return JsonResponse({
+            'status': 'error',
+            'message': f'Se detectaron correos inválidos: {", ".join(correos_invalidos)}'
+        }, status=400)
+
+    if not correos_validos:
+        return JsonResponse({
+            'status': 'error',
+            'message': 'Debe agregar al menos un correo electrónico válido de departamento.'
+        }, status=400)
+
+    datos = extraer_datos_fir001(request.POST)
+    mensaje_adicional = (request.POST.get('mensaje_correo', '') or '').strip()[:1000]
+    wb = generar_workbook_fir001(datos)
+    xlsx_bytes = workbook_to_bytes(wb)
+    nombre_archivo = nombre_archivo_fir001(datos)
+
+    usuario_nombre = obtener_usuario_actual(request)
+    asunto = (
+        f"[FIR-001 RECHAZADO] Parte {datos['num_parte'] or 'N/A'} | "
+        f"Lote {datos['lote'] or 'N/A'} | Folio #{datos['folio'] or 'S/N'}"
+    )
+    cuerpo = construir_cuerpo_correo_fir001(
+        datos,
+        usuario_nombre=usuario_nombre,
+        usuario_email=email_remitente,
+        mensaje_adicional=mensaje_adicional,
+    )
+
+    from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', '') or email_remitente
+    email_msg = EmailMessage(
+        subject=asunto,
+        body=cuerpo,
+        from_email=from_email,
+        to=correos_validos,
+        reply_to=[email_remitente],
+    )
+    email_msg.attach(
+        nombre_archivo,
+        xlsx_bytes,
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+
+    try:
+        email_msg.send(fail_silently=False)
+    except Exception as exc:
+        return JsonResponse({
+            'status': 'error',
+            'message': f'No se pudo enviar el correo a los departamentos: {str(exc)}'
+        }, status=500)
+
+    _registrar_auditoria_fir001(
+        request,
+        datos,
+        f"Envío de formato FIR-001 (Folio #{datos['folio'] or 'S/N'}) por {email_remitente} a: {', '.join(correos_validos)}."
+    )
+
+    return JsonResponse({
+        'status': 'success',
+        'message': f'Información y archivo Excel FIR-001 enviados correctamente a: {", ".join(correos_validos)}.',
+        'destinatarios': correos_validos,
+        'archivo': nombre_archivo,
     })

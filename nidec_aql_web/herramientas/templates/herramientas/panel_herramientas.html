@@ -37,7 +37,7 @@
                 <span class="brand-badge">NIDEC</span>
                 <div class="brand-titles">
                     <h1>Herramientas e Instrumentos de Medición</h1>
-                    <p>Inventario y Disponibilidad en Área de Inspección Recibos</p>
+                    <p>Inventario, Calibración y Disponibilidad en Área de Inspección Recibos</p>
                 </div>
             </div>
         </div>
@@ -69,7 +69,7 @@
                 <div class="kpi-info">
                     <span class="kpi-label">Instrumentos Registrados</span>
                     <span class="kpi-value" id="kpi-total-tipos">{{ kpi_total_tipos }}</span>
-                    <span class="kpi-sub">Tipos de herramienta en catálogo</span>
+                    <span class="kpi-sub">Registros totales en catálogo</span>
                 </div>
             </div>
 
@@ -117,10 +117,22 @@
             </div>
         </section>
 
-        <!-- BARRA DE FILTROS Y ACCIONES -->
-        <section class="panel-card">
-            <div class="toolbar-filtros">
-                <form method="GET" action="{% url 'herramientas:panel_herramientas' %}" class="form-filtros">
+        <!-- TARJETA INDEPENDIENTE DE FILTROS -->
+        <section class="panel-card filtros-card">
+            <div class="filtros-card-header">
+                <div class="filtros-card-title">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+                    </svg>
+                    <h2>Filtros de Búsqueda</h2>
+                </div>
+                {% if hay_filtros_activos or per_page != '25' %}
+                <a href="{% url 'herramientas:panel_herramientas' %}" class="btn-limpiar-filtro">Limpiar filtros</a>
+                {% endif %}
+            </div>
+
+            <form id="form-filtros-herramientas" method="GET" action="{% url 'herramientas:panel_herramientas' %}" class="filtros-card-body">
+                <div class="filtros-top-row">
                     <div class="search-box">
                         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
                             <circle cx="11" cy="11" r="8"></circle>
@@ -130,22 +142,129 @@
                             type="text"
                             name="q"
                             value="{{ q }}"
-                            placeholder="Buscar herramienta (ej. VERNIER, MICROMETRO, COMPARADOR...)"
+                            placeholder="Búsqueda general (Gage NID, descripción, estado, tipo o condición)..."
                             class="input-busqueda"
                         >
                     </div>
 
-                    <select name="disponibilidad" class="select-filtro" onchange="this.form.submit()">
-                        <option value="TODOS" {% if filtro_disp == 'TODOS' %}selected{% endif %}>Todas las herramientas</option>
-                        <option value="DISPONIBLES" {% if filtro_disp == 'DISPONIBLES' %}selected{% endif %}>Disponibles en Recibos (> 0)</option>
-                        <option value="AGOTADAS" {% if filtro_disp == 'AGOTADAS' %}selected{% endif %}>Sin unidades disponibles (0)</option>
-                    </select>
+                    <div class="filtros-top-actions">
+                        <select name="per_page" class="select-filtro" onchange="this.form.submit()" title="Registros por página">
+                            <option value="25" {% if per_page == '25' %}selected{% endif %}>25 por página</option>
+                            <option value="50" {% if per_page == '50' %}selected{% endif %}>50 por página</option>
+                            <option value="100" {% if per_page == '100' %}selected{% endif %}>100 por página</option>
+                            <option value="TODOS" {% if per_page == 'TODOS' %}selected{% endif %}>Mostrar todos ({{ herramientas_page.paginator.count }})</option>
+                        </select>
+                        <button type="submit" class="btn-filtrar">Aplicar Filtros</button>
+                    </div>
+                </div>
 
-                    <button type="submit" class="btn-filtrar">Filtrar</button>
-                    {% if q or filtro_disp != 'TODOS' %}
-                    <a href="{% url 'herramientas:panel_herramientas' %}" class="btn-limpiar-filtro">Limpiar</a>
-                    {% endif %}
-                </form>
+                <div class="filtros-grid">
+                    <div class="filtro-campo">
+                        <label for="f_gage_nid">Gage NID (ID)</label>
+                        <input
+                            id="f_gage_nid"
+                            type="text"
+                            name="f_gage_nid"
+                            value="{{ f_gage_nid }}"
+                            placeholder="Ej. BA11.06202..."
+                            class="input-filtro-col"
+                        >
+                    </div>
+
+                    <div class="filtro-campo">
+                        <label for="f_descripcion">Descripción</label>
+                        <input
+                            id="f_descripcion"
+                            type="text"
+                            name="f_descripcion"
+                            value="{{ f_descripcion }}"
+                            placeholder="Ej. BALL GAGE, VERNIER..."
+                            class="input-filtro-col"
+                        >
+                    </div>
+
+                    <div class="filtro-campo">
+                        <label for="f_estado_cal">Estado Cal.</label>
+                        <select
+                            id="f_estado_cal"
+                            name="f_estado_cal"
+                            class="select-filtro-col"
+                            onchange="this.form.submit()"
+                        >
+                            <option value="">Todos</option>
+                            {% for op in opciones_estado_cal %}
+                            <option value="{{ op }}" {% if f_estado_cal == op %}selected{% endif %}>{{ op }}</option>
+                            {% endfor %}
+                            <option value="__VACIO__" {% if f_estado_cal == '__VACIO__' %}selected{% endif %}>Sin definir</option>
+                        </select>
+                    </div>
+
+                    <div class="filtro-campo">
+                        <label for="f_ultima_cal">Última Cal.</label>
+                        <input
+                            id="f_ultima_cal"
+                            type="date"
+                            name="f_ultima_cal"
+                            value="{{ f_ultima_cal }}"
+                            class="input-filtro-col"
+                            onchange="this.form.submit()"
+                        >
+                    </div>
+
+                    <div class="filtro-campo">
+                        <label for="f_proxima_cal">Próxima Cal.</label>
+                        <input
+                            id="f_proxima_cal"
+                            type="date"
+                            name="f_proxima_cal"
+                            value="{{ f_proxima_cal }}"
+                            class="input-filtro-col"
+                            onchange="this.form.submit()"
+                        >
+                    </div>
+
+                    <div class="filtro-campo">
+                        <label for="f_tipo_cal">Tipo Cal</label>
+                        <select
+                            id="f_tipo_cal"
+                            name="f_tipo_cal"
+                            class="select-filtro-col"
+                            onchange="this.form.submit()"
+                        >
+                            <option value="">Todos</option>
+                            {% for op in opciones_tipo_cal %}
+                            <option value="{{ op }}" {% if f_tipo_cal == op %}selected{% endif %}>{{ op }}</option>
+                            {% endfor %}
+                            <option value="__VACIO__" {% if f_tipo_cal == '__VACIO__' %}selected{% endif %}>Sin definir</option>
+                        </select>
+                    </div>
+
+                    <div class="filtro-campo">
+                        <label for="f_condicion">Condición</label>
+                        <select
+                            id="f_condicion"
+                            name="f_condicion"
+                            class="select-filtro-col"
+                            onchange="this.form.submit()"
+                        >
+                            <option value="">Todos</option>
+                            {% for op in opciones_condicion %}
+                            <option value="{{ op }}" {% if f_condicion == op %}selected{% endif %}>{{ op }}</option>
+                            {% endfor %}
+                            <option value="__VACIO__" {% if f_condicion == '__VACIO__' %}selected{% endif %}>Sin definir</option>
+                        </select>
+                    </div>
+                </div>
+            </form>
+        </section>
+
+        <!-- TARJETA DE TABLA DE HERRAMIENTAS -->
+        <section class="panel-card">
+            <div class="toolbar-filtros toolbar-tabla">
+                <div class="tabla-header-info">
+                    <h2>Catálogo de Herramientas</h2>
+                    <span class="tabla-resumen-pill">{{ herramientas_page.paginator.count }} registro(s)</span>
+                </div>
 
                 <button type="button" class="btn-agregar-inline" onclick="abrirModalNuevaHerramienta()">
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4">
@@ -161,54 +280,98 @@
                 <table class="tabla-herramientas" id="tabla-herramientas">
                     <thead>
                         <tr>
-                            <th style="width: 90px;">ID</th>
-                            <th>Herramienta / Instrumento de Medición</th>
-                            <th style="width: 280px; text-align: center;">Cantidad Disponible en Inspección Recibos</th>
-                            <th style="width: 190px; text-align: center;">Estado en Área</th>
-                            <th style="width: 160px; text-align: center;">Personalizar / Acciones</th>
+                            <th class="th-id">Gage NID (ID)</th>
+                            <th class="th-desc">Descripción</th>
+                            <th class="th-estado-cal">Estado Cal.</th>
+                            <th class="th-fecha">Última Cal.</th>
+                            <th class="th-fecha">Próxima Cal.</th>
+                            <th class="th-tipo-cal">Tipo Cal</th>
+                            <th class="th-condicion">Condición</th>
+                            <th class="th-acciones">Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for h in herramientas_page %}
-                        <tr id="fila-herramienta-{{ h.id_herramienta }}" data-id="{{ h.id_herramienta }}">
-                            <td class="col-id">#{{ h.id_herramienta }}</td>
-                            <td class="col-descripcion">
-                                <div class="herramienta-nombre-wrap">
+                        <tr id="fila-herramienta-{{ h.id_herramienta }}" data-id="{{ h.id_herramienta }}" data-cantidad="{{ h.cantidad_disponible|default:1 }}">
+                            <td class="col-id" title="ID interno #{{ h.id_herramienta }}">
+                                <div class="gage-id-wrap">
                                     <span class="herramienta-dot {% if h.cantidad_disponible > 0 %}dot-ok{% else %}dot-zero{% endif %}" id="dot-{{ h.id_herramienta }}"></span>
-                                    <span class="herramienta-nombre" id="nombre-{{ h.id_herramienta }}">{{ h.descripcion }}</span>
+                                    <span class="gage-nid-texto" id="gage-nid-{{ h.id_herramienta }}">{% if h.gage_nid %}{{ h.gage_nid }}{% else %}#{{ h.id_herramienta }}{% endif %}</span>
                                 </div>
                             </td>
-                            <td class="col-cantidad">
-                                <div class="cantidad-stepper">
-                                    <button type="button" class="btn-step" onclick="ajustarCantidadRapida({{ h.id_herramienta }}, -1)" title="Disminuir 1 unidad">−</button>
-                                    <input
-                                        type="number"
-                                        min="0"
-                                        id="input-cant-{{ h.id_herramienta }}"
-                                        class="input-cantidad-inline"
-                                        value="{{ h.cantidad_disponible|default:0 }}"
-                                        onchange="guardarCantidadDirecta({{ h.id_herramienta }})"
-                                    >
-                                    <button type="button" class="btn-step" onclick="ajustarCantidadRapida({{ h.id_herramienta }}, 1)" title="Aumentar 1 unidad">+</button>
-                                </div>
+                            <td class="col-input-cell">
+                                <input
+                                    type="text"
+                                    id="input-desc-{{ h.id_herramienta }}"
+                                    class="input-tabla input-desc"
+                                    value="{{ h.descripcion|default:'' }}"
+                                    data-prev="{{ h.descripcion|default:'' }}"
+                                    maxlength="150"
+                                    onchange="guardarCampoHerramienta({{ h.id_herramienta }}, 'descripcion', this)"
+                                >
                             </td>
-                            <td class="col-estado" id="estado-cell-{{ h.id_herramienta }}">
-                                {% if h.cantidad_disponible > 0 %}
-                                <span class="badge-disp badge-disponible">
-                                    Disponible ({{ h.cantidad_disponible }})
-                                </span>
-                                {% else %}
-                                <span class="badge-disp badge-agotado">
-                                    No Disponible (0)
-                                </span>
-                                {% endif %}
+                            <td class="col-input-cell">
+                                <input
+                                    type="text"
+                                    id="input-estado-cal-{{ h.id_herramienta }}"
+                                    class="input-tabla input-corto"
+                                    value="{{ h.estado_cal|default:'' }}"
+                                    data-prev="{{ h.estado_cal|default:'' }}"
+                                    maxlength="50"
+                                    placeholder="—"
+                                    onchange="guardarCampoHerramienta({{ h.id_herramienta }}, 'estado_cal', this)"
+                                >
+                            </td>
+                            <td class="col-input-cell">
+                                <input
+                                    type="date"
+                                    id="input-ultima-cal-{{ h.id_herramienta }}"
+                                    class="input-tabla input-fecha"
+                                    value="{{ h.ultima_cal|date:'Y-m-d'|default:'' }}"
+                                    data-prev="{{ h.ultima_cal|date:'Y-m-d'|default:'' }}"
+                                    onchange="guardarCampoHerramienta({{ h.id_herramienta }}, 'ultima_cal', this)"
+                                >
+                            </td>
+                            <td class="col-input-cell">
+                                <input
+                                    type="date"
+                                    id="input-proxima-cal-{{ h.id_herramienta }}"
+                                    class="input-tabla input-fecha"
+                                    value="{{ h.proxima_cal|date:'Y-m-d'|default:'' }}"
+                                    data-prev="{{ h.proxima_cal|date:'Y-m-d'|default:'' }}"
+                                    onchange="guardarCampoHerramienta({{ h.id_herramienta }}, 'proxima_cal', this)"
+                                >
+                            </td>
+                            <td class="col-input-cell">
+                                <input
+                                    type="text"
+                                    id="input-tipo-cal-{{ h.id_herramienta }}"
+                                    class="input-tabla input-corto"
+                                    value="{{ h.tipo_cal|default:'' }}"
+                                    data-prev="{{ h.tipo_cal|default:'' }}"
+                                    maxlength="50"
+                                    placeholder="—"
+                                    onchange="guardarCampoHerramienta({{ h.id_herramienta }}, 'tipo_cal', this)"
+                                >
+                            </td>
+                            <td class="col-input-cell">
+                                <input
+                                    type="text"
+                                    id="input-condicion-{{ h.id_herramienta }}"
+                                    class="input-tabla input-corto"
+                                    value="{{ h.condicion|default:'' }}"
+                                    data-prev="{{ h.condicion|default:'' }}"
+                                    maxlength="50"
+                                    placeholder="—"
+                                    onchange="guardarCampoHerramienta({{ h.id_herramienta }}, 'condicion', this)"
+                                >
                             </td>
                             <td class="col-acciones">
                                 <button
                                     type="button"
                                     class="btn-accion-tabla btn-editar"
-                                    onclick="abrirModalEditarHerramienta({{ h.id_herramienta }}, '{{ h.descripcion|escapejs }}', {{ h.cantidad_disponible|default:0 }})"
-                                    title="Editar nombre o cantidad disponible"
+                                    onclick="abrirModalEditarHerramienta({{ h.id_herramienta }})"
+                                    title="Editar Gage NID y todos los campos"
                                 >
                                     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
                                         <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
@@ -219,7 +382,7 @@
                                 <button
                                     type="button"
                                     class="btn-accion-tabla btn-eliminar"
-                                    onclick="confirmarEliminarHerramienta({{ h.id_herramienta }}, '{{ h.descripcion|escapejs }}')"
+                                    onclick="confirmarEliminarHerramienta({{ h.id_herramienta }})"
                                     title="Eliminar herramienta del catálogo"
                                 >
                                     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
@@ -231,7 +394,7 @@
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="5" class="empty-state">
+                            <td colspan="8" class="empty-state">
                                 No se encontraron herramientas registradas con los criterios actuales.
                             </td>
                         </tr>
@@ -241,22 +404,39 @@
             </div>
 
             <!-- PAGINACIÓN -->
-            {% if herramientas_page.has_other_pages %}
             <div class="paginacion-bar">
                 <span class="paginacion-info">
-                    Mostrando página {{ herramientas_page.number }} de {{ herramientas_page.paginator.num_pages }}
-                    ({{ herramientas_page.paginator.count }} herramientas)
+                    {% if herramientas_page.paginator.count > 0 %}
+                    Mostrando {{ herramientas_page.start_index }}–{{ herramientas_page.end_index }} de {{ herramientas_page.paginator.count }} herramienta(s)
+                    (Página {{ herramientas_page.number }} de {{ herramientas_page.paginator.num_pages }})
+                    {% else %}
+                    0 herramientas encontradas
+                    {% endif %}
                 </span>
+                {% if herramientas_page.has_other_pages %}
                 <div class="paginacion-links">
                     {% if herramientas_page.has_previous %}
-                    <a href="?page={{ herramientas_page.previous_page_number }}&q={{ q }}&disponibilidad={{ filtro_disp }}" class="btn-pag">&laquo; Anterior</a>
+                    <a href="?page=1{% if querystring_filtros %}&{{ querystring_filtros }}{% endif %}" class="btn-pag" title="Primera página">&laquo;</a>
+                    <a href="?page={{ herramientas_page.previous_page_number }}{% if querystring_filtros %}&{{ querystring_filtros }}{% endif %}" class="btn-pag">&lsaquo; Anterior</a>
                     {% endif %}
+
+                    {% for num in rango_paginas %}
+                        {% if num == ellipsis %}
+                        <span class="pag-ellipsis">…</span>
+                        {% elif num == herramientas_page.number %}
+                        <span class="btn-pag btn-pag-activa">{{ num }}</span>
+                        {% else %}
+                        <a href="?page={{ num }}{% if querystring_filtros %}&{{ querystring_filtros }}{% endif %}" class="btn-pag">{{ num }}</a>
+                        {% endif %}
+                    {% endfor %}
+
                     {% if herramientas_page.has_next %}
-                    <a href="?page={{ herramientas_page.next_page_number }}&q={{ q }}&disponibilidad={{ filtro_disp }}" class="btn-pag">Siguiente &raquo;</a>
+                    <a href="?page={{ herramientas_page.next_page_number }}{% if querystring_filtros %}&{{ querystring_filtros }}{% endif %}" class="btn-pag">Siguiente &rsaquo;</a>
+                    <a href="?page={{ herramientas_page.paginator.num_pages }}{% if querystring_filtros %}&{{ querystring_filtros }}{% endif %}" class="btn-pag" title="Última página">&raquo;</a>
                     {% endif %}
                 </div>
+                {% endif %}
             </div>
-            {% endif %}
         </section>
     </main>
 
@@ -264,7 +444,7 @@
     <!-- MODAL AGREGAR / PERSONALIZAR HERRAMIENTA   -->
     <!-- ========================================== -->
     <div id="modal-herramienta" class="modal-overlay oculto">
-        <div class="modal-card">
+        <div class="modal-card modal-card-wide">
             <div class="modal-header">
                 <h2 id="modal-titulo">Agregar Nueva Herramienta</h2>
                 <button type="button" class="btn-cerrar-modal" onclick="cerrarModalHerramienta()">&times;</button>
@@ -272,31 +452,98 @@
             <form id="form-herramienta" onsubmit="guardarModalHerramienta(event)">
                 <input type="hidden" id="modal-id-herramienta" value="">
                 <div class="modal-body">
+                    <div class="modal-grid">
+                        <div class="form-group">
+                            <label for="modal-gage-nid">Gage NID (ID):</label>
+                            <input
+                                type="text"
+                                id="modal-gage-nid"
+                                class="form-control"
+                                placeholder="Ej. BA11.06202, DI1.00006..."
+                                maxlength="100"
+                            >
+                        </div>
+
+                        <div class="form-group">
+                            <label for="modal-cantidad">Cantidad Disponible:</label>
+                            <input
+                                type="number"
+                                id="modal-cantidad"
+                                class="form-control"
+                                min="0"
+                                step="1"
+                                value="1"
+                                required
+                            >
+                        </div>
+                    </div>
+
                     <div class="form-group">
-                        <label for="modal-descripcion">Nombre / Descripción de la Herramienta:</label>
+                        <label for="modal-descripcion">Descripción de la Herramienta:</label>
                         <input
                             type="text"
                             id="modal-descripcion"
                             class="form-control"
-                            placeholder="Ej. VERNIER DIGITAL 8 PULG, MICRÓMETRO EXTERIOR..."
+                            placeholder="Ej. BALL GAGE, DIAL INDICADOR, VERNIER..."
                             maxlength="150"
                             required
                         >
                         <small class="help-text">Se guardará en mayúsculas y estará disponible en el catálogo de métodos de inspección.</small>
                     </div>
 
+                    <div class="modal-grid">
+                        <div class="form-group">
+                            <label for="modal-estado-cal">Estado Cal.:</label>
+                            <input
+                                type="text"
+                                id="modal-estado-cal"
+                                class="form-control"
+                                placeholder="Ej. Aprobado"
+                                maxlength="50"
+                            >
+                        </div>
+
+                        <div class="form-group">
+                            <label for="modal-tipo-cal">Tipo Cal:</label>
+                            <input
+                                type="text"
+                                id="modal-tipo-cal"
+                                class="form-control"
+                                placeholder="Ej. Interno / Externo"
+                                maxlength="50"
+                            >
+                        </div>
+                    </div>
+
+                    <div class="modal-grid">
+                        <div class="form-group">
+                            <label for="modal-ultima-cal">Última Cal.:</label>
+                            <input
+                                type="date"
+                                id="modal-ultima-cal"
+                                class="form-control"
+                            >
+                        </div>
+
+                        <div class="form-group">
+                            <label for="modal-proxima-cal">Próxima Cal.:</label>
+                            <input
+                                type="date"
+                                id="modal-proxima-cal"
+                                class="form-control"
+                            >
+                        </div>
+                    </div>
+
                     <div class="form-group">
-                        <label for="modal-cantidad">Cantidad Disponible en Área de Inspección Recibos:</label>
+                        <label for="modal-condicion">Condición:</label>
                         <input
-                            type="number"
-                            id="modal-cantidad"
+                            type="text"
+                            id="modal-condicion"
                             class="form-control"
-                            min="0"
-                            step="1"
-                            value="1"
-                            required
+                            placeholder="Ej. Calibrado"
+                            maxlength="50"
                         >
-                        <small class="help-text">Indique el número de unidades físicas operativas en el área de Inspección Recibos.</small>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -321,4 +568,3 @@
     <script src="{% static 'herramientas/js/herramientas.js' %}"></script>
 </body>
 </html>
-

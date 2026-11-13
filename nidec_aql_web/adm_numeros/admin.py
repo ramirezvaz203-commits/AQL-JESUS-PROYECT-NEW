@@ -58,6 +58,16 @@ class CaracteristicasAdmin(admin.ModelAdmin):
 @admin.register(herramientas)
 class HerramientasAdmin(admin.ModelAdmin):
     """Administración del catálogo de instrumentos y métodos de inspección."""
-    list_display = ('id_herramienta', 'descripcion', 'cantidad_disponible')
-    search_fields = ('descripcion',)
+    list_display = (
+        'id_herramienta',
+        'gage_nid',
+        'descripcion',
+        'estado_cal',
+        'ultima_cal',
+        'proxima_cal',
+        'tipo_cal',
+        'condicion',
+        'cantidad_disponible',
+    )
+    search_fields = ('gage_nid', 'descripcion', 'estado_cal', 'tipo_cal', 'condicion')
     ordering = ('id_herramienta',)

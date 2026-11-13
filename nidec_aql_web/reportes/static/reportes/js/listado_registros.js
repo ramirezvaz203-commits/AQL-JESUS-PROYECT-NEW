@@ -22,7 +22,10 @@ function getReportesUrls() {
         urlModificarEstado: config.urlModificarEstado || '/reportes/api/modificar-estado/',
         urlImprimirEtiqueta: config.urlImprimirEtiqueta || '/reportes/api/imprimir-etiqueta/',
         urlModificarLote: config.urlModificarLote || '/reportes/api/modificar-lote/',
-        urlDetallesInspeccion: config.urlDetallesInspeccion || '/reportes/api/detalles-inspeccion/'
+        urlDetallesCaracteristicas: config.urlDetallesCaracteristicas || '/reportes/api/detalles-caracteristicas/',
+        urlExportarDetallesExcel: config.urlExportarDetallesExcel || '/reportes/exportar-detalles-excel/',
+        urlGenerarExcelFir001: config.urlGenerarExcelFir001 || '/reportes/api/fir001/generar-excel/',
+        urlEnviarCorreoFir001: config.urlEnviarCorreoFir001 || '/reportes/api/fir001/enviar-correo/'
     };
 }
 
@@ -246,8 +249,10 @@ function guardarModificacionEstado() {
                 const celdaDesc = fila.querySelector('.td-desc-mod');
                 const btnMod = fila.querySelector('.btn-modificar-dictamen');
                 const gridAcciones = fila.querySelector('.acciones-celda-grid');
+                const descLimpia = (data.registro.descripcion || motivo || '').trim();
+                fila.setAttribute('data-estado', nuevoEstado);
 
-                // Actualizar celda de estado y ranuras simétricas
+                // Actualizar celda de estado y Ranura 1 (izquierda de Modificar)
                 if (nuevoEstado === 'ACEPTADO') {
                     if (celdaEstado) {
                         celdaEstado.innerHTML = `
@@ -260,9 +265,9 @@ function guardarModificacionEstado() {
                         `;
                     }
 
-                    // Si se vuelve ACEPTADO, colocar botón de Imprimir en la columna 1
+                    // Si se vuelve ACEPTADO, colocar botón Imprimir en Ranura 1 (izquierda de Modificar)
                     if (gridAcciones) {
-                        const slotVacio = gridAcciones.querySelector('.slot-accion-vacio');
+                        const slotReemplazo = gridAcciones.querySelector('.btn-fir001-reporte') || gridAcciones.querySelector('.slot-accion-vacio');
                         let btnPrintExistente = gridAcciones.querySelector('.btn-imprimir-etiqueta-reporte');
                         if (!btnPrintExistente) {
                             const btnPrint = document.createElement('button');
@@ -272,7 +277,7 @@ function guardarModificacionEstado() {
                             btnPrint.setAttribute('data-id', data.registro.id_registro);
                             btnPrint.setAttribute('data-lote', data.registro.lote);
                             btnPrint.setAttribute('data-parte', data.registro.num_parte);
-                            btnPrint.setAttribute('data-proveedor', btnMod?.getAttribute('data-proveedor') || 'N/A');
+                            btnPrint.setAttribute('data-proveedor', btnMod?.getAttribute('data-proveedor') || fila.getAttribute('data-proveedor') || 'N/A');
                             btnPrint.onclick = function() { abrirModalImpresion(this); };
                             btnPrint.innerHTML = `
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -282,8 +287,8 @@ function guardarModificacionEstado() {
                                 </svg>
                                 Imprimir
                             `;
-                            if (slotVacio) {
-                                gridAcciones.replaceChild(btnPrint, slotVacio);
+                            if (slotReemplazo) {
+                                gridAcciones.replaceChild(btnPrint, slotReemplazo);
                             } else if (btnMod) {
                                 gridAcciones.insertBefore(btnPrint, btnMod);
                             } else {
@@ -304,14 +309,45 @@ function guardarModificacionEstado() {
                         `;
                     }
 
-                    // Si se cambia a RECHAZADO, reemplazar botón Imprimir por slot vacío simétrico
+                    // Si se cambia a RECHAZADO, colocar botón FIR-001 en Ranura 1 (izquierda de Modificar)
                     if (gridAcciones) {
-                        let btnPrintExistente = gridAcciones.querySelector('.btn-imprimir-etiqueta-reporte');
-                        if (btnPrintExistente) {
-                            const slotVacio = document.createElement('div');
-                            slotVacio.className = 'slot-accion-vacio';
-                            slotVacio.setAttribute('aria-hidden', 'true');
-                            gridAcciones.replaceChild(slotVacio, btnPrintExistente);
+                        const slotReemplazo = gridAcciones.querySelector('.btn-imprimir-etiqueta-reporte') || gridAcciones.querySelector('.slot-accion-vacio');
+                        let btnFirExistente = gridAcciones.querySelector('.btn-fir001-reporte');
+                        if (!btnFirExistente) {
+                            const btnFir = document.createElement('button');
+                            btnFir.type = 'button';
+                            btnFir.className = 'btn-fir001-reporte';
+                            btnFir.title = 'Llenar formato FIR-001 (Rechazado No Usar), generar Excel y enviar a departamentos';
+                            btnFir.setAttribute('data-id', data.registro.id_registro);
+                            btnFir.setAttribute('data-parte', data.registro.num_parte || fila.getAttribute('data-parte') || '');
+                            btnFir.setAttribute('data-descripcion', fila.getAttribute('data-descripcion') || '');
+                            btnFir.setAttribute('data-fecha', fila.getAttribute('data-fecha') || '');
+                            btnFir.setAttribute('data-inspector', btnMod?.getAttribute('data-inspector') || fila.getAttribute('data-inspector') || '');
+                            btnFir.setAttribute('data-cantidad', fila.getAttribute('data-cantidad') || '');
+                            btnFir.setAttribute('data-proveedor', btnMod?.getAttribute('data-proveedor') || fila.getAttribute('data-proveedor') || '');
+                            btnFir.setAttribute('data-lote', data.registro.lote || fila.getAttribute('data-lote') || '');
+                            btnFir.setAttribute('data-defecto', descLimpia);
+                            btnFir.setAttribute('data-muestra', fila.getAttribute('data-muestra') || '');
+                            btnFir.setAttribute('data-sir', numScar || '');
+                            btnFir.setAttribute('data-dev', desviacion || '');
+                            btnFir.setAttribute('data-folio', numOr || String(data.registro.id_registro));
+                            btnFir.onclick = function() { abrirModalFir001(this); };
+                            btnFir.innerHTML = `
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                    <polyline points="14 2 14 8 20 8"></polyline>
+                                    <line x1="8" y1="13" x2="16" y2="13"></line>
+                                    <line x1="8" y1="17" x2="16" y2="17"></line>
+                                </svg>
+                                FIR-001
+                            `;
+                            if (slotReemplazo) {
+                                gridAcciones.replaceChild(btnFir, slotReemplazo);
+                            } else if (btnMod) {
+                                gridAcciones.insertBefore(btnFir, btnMod);
+                            } else {
+                                gridAcciones.appendChild(btnFir);
+                            }
                         }
                     }
                 }
@@ -330,7 +366,6 @@ function guardarModificacionEstado() {
                 if (celdaScar) celdaScar.innerText = numScar || '---';
 
                 // Actualizar descripción legible (sin 'Mod:')
-                const descLimpia = (data.registro.descripcion || motivo || '').trim();
                 if (celdaDesc) {
                     if (descLimpia) {
                         const btnExpandirHtml = descLimpia.length > 50
@@ -355,6 +390,14 @@ function guardarModificacionEstado() {
                     btnMod.setAttribute('data-or', numOr);
                     btnMod.setAttribute('data-scar', numScar);
                     btnMod.setAttribute('data-motivo', descLimpia);
+                }
+
+                const btnFir = fila.querySelector('.btn-fir001-reporte');
+                if (btnFir) {
+                    if (desviacion) btnFir.setAttribute('data-dev', desviacion);
+                    if (numScar) btnFir.setAttribute('data-sir', numScar);
+                    if (numOr) btnFir.setAttribute('data-folio', numOr);
+                    if (descLimpia) btnFir.setAttribute('data-defecto', descLimpia);
                 }
 
                 // Resaltar la fila con animación visual
@@ -697,6 +740,9 @@ function ejecutarCambioLoteInline() {
                 const btnMod = fila.querySelector('.btn-modificar-dictamen');
                 if (btnMod) btnMod.setAttribute('data-lote', loteGuardado);
 
+                const btnFir = fila.querySelector('.btn-fir001-reporte');
+                if (btnFir) btnFir.setAttribute('data-lote', loteGuardado);
+
                 fila.classList.remove('row-updated');
                 void fila.offsetWidth;
                 fila.classList.add('row-updated');
@@ -740,207 +786,13 @@ function toggleComentarioCompleto(contenedor) {
 }
 
 // =============================================================================
-// SELECCIÓN DE FILA Y DETALLES DE CARACTERÍSTICAS INSPECCIONADAS
-// =============================================================================
-let registroSeleccionado = null;
-
-function crearCeldaDetalle(valor, extraClass) {
-    const td = document.createElement('td');
-    if (extraClass) td.className = extraClass;
-    if (valor === null || valor === undefined || valor === '') {
-        const spanVacio = document.createElement('span');
-        spanVacio.className = 'detalle-valor-vacio';
-        spanVacio.textContent = '—';
-        td.appendChild(spanVacio);
-    } else {
-        td.textContent = String(valor);
-    }
-    return td;
-}
-
-function crearCeldaEstadoDetalle(valor) {
-    const td = document.createElement('td');
-    const texto = (valor || '').trim();
-    if (!texto) {
-        const spanVacio = document.createElement('span');
-        spanVacio.className = 'detalle-valor-vacio';
-        spanVacio.textContent = '—';
-        td.appendChild(spanVacio);
-        return td;
-    }
-
-    const upper = texto.toUpperCase();
-    const badge = document.createElement('span');
-    if (upper === 'ACEPTADO' || upper === 'APROBADO' || upper === 'BUENO') {
-        badge.className = 'badge-status badge-aceptado';
-    } else if (upper === 'RECHAZADO' || upper === 'MALO') {
-        badge.className = 'badge-status badge-rechazado';
-    } else {
-        badge.className = 'badge-status badge-desconocido';
-    }
-    badge.textContent = texto;
-    td.appendChild(badge);
-    return td;
-}
-
-function seleccionarFilaReporte(fila) {
-    if (!fila) return;
-    const id = fila.getAttribute('data-id');
-    if (!id) return;
-
-    document.querySelectorAll('#tablaRegistros tbody tr.fila-seleccionada').forEach(tr => {
-        tr.classList.remove('fila-seleccionada');
-    });
-    fila.classList.add('fila-seleccionada');
-
-    const inputLote = fila.querySelector('.input-lote-inline');
-    const loteActual = inputLote ? inputLote.value.trim() : (fila.getAttribute('data-lote') || '---');
-
-    registroSeleccionado = {
-        id: id,
-        lote: loteActual || '---',
-        parte: fila.getAttribute('data-parte') || '---',
-        estado: fila.getAttribute('data-estado') || ''
-    };
-
-    const barra = document.getElementById('barraSeleccionDetalles');
-    const badgeId = document.getElementById('seleccionBadgeId');
-    const metaLote = document.getElementById('seleccionMetaLote');
-    const metaParte = document.getElementById('seleccionMetaParte');
-
-    if (badgeId) badgeId.textContent = `#${registroSeleccionado.id}`;
-    if (metaLote) metaLote.textContent = registroSeleccionado.lote;
-    if (metaParte) metaParte.textContent = registroSeleccionado.parte;
-    if (barra) barra.style.display = 'flex';
-}
-
-function limpiarSeleccionFila() {
-    registroSeleccionado = null;
-    document.querySelectorAll('#tablaRegistros tbody tr.fila-seleccionada').forEach(tr => {
-        tr.classList.remove('fila-seleccionada');
-    });
-    const barra = document.getElementById('barraSeleccionDetalles');
-    if (barra) barra.style.display = 'none';
-}
-
-function cerrarDetallesInspeccion() {
-    const seccion = document.getElementById('seccionDetallesInspeccion');
-    if (seccion) seccion.style.display = 'none';
-}
-
-function renderizarTablaDetalles(data) {
-    const seccion = document.getElementById('seccionDetallesInspeccion');
-    const tbody = document.getElementById('tbodyDetallesInspeccion');
-    const badgeReg = document.getElementById('badgeDetallesRegistro');
-    const badgeTotal = document.getElementById('badgeTotalDetalles');
-    const metaResumen = document.getElementById('detallesMetaResumen');
-
-    if (!seccion || !tbody) return;
-
-    const reg = data.registro || {};
-    const detalles = Array.isArray(data.detalles) ? data.detalles : [];
-
-    if (badgeReg) badgeReg.textContent = `Registro #${reg.id_registro || '---'}`;
-    if (badgeTotal) {
-        badgeTotal.textContent = `${detalles.length} ${detalles.length === 1 ? 'característica' : 'características'}`;
-    }
-    if (metaResumen) {
-        metaResumen.textContent = `Lote: ${reg.lote || '---'} • Parte: ${reg.num_parte || '---'}`;
-    }
-
-    tbody.innerHTML = '';
-
-    if (detalles.length === 0) {
-        const trVacio = document.createElement('tr');
-        const tdVacio = document.createElement('td');
-        tdVacio.colSpan = 15;
-        tdVacio.className = 'td-empty-state';
-        tdVacio.textContent = 'No hay características inspeccionadas registradas para este registro.';
-        trVacio.appendChild(tdVacio);
-        tbody.appendChild(trVacio);
-    } else {
-        detalles.forEach(item => {
-            const tr = document.createElement('tr');
-            tr.appendChild(crearCeldaDetalle(item.id_inspeccion, 'td-id'));
-            tr.appendChild(crearCeldaDetalle(item.id_registro, 'td-id'));
-            tr.appendChild(crearCeldaDetalle(item.lote, 'td-lote-detalle'));
-            tr.appendChild(crearCeldaDetalle(item.num_parte, 'td-parte'));
-            tr.appendChild(crearCeldaDetalle(item.componente, 'td-centrada'));
-            tr.appendChild(crearCeldaDetalle(item.caracteristica));
-            tr.appendChild(crearCeldaDetalle(item.lectura, 'td-numerica'));
-            tr.appendChild(crearCeldaDetalle(item.intervaloini, 'td-numerica'));
-            tr.appendChild(crearCeldaDetalle(item.intervalofin, 'td-numerica'));
-            tr.appendChild(crearCeldaDetalle(item.met_inspeccion));
-            tr.appendChild(crearCeldaEstadoDetalle(item.estado));
-            tr.appendChild(crearCeldaDetalle(item.fecha_registro));
-            tr.appendChild(crearCeldaDetalle(item.inspector));
-            tr.appendChild(crearCeldaEstadoDetalle(item.estado_registro));
-            tr.appendChild(crearCeldaDetalle(item.descripcion));
-            tbody.appendChild(tr);
-        });
-    }
-
-    seccion.style.display = 'block';
-    seccion.scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
-
-function cargarDetallesInspeccion() {
-    if (!registroSeleccionado || !registroSeleccionado.id) {
-        mostrarToast('Seleccione primero una fila de la tabla de reportes.', 'error');
-        return;
-    }
-
-    const btn = document.getElementById('btnVerDetallesRegistro');
-    const spanTexto = btn ? btn.querySelector('span') : null;
-    if (btn) btn.disabled = true;
-    if (spanTexto) spanTexto.textContent = 'Cargando...';
-
-    const { urlDetallesInspeccion } = getReportesUrls();
-    const url = `${urlDetallesInspeccion}?id_registro=${encodeURIComponent(registroSeleccionado.id)}`;
-
-    fetch(url, {
-        method: 'GET',
-        headers: {
-            'X-Requested-With': 'XMLHttpRequest'
-        }
-    })
-    .then(res => res.json().then(data => ({ ok: res.ok, data })))
-    .then(({ ok, data }) => {
-        if (!ok || data.status !== 'success') {
-            mostrarToast((data && data.message) || 'No se pudieron cargar los detalles de inspección.', 'error');
-            return;
-        }
-        renderizarTablaDetalles(data);
-    })
-    .catch(err => {
-        console.error(err);
-        mostrarToast('Error de conexión al consultar las características inspeccionadas.', 'error');
-    })
-    .finally(() => {
-        if (btn) btn.disabled = false;
-        if (spanTexto) spanTexto.textContent = 'Ver detalles';
-    });
-}
-
-// =============================================================================
 // INICIALIZACIÓN Y EVENT LISTENERS GLOBALES
 // =============================================================================
 document.addEventListener('DOMContentLoaded', function () {
-    const tbodyRegistros = document.querySelector('#tablaRegistros tbody');
-    if (tbodyRegistros) {
-        tbodyRegistros.addEventListener('click', function (e) {
-            if (e.target.closest('input, button, a, select, textarea, .comentario-wrap, .lote-inline-wrap')) {
-                return;
-            }
-            const fila = e.target.closest('tr.fila-reporte');
-            if (fila) {
-                seleccionarFilaReporte(fila);
-            }
-        });
-    }
     const modal = document.getElementById('modalModificacion');
     const modalPrint = document.getElementById('modalImpresionZebra');
     const modalConfirmLote = document.getElementById('modalConfirmarLote');
+    const modalFir001 = document.getElementById('modalFir001');
 
     // Botones stepper para modal de impresión
     const btnRestarPrint = document.getElementById('btnRestarEtiquetaReporte');
@@ -980,12 +832,19 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    if (modalFir001) {
+        modalFir001.addEventListener('click', function (e) {
+            if (e.target === modalFir001) cerrarModalFir001();
+        });
+    }
+
     // Tecla Escape para cerrar cualquiera de los modales abiertos
     window.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') {
             if (modal && modal.classList.contains('active')) cerrarModal();
             if (modalPrint && modalPrint.classList.contains('active')) cerrarModalImpresion();
             if (modalConfirmLote && modalConfirmLote.classList.contains('active')) cancelarCambioLoteInline();
+            if (modalFir001 && modalFir001.classList.contains('active')) cerrarModalFir001();
         }
     });
 
@@ -1015,5 +874,686 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }
     });
+
+    // Selección de fila en la tabla de reportes para habilitar "Ver detalles" en la tarjeta de filtros
+    const tbodyReportes = document.querySelector('#tablaRegistros tbody');
+    if (tbodyReportes) {
+        tbodyReportes.addEventListener('click', function (e) {
+            if (e.target.closest('input, button, a, select, textarea, label, .comentario-wrap, .lote-inline-wrap, .acciones-celda-grid')) {
+                return;
+            }
+            const fila = e.target.closest('tr.fila-reporte');
+            if (!fila) return;
+            seleccionarFilaReporte(fila);
+        });
+    }
+
+    // Recargar detalles al cambiar cualquiera de los 3 filtros (num_parte, mes, año)
+    ['detalleFiltroParte', 'detalleFiltroMes', 'detalleFiltroAnio'].forEach(idEl => {
+        const el = document.getElementById(idEl);
+        if (el) {
+            el.addEventListener('change', function () {
+                cargarDetallesCaracteristicas(1);
+            });
+        }
+    });
 });
+
+
+// =============================================================================
+// VISTA DE DETALLES DE CARACTERÍSTICAS INSPECCIONADAS POR NÚMERO DE PARTE
+// =============================================================================
+let registroSeleccionado = null;
+let paginaDetallesActual = 1;
+
+function escapeHtmlReporte(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
+function seleccionarFilaReporte(fila) {
+    if (!fila) return;
+
+    document.querySelectorAll('#tablaRegistros tbody tr.fila-reporte.fila-seleccionada').forEach(tr => {
+        tr.classList.remove('fila-seleccionada');
+    });
+    fila.classList.add('fila-seleccionada');
+
+    const id = fila.getAttribute('data-id') || '';
+    const lote = fila.getAttribute('data-lote') || '---';
+    const numParte = fila.getAttribute('data-parte') || '';
+    const proveedor = fila.getAttribute('data-proveedor') || 'N/A';
+    const estado = fila.getAttribute('data-estado') || '';
+
+    registroSeleccionado = { id, lote, numParte, proveedor, estado };
+
+    const contenedorBtn = document.getElementById('contenedorBotonVerDetalles');
+    const badge = document.getElementById('seleccionRegistroBadge');
+    if (badge) {
+        badge.textContent = `#${id} · Lote ${lote} · ${numParte || 'Sin Parte'}`;
+    }
+    if (contenedorBtn) {
+        contenedorBtn.style.display = 'inline-flex';
+    }
+}
+
+function limpiarSeleccionFila() {
+    registroSeleccionado = null;
+    document.querySelectorAll('#tablaRegistros tbody tr.fila-reporte.fila-seleccionada').forEach(tr => {
+        tr.classList.remove('fila-seleccionada');
+    });
+    const contenedorBtn = document.getElementById('contenedorBotonVerDetalles');
+    if (contenedorBtn) {
+        contenedorBtn.style.display = 'none';
+    }
+}
+
+function _asegurarOpcionSelect(selectEl, valor, textoDefault) {
+    if (!selectEl) return;
+    if (!valor) return;
+    const existe = Array.from(selectEl.options).some(opt => opt.value === valor);
+    if (!existe) {
+        const opt = document.createElement('option');
+        opt.value = valor;
+        opt.textContent = textoDefault || valor;
+        selectEl.appendChild(opt);
+    }
+}
+
+function abrirVistaDetallesCaracteristicas() {
+    if (!registroSeleccionado || !registroSeleccionado.numParte) {
+        mostrarToast('Seleccione una fila de la tabla para ver los detalles de sus características.', 'error');
+        return;
+    }
+
+    const vistaPrincipal = document.getElementById('vistaFiltrosPrincipal');
+    const vistaDetalles = document.getElementById('vistaFiltrosDetalles');
+    const secTablaReg = document.getElementById('seccionTablaRegistros');
+    const secTablaDet = document.getElementById('seccionTablaDetalles');
+
+    const selParte = document.getElementById('detalleFiltroParte');
+    const selMes = document.getElementById('detalleFiltroMes');
+    const selAnio = document.getElementById('detalleFiltroAnio');
+
+    if (selParte) {
+        _asegurarOpcionSelect(selParte, registroSeleccionado.numParte);
+        selParte.value = registroSeleccionado.numParte;
+    }
+    if (selMes) selMes.value = '';
+    if (selAnio) selAnio.value = '';
+
+    if (vistaPrincipal) vistaPrincipal.style.display = 'none';
+    if (vistaDetalles) vistaDetalles.style.display = 'block';
+    if (secTablaReg) secTablaReg.style.display = 'none';
+    if (secTablaDet) secTablaDet.style.display = 'block';
+
+    cargarDetallesCaracteristicas(1);
+}
+
+function volverAListaReportes() {
+    const vistaPrincipal = document.getElementById('vistaFiltrosPrincipal');
+    const vistaDetalles = document.getElementById('vistaFiltrosDetalles');
+    const secTablaReg = document.getElementById('seccionTablaRegistros');
+    const secTablaDet = document.getElementById('seccionTablaDetalles');
+
+    if (vistaDetalles) vistaDetalles.style.display = 'none';
+    if (vistaPrincipal) vistaPrincipal.style.display = 'block';
+    if (secTablaDet) secTablaDet.style.display = 'none';
+    if (secTablaReg) secTablaReg.style.display = 'block';
+}
+
+function limpiarFiltrosDetalles() {
+    const selMes = document.getElementById('detalleFiltroMes');
+    const selAnio = document.getElementById('detalleFiltroAnio');
+    if (selMes) selMes.value = '';
+    if (selAnio) selAnio.value = '';
+    cargarDetallesCaracteristicas(1);
+}
+
+function _actualizarSelectOpciones(selectEl, valores, etiquetaVacia, valorActual) {
+    if (!selectEl) return;
+    const prev = valorActual !== undefined ? String(valorActual) : selectEl.value;
+    selectEl.innerHTML = '';
+
+    const optVacia = document.createElement('option');
+    optVacia.value = '';
+    optVacia.textContent = etiquetaVacia;
+    selectEl.appendChild(optVacia);
+
+    (valores || []).forEach(v => {
+        const valStr = String(v);
+        const opt = document.createElement('option');
+        opt.value = valStr;
+        opt.textContent = valStr;
+        selectEl.appendChild(opt);
+    });
+
+    if (prev && Array.from(selectEl.options).some(o => o.value === prev)) {
+        selectEl.value = prev;
+    }
+}
+
+function _renderEstadoBadgeDetalle(valor) {
+    const upper = (valor || '').trim().toUpperCase();
+    if (!upper) return '<span style="color: #94a3b8;">&mdash;</span>';
+    if (upper === 'ACEPTADO' || upper === 'APROBADO' || upper === 'BUENO') {
+        return `<span class="badge-status badge-aceptado">${escapeHtmlReporte(valor)}</span>`;
+    }
+    if (upper === 'RECHAZADO' || upper === 'MALO') {
+        return `<span class="badge-status badge-rechazado">${escapeHtmlReporte(valor)}</span>`;
+    }
+    return `<span class="badge-status badge-desconocido">${escapeHtmlReporte(valor)}</span>`;
+}
+
+function _renderPaginacionDetalles(data) {
+    const infoEl = document.getElementById('detallesPaginationInfo');
+    const linksEl = document.getElementById('detallesPaginationLinks');
+    if (!infoEl || !linksEl) return;
+
+    const total = data.total || 0;
+    const startIdx = data.start_index || 0;
+    const endIdx = data.end_index || 0;
+    const page = data.page || 1;
+    const numPages = data.num_pages || 1;
+
+    infoEl.innerHTML = `Mostrando del <strong>${startIdx}</strong> al <strong>${endIdx}</strong> de <strong>${total}</strong> características`;
+
+    let html = '';
+    if (data.has_previous) {
+        html += `<button type="button" class="page-btn" onclick="cargarDetallesCaracteristicas(1)">&laquo; Primera</button>`;
+        html += `<button type="button" class="page-btn" onclick="cargarDetallesCaracteristicas(${page - 1})">&lsaquo; Anterior</button>`;
+    } else {
+        html += `<span class="page-btn disabled" aria-disabled="true">&laquo; Primera</span>`;
+        html += `<span class="page-btn disabled" aria-disabled="true">&lsaquo; Anterior</span>`;
+    }
+
+    html += `<span class="page-btn active">Página ${page} de ${numPages}</span>`;
+
+    if (data.has_next) {
+        html += `<button type="button" class="page-btn" onclick="cargarDetallesCaracteristicas(${page + 1})">Siguiente &rsaquo;</button>`;
+        html += `<button type="button" class="page-btn" onclick="cargarDetallesCaracteristicas(${numPages})">Última &raquo;</button>`;
+    } else {
+        html += `<span class="page-btn disabled" aria-disabled="true">Siguiente &rsaquo;</span>`;
+        html += `<span class="page-btn disabled" aria-disabled="true">Última &raquo;</span>`;
+    }
+
+    linksEl.innerHTML = html;
+}
+
+function _actualizarEnlaceExportarDetalles(numParte, mes, anio) {
+    const btnExport = document.getElementById('btnExportarDetallesExcel');
+    if (!btnExport) return;
+    const params = new URLSearchParams();
+    if (numParte) params.set('num_parte', numParte);
+    if (mes) params.set('mes', mes);
+    if (anio) params.set('anio', anio);
+    const qs = params.toString();
+    const baseUrl = getReportesUrls().urlExportarDetallesExcel;
+    btnExport.href = qs ? `${baseUrl}?${qs}` : baseUrl;
+}
+
+function cargarDetallesCaracteristicas(page = 1) {
+    paginaDetallesActual = page;
+    const selParte = document.getElementById('detalleFiltroParte');
+    const selMes = document.getElementById('detalleFiltroMes');
+    const selAnio = document.getElementById('detalleFiltroAnio');
+    const selPerPage = document.getElementById('selectPerPageDetalles');
+    const tbody = document.getElementById('tbodyDetallesCaracteristicas');
+
+    const numParte = (selParte?.value || '').trim();
+    const mes = (selMes?.value || '').trim();
+    const anio = (selAnio?.value || '').trim();
+    const perPage = (selPerPage?.value || '100').trim();
+
+    _actualizarEnlaceExportarDetalles(numParte, mes, anio);
+
+    if (tbody) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="16" class="td-empty-state">
+                    <div class="empty-title">⏳ Cargando características inspeccionadas...</div>
+                </td>
+            </tr>
+        `;
+    }
+
+    const params = new URLSearchParams();
+    if (numParte) params.set('num_parte', numParte);
+    if (mes) params.set('mes', mes);
+    if (anio) params.set('anio', anio);
+    params.set('page', String(page));
+    params.set('per_page', perPage);
+
+    const urls = getReportesUrls();
+    fetch(`${urls.urlDetallesCaracteristicas}?${params.toString()}`, {
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    })
+    .then(res => res.json().then(data => ({ ok: res.ok, data })))
+    .then(({ ok, data }) => {
+        if (!ok || data.status !== 'success') {
+            mostrarToast(data.message || 'No se pudieron cargar las características inspeccionadas.', 'error');
+            if (tbody) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="16" class="td-empty-state">
+                            <div class="empty-icon">⚠️</div>
+                            <div class="empty-title">${escapeHtmlReporte(data.message || 'Error al cargar detalles')}</div>
+                        </td>
+                    </tr>
+                `;
+            }
+            return;
+        }
+
+        const filtros = data.filtros || {};
+        const opciones = data.opciones || {};
+        _actualizarSelectOpciones(selParte, opciones.num_partes, '-- Todos los Números de Parte --', filtros.num_parte);
+        _actualizarSelectOpciones(selAnio, opciones.anios, '-- Todos los Años --', filtros.anio);
+
+        const parteTexto = filtros.num_parte || 'Todos los Números de Parte';
+        const badgeHeader = document.getElementById('badgeParteActivaHeader');
+        const badgeTabla = document.getElementById('badgeDetalleParteTabla');
+        const badgeTotal = document.getElementById('badgeDetalleTotalTabla');
+        const badgeInfo = document.getElementById('badgeDetallesFiltroInfo');
+
+        if (badgeHeader) badgeHeader.textContent = parteTexto;
+        if (badgeTabla) badgeTabla.textContent = parteTexto;
+        if (badgeTotal) badgeTotal.textContent = `${data.total} registros`;
+        if (badgeInfo) {
+            const extras = [];
+            if (filtros.mes && selMes) {
+                const mesLabel = selMes.options[selMes.selectedIndex]?.text || filtros.mes;
+                extras.push(`Mes: ${mesLabel}`);
+            }
+            if (filtros.anio) extras.push(`Año: ${filtros.anio}`);
+            const detalleFiltroStr = extras.length ? ` · ${extras.join(' · ')}` : ' · Todos los periodos';
+            badgeInfo.innerHTML = `<span>⚡ ${escapeHtmlReporte(parteTexto)}${escapeHtmlReporte(detalleFiltroStr)}</span> <span class="badge-filtro-count">(${data.total} resultados)</span>`;
+        }
+
+        const detalles = data.detalles || [];
+        if (!tbody) return;
+
+        if (!detalles.length) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="16" class="td-empty-state">
+                        <div class="empty-icon">🔍</div>
+                        <div class="empty-title">No se encontraron características inspeccionadas</div>
+                        <div class="empty-subtitle">Ajuste los filtros de número de parte, mes o año para consultar otros registros.</div>
+                    </td>
+                </tr>
+            `;
+            _renderPaginacionDetalles(data);
+            return;
+        }
+
+        tbody.innerHTML = detalles.map(d => `
+            <tr>
+                <td class="td-id">${escapeHtmlReporte(d.id_inspeccion)}</td>
+                <td class="td-id">#${escapeHtmlReporte(d.id_registro)}</td>
+                <td class="td-lote">${escapeHtmlReporte(d.lote || '---')}</td>
+                <td class="td-parte">${escapeHtmlReporte(d.num_parte || '---')}</td>
+                <td>${escapeHtmlReporte(d.proveedor || 'N/A')}</td>
+                <td style="text-align: center;">${d.componente !== null && d.componente !== undefined ? escapeHtmlReporte(d.componente) : '---'}</td>
+                <td>${escapeHtmlReporte(d.caracteristica || '---')}</td>
+                <td style="text-align: center; font-weight: 700;">${d.lectura !== null && d.lectura !== undefined ? escapeHtmlReporte(d.lectura) : '---'}</td>
+                <td style="text-align: center;">${d.intervaloini !== null && d.intervaloini !== undefined ? escapeHtmlReporte(d.intervaloini) : '---'}</td>
+                <td style="text-align: center;">${d.intervalofin !== null && d.intervalofin !== undefined ? escapeHtmlReporte(d.intervalofin) : '---'}</td>
+                <td>${escapeHtmlReporte(d.met_inspeccion || '---')}</td>
+                <td style="text-align: center;">${_renderEstadoBadgeDetalle(d.estado)}</td>
+                <td style="white-space: nowrap;">${escapeHtmlReporte(d.fecha_registro || '---')}</td>
+                <td>${escapeHtmlReporte(d.inspector || '---')}</td>
+                <td style="text-align: center;">${_renderEstadoBadgeDetalle(d.estado_registro)}</td>
+                <td>${escapeHtmlReporte(d.descripcion || '—')}</td>
+            </tr>
+        `).join('');
+
+        _renderPaginacionDetalles(data);
+    })
+    .catch(err => {
+        console.error(err);
+        mostrarToast('Error de comunicación al consultar características inspeccionadas.', 'error');
+            if (tbody) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="16" class="td-empty-state">
+                            <div class="empty-icon">⚠️</div>
+                            <div class="empty-title">Error de comunicación con el servidor</div>
+                        </td>
+                    </tr>
+                `;
+            }
+        });
+}
+
+
+// =============================================================================
+// FORMATO FIR-001 (RECHAZADO NO USAR): MODAL, EXCEL Y ENVÍO A DEPARTAMENTOS
+// =============================================================================
+let correosDepartamentosFir001 = [];
+
+function _setValorCampoFir001(idEl, valor) {
+    const el = document.getElementById(idEl);
+    if (el) el.value = valor || '';
+}
+
+function _getValorCampoFir001(idEl) {
+    const el = document.getElementById(idEl);
+    return (el?.value || '').trim();
+}
+
+function _mostrarAlertaFir001(mensaje, tipo) {
+    const alerta = document.getElementById('alertaFir001Modal');
+    if (!alerta) return;
+    if (!mensaje) {
+        alerta.className = 'fir001-alerta-modal';
+        alerta.textContent = '';
+        return;
+    }
+    alerta.className = `fir001-alerta-modal ${tipo === 'success' ? 'exito' : 'error'}`;
+    alerta.textContent = mensaje;
+}
+
+function abrirModalFir001(btn) {
+    const modalFir = document.getElementById('modalFir001');
+    if (!modalFir || !btn) return;
+
+    const id = btn.getAttribute('data-id') || '';
+    const resumen = document.getElementById('firResumenRegistro');
+    if (resumen) resumen.textContent = id ? `Registro #${id}` : 'Registro #---';
+
+    _setValorCampoFir001('firIdRegistro', id);
+    _setValorCampoFir001('firNumParte', btn.getAttribute('data-parte') || '');
+    _setValorCampoFir001('firDescripcion', btn.getAttribute('data-descripcion') || '');
+    _setValorCampoFir001('firFecha', btn.getAttribute('data-fecha') || '');
+    _setValorCampoFir001('firInspector', btn.getAttribute('data-inspector') || '');
+    _setValorCampoFir001('firCantidad', btn.getAttribute('data-cantidad') || '');
+    _setValorCampoFir001('firProveedor', btn.getAttribute('data-proveedor') || '');
+    _setValorCampoFir001('firLote', btn.getAttribute('data-lote') || '');
+    _setValorCampoFir001('firDefecto', btn.getAttribute('data-defecto') || '');
+    _setValorCampoFir001('firMuestraAql', btn.getAttribute('data-muestra') || '');
+    _setValorCampoFir001('firRechazos', '');
+    _setValorCampoFir001('firDescripcionRetrabajo', '');
+    _setValorCampoFir001('firSir', btn.getAttribute('data-sir') || '');
+    _setValorCampoFir001('firRr', '');
+    _setValorCampoFir001('firDev', btn.getAttribute('data-dev') || '');
+    _setValorCampoFir001('firBuenas', '');
+    _setValorCampoFir001('firRetrabajadas', '');
+    _setValorCampoFir001('firMalas', '');
+    _setValorCampoFir001('firHorasPersonas', '');
+    _setValorCampoFir001('firHorasDuracion', '');
+    _setValorCampoFir001('firHorasTotal', '');
+    _setValorCampoFir001('firFechaRetrabajo', '');
+    _setValorCampoFir001('firResponsable', '');
+    _setValorCampoFir001('firFolio', btn.getAttribute('data-folio') || id);
+
+    correosDepartamentosFir001 = [];
+    _setValorCampoFir001('firCorreoInput', '');
+    _setValorCampoFir001('firMensajeCorreo', '');
+    renderizarChipsCorreos();
+    _mostrarAlertaFir001('', '');
+
+    modalFir.classList.add('active');
+}
+
+function cerrarModalFir001() {
+    const modalFir = document.getElementById('modalFir001');
+    if (modalFir) modalFir.classList.remove('active');
+}
+
+function recalcularHorasHombreFir001() {
+    const perRaw = _getValorCampoFir001('firHorasPersonas').replace(',', '.');
+    const hrsRaw = _getValorCampoFir001('firHorasDuracion').replace(',', '.');
+    const totalEl = document.getElementById('firHorasTotal');
+    if (!totalEl) return;
+
+    const per = parseFloat(perRaw);
+    const hrs = parseFloat(hrsRaw);
+    if (!isNaN(per) && !isNaN(hrs) && per >= 0 && hrs >= 0) {
+        const prod = Math.round(per * hrs * 100) / 100;
+        totalEl.value = String(prod);
+    } else if (!perRaw && !hrsRaw) {
+        totalEl.value = '';
+    }
+}
+
+function validarFormatoCorreo(correo) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo);
+}
+
+function manejarTeclaCorreoFir001(event) {
+    if (event.key === 'Enter' || event.key === ',' || event.key === ';') {
+        event.preventDefault();
+        agregarCorreoDepartamento();
+    }
+}
+
+function agregarCorreoDepartamento() {
+    const input = document.getElementById('firCorreoInput');
+    if (!input || input.disabled) return;
+
+    const raw = (input.value || '').trim();
+    if (!raw) return;
+
+    const candidatos = raw.split(/[,;\s]+/).map(c => c.trim()).filter(Boolean);
+    const invalidos = [];
+
+    candidatos.forEach(correo => {
+        if (!validarFormatoCorreo(correo)) {
+            invalidos.push(correo);
+            return;
+        }
+        const existe = correosDepartamentosFir001.some(c => c.toLowerCase() === correo.toLowerCase());
+        if (!existe) {
+            correosDepartamentosFir001.push(correo);
+        }
+    });
+
+    if (invalidos.length) {
+        _mostrarAlertaFir001(`Correo(s) con formato inválido: ${invalidos.join(', ')}`, 'error');
+        mostrarToast(`Correo inválido: ${invalidos.join(', ')}`, 'error');
+        return;
+    }
+
+    input.value = '';
+    _mostrarAlertaFir001('', '');
+    renderizarChipsCorreos();
+}
+
+function eliminarCorreoDepartamento(index) {
+    if (index < 0 || index >= correosDepartamentosFir001.length) return;
+    correosDepartamentosFir001.splice(index, 1);
+    renderizarChipsCorreos();
+}
+
+function renderizarChipsCorreos() {
+    const contenedor = document.getElementById('firCorreosChips');
+    if (!contenedor) return;
+
+    if (!correosDepartamentosFir001.length) {
+        contenedor.innerHTML = '<span style="font-size: 11.5px; color: #64748b;">No hay destinatarios añadidos todavía.</span>';
+        return;
+    }
+
+    contenedor.innerHTML = correosDepartamentosFir001.map((correo, idx) => `
+        <span class="fir001-chip">
+            <span>${escapeHtmlReporte(correo)}</span>
+            <button type="button" class="fir001-chip-remove" title="Quitar correo" onclick="eliminarCorreoDepartamento(${idx})">&times;</button>
+        </span>
+    `).join('');
+}
+
+function recolectarFormDataFir001() {
+    const fd = new FormData();
+    const mapa = {
+        id_registro: 'firIdRegistro',
+        num_parte: 'firNumParte',
+        descripcion: 'firDescripcion',
+        fecha: 'firFecha',
+        inspector: 'firInspector',
+        cantidad: 'firCantidad',
+        proveedor: 'firProveedor',
+        lote: 'firLote',
+        defecto: 'firDefecto',
+        muestra_aql: 'firMuestraAql',
+        rechazos: 'firRechazos',
+        descripcion_retrabajo: 'firDescripcionRetrabajo',
+        sir: 'firSir',
+        rr: 'firRr',
+        dev: 'firDev',
+        buenas: 'firBuenas',
+        retrabajadas: 'firRetrabajadas',
+        malas: 'firMalas',
+        horas_personas: 'firHorasPersonas',
+        horas_duracion: 'firHorasDuracion',
+        horas_total: 'firHorasTotal',
+        fecha_retrabajo: 'firFechaRetrabajo',
+        responsable: 'firResponsable',
+        folio: 'firFolio',
+    };
+    Object.keys(mapa).forEach(key => {
+        fd.append(key, _getValorCampoFir001(mapa[key]));
+    });
+    return fd;
+}
+
+function generarExcelFir001() {
+    const btn = document.getElementById('btnGenerarExcelFir001');
+    const csrfToken = obtenerCsrfToken();
+    const urls = getReportesUrls();
+    const fd = recolectarFormDataFir001();
+
+    let textoOriginal = '';
+    if (btn) {
+        btn.disabled = true;
+        textoOriginal = btn.innerHTML;
+        btn.innerHTML = '<span>⏳ Generando Excel...</span>';
+    }
+    _mostrarAlertaFir001('', '');
+
+    fetch(urls.urlGenerarExcelFir001, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': csrfToken,
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: fd
+    })
+    .then(async res => {
+        if (!res.ok) {
+            let errMsg = 'No se pudo generar el archivo Excel FIR-001.';
+            try {
+                const errData = await res.json();
+                if (errData.message) errMsg = errData.message;
+            } catch (_) {}
+            throw new Error(errMsg);
+        }
+        const disposition = res.headers.get('Content-Disposition') || '';
+        const match = disposition.match(/filename="?([^"]+)"?/i);
+        const filename = (match && match[1]) ? match[1] : 'FIR-001_Rechazo.xlsx';
+        const blob = await res.blob();
+        return { blob, filename };
+    })
+    .then(({ blob, filename }) => {
+        const urlObj = window.URL.createObjectURL(blob);
+        const enlace = document.createElement('a');
+        enlace.href = urlObj;
+        enlace.download = filename;
+        document.body.appendChild(enlace);
+        enlace.click();
+        enlace.remove();
+        window.URL.revokeObjectURL(urlObj);
+
+        _mostrarAlertaFir001(`✔ Archivo Excel generado correctamente (${filename}).`, 'success');
+        mostrarToast(`Excel FIR-001 generado: ${filename}`, 'success');
+    })
+    .catch(err => {
+        _mostrarAlertaFir001(`✖ ${err.message || 'Error al generar Excel FIR-001.'}`, 'error');
+        mostrarToast(err.message || 'Error al generar Excel FIR-001.', 'error');
+    })
+    .finally(() => {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = textoOriginal;
+        }
+    });
+}
+
+function enviarCorreoFir001() {
+    const config = window.REPORTES_CONFIG || {};
+    if (!config.usuarioTieneEmail) {
+        const msg = 'Acceso denegado: Su cuenta no tiene un correo electrónico registrado y válido en el sistema.';
+        _mostrarAlertaFir001(`✖ ${msg}`, 'error');
+        mostrarToast(msg, 'error');
+        return;
+    }
+
+    // Si el usuario escribió un correo en el input sin presionar Enter/+ Añadir, intentar incorporarlo primero
+    const inputCorreo = document.getElementById('firCorreoInput');
+    if (inputCorreo && inputCorreo.value.trim()) {
+        agregarCorreoDepartamento();
+        if (inputCorreo.value.trim()) {
+            return;
+        }
+    }
+
+    if (!correosDepartamentosFir001.length) {
+        const msg = 'Agregue al menos un correo electrónico válido de departamento antes de enviar.';
+        _mostrarAlertaFir001(`✖ ${msg}`, 'error');
+        mostrarToast(msg, 'error');
+        if (inputCorreo) inputCorreo.focus();
+        return;
+    }
+
+    const btn = document.getElementById('btnEnviarCorreoFir001');
+    const csrfToken = obtenerCsrfToken();
+    const urls = getReportesUrls();
+    const fd = recolectarFormDataFir001();
+    fd.append('destinatarios', JSON.stringify(correosDepartamentosFir001));
+    fd.append('mensaje_correo', _getValorCampoFir001('firMensajeCorreo'));
+
+    let textoOriginal = '';
+    if (btn) {
+        btn.disabled = true;
+        textoOriginal = btn.innerHTML;
+        btn.innerHTML = '<span>⏳ Enviando correo...</span>';
+    }
+    _mostrarAlertaFir001('', '');
+
+    fetch(urls.urlEnviarCorreoFir001, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': csrfToken,
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: fd
+    })
+    .then(res => res.json().then(data => ({ ok: res.ok, data })))
+    .then(({ ok, data }) => {
+        if (ok && data.status === 'success') {
+            _mostrarAlertaFir001(`✔ ${data.message}`, 'success');
+            mostrarToast(data.message, 'success');
+        } else {
+            const errMsg = data.message || 'No se pudo enviar el correo a los departamentos.';
+            _mostrarAlertaFir001(`✖ ${errMsg}`, 'error');
+            mostrarToast(errMsg, 'error');
+        }
+    })
+    .catch(() => {
+        const errMsg = 'Error de comunicación con el servidor al intentar enviar el correo.';
+        _mostrarAlertaFir001(`✖ ${errMsg}`, 'error');
+        mostrarToast(errMsg, 'error');
+    })
+    .finally(() => {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = textoOriginal;
+        }
+    });
+}
 

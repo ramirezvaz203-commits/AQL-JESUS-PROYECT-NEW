@@ -138,7 +138,8 @@
         <!-- ================================================================
              4. FORMULARIO DE BÚSQUEDA Y FILTROS AVANZADOS
              ================================================================ -->
-        <section class="card-filter">
+        <section class="card-filter" id="cardFiltros">
+            <div id="vistaFiltrosPrincipal">
             <form method="GET" class="filter-form-wrap" id="formFiltros">
                 <!-- Parámetro de paginación oculto -->
                 <input type="hidden" name="per_page" id="inputHiddenPerPage" value="{{ per_page }}">
@@ -237,6 +238,26 @@
                                 <span class="badge-filtro-count">({{ total_filtrados }} resultados)</span>
                             </span>
                         {% endif %}
+
+                        <!-- Botón contextual "Ver detalles" cargado al dar clic en una fila -->
+                        <div class="seleccion-detalles-wrap" id="contenedorBotonVerDetalles" style="display: none;">
+                            <span class="seleccion-chip" id="seleccionRegistroBadge">#---</span>
+                            <button type="button"
+                                    class="btn-ver-detalles"
+                                    id="btnVerDetalles"
+                                    title="Ver todas las características inspeccionadas para este número de parte"
+                                    onclick="abrirVistaDetallesCaracteristicas()">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                    <circle cx="12" cy="12" r="3"></circle>
+                                </svg>
+                                <span>Ver detalles</span>
+                            </button>
+                            <button type="button"
+                                    class="btn-deseleccionar-fila"
+                                    title="Deseleccionar fila"
+                                    onclick="limpiarSeleccionFila()">&times;</button>
+                        </div>
                     </div>
 
                     <div class="filter-toolbar-right">
@@ -274,12 +295,105 @@
                     </div>
                 </div>
             </form>
+            </div>
+
+            <!-- Nueva vista de tarjeta de filtros: Num. de Parte, Mes y Año -->
+            <div id="vistaFiltrosDetalles" style="display: none;">
+                <div class="detalles-filtros-header">
+                    <div class="detalles-filtros-titulo">
+                        <span>🔎</span>
+                        <span>Consulta de Características Inspeccionadas</span>
+                        <span class="badge-filtro-activo" id="badgeParteActivaHeader">---</span>
+                    </div>
+                    <button type="button" class="btn-clear btn-volver-reportes" onclick="volverAListaReportes()">
+                        &larr; Volver a Lotes Inspeccionados
+                    </button>
+                </div>
+
+                <form id="formFiltrosDetalles" class="filter-form-wrap" onsubmit="event.preventDefault(); cargarDetallesCaracteristicas(1);">
+                    <div class="filter-grid-detalles">
+                        <!-- 1. Número de Parte -->
+                        <div class="filter-group">
+                            <label for="detalleFiltroParte">Número de Parte:</label>
+                            <select id="detalleFiltroParte" name="num_parte" class="filter-control select-filtro">
+                                <option value="">-- Todos los Números de Parte --</option>
+                            </select>
+                        </div>
+
+                        <!-- 2. Mes -->
+                        <div class="filter-group">
+                            <label for="detalleFiltroMes">Mes:</label>
+                            <select id="detalleFiltroMes" name="mes" class="filter-control select-filtro">
+                                <option value="">-- Todos los Meses --</option>
+                                <option value="1">Enero</option>
+                                <option value="2">Febrero</option>
+                                <option value="3">Marzo</option>
+                                <option value="4">Abril</option>
+                                <option value="5">Mayo</option>
+                                <option value="6">Junio</option>
+                                <option value="7">Julio</option>
+                                <option value="8">Agosto</option>
+                                <option value="9">Septiembre</option>
+                                <option value="10">Octubre</option>
+                                <option value="11">Noviembre</option>
+                                <option value="12">Diciembre</option>
+                            </select>
+                        </div>
+
+                        <!-- 3. Año -->
+                        <div class="filter-group">
+                            <label for="detalleFiltroAnio">Año:</label>
+                            <select id="detalleFiltroAnio" name="anio" class="filter-control select-filtro">
+                                <option value="">-- Todos los Años --</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="filter-toolbar">
+                        <div class="filter-toolbar-left">
+                            <span class="badge-filtro-activo" id="badgeDetallesFiltroInfo">
+                                <span>Mostrando características del número de parte</span>
+                            </span>
+                        </div>
+                        <div class="filter-toolbar-right">
+                            <button type="submit" class="btn-filter" title="Filtrar características por número de parte, mes y año">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+                                </svg>
+                                Filtrar
+                            </button>
+                            <button type="button" class="btn-clear" onclick="limpiarFiltrosDetalles()" title="Limpiar filtros de mes y año">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                                </svg>
+                                Limpiar Mes/Año
+                            </button>
+
+                            <a href="{% url 'reportes:exportar_detalles_excel' %}"
+                               id="btnExportarDetallesExcel"
+                               class="btn-export-excel"
+                               title="Descargar características filtradas a formato Excel (.xlsx)"
+                               target="_blank">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                    <polyline points="14 2 14 8 20 8"></polyline>
+                                    <line x1="8" y1="13" x2="16" y2="13"></line>
+                                    <line x1="8" y1="17" x2="16" y2="17"></line>
+                                    <line x1="10" y1="9" x2="8" y2="9"></line>
+                                </svg>
+                                <span>Exportar a Excel</span>
+                            </a>
+                        </div>
+                    </div>
+                </form>
+            </div>
         </section>
 
         <!-- ================================================================
              5. TABLA DE RESULTADOS DE INSPECCIONES
              ================================================================ -->
-        <section class="table-card">
+        <section class="table-card" id="seccionTablaRegistros">
             <!-- Barra de control superior de la tabla (Paginación por página) -->
             <div class="table-header-bar">
                 <div class="table-header-title">
@@ -327,8 +441,14 @@
                             data-id="{{ fila.id_registro }}"
                             data-lote="{{ fila.lote }}"
                             data-parte="{{ fila.num_parte }}"
+                            data-proveedor="{{ fila.proveedor|default:'N/A' }}"
                             data-estado="{{ fila.estado }}"
-                            title="Clic para seleccionar registro #{{ fila.id_registro }} y cargar Ver detalles">
+                            data-descripcion="{{ fila.componente|default:'' }}"
+                            data-fecha="{{ fila.fecha|date:'d/m/Y'|default:fila.fecha }}"
+                            data-inspector="{{ fila.inspector|default:'' }}"
+                            data-cantidad="{{ fila.cantidad_lote|default:'' }}"
+                            data-muestra="{{ fila.muestra_medible|default:fila.muestra_visual|default:'' }}"
+                            title="Clic para seleccionar y habilitar Ver detalles">
                             <td class="td-id">#{{ fila.id_registro }}</td>
                             <td>
                                 <div style="font-weight: 600;">{{ fila.fecha|date:"d/m/Y"|default:fila.fecha }}</div>
@@ -423,7 +543,7 @@
                             </td>
                             <td class="td-acciones">
                                 <div class="acciones-celda-grid">
-                                    <!-- Ranura 1 (88px): Botón Imprimir o slot vacío simétrico -->
+                                    <!-- Ranura 1 (88px, izquierda de Modificar): Imprimir si ACEPTADO, FIR-001 si RECHAZADO -->
                                     {% if fila.estado|upper == 'ACEPTADO' or fila.estado|upper == 'APROBADO' %}
                                     <button type="button" 
                                             class="btn-imprimir-etiqueta-reporte"
@@ -439,6 +559,32 @@
                                             <rect x="6" y="14" width="12" height="8"></rect>
                                         </svg>
                                         Imprimir
+                                    </button>
+                                    {% elif fila.estado|upper == 'RECHAZADO' %}
+                                    <button type="button"
+                                            class="btn-fir001-reporte"
+                                            title="Llenar formato FIR-001 (Rechazado No Usar), generar Excel y enviar a departamentos"
+                                            data-id="{{ fila.id_registro }}"
+                                            data-parte="{{ fila.num_parte }}"
+                                            data-descripcion="{{ fila.componente|default:'' }}"
+                                            data-fecha="{{ fila.fecha|date:'d/m/Y'|default:fila.fecha }}"
+                                            data-inspector="{{ fila.inspector|default:'' }}"
+                                            data-cantidad="{{ fila.cantidad_lote|default:'' }}"
+                                            data-proveedor="{{ fila.proveedor|default:'' }}"
+                                            data-lote="{{ fila.lote|default:'' }}"
+                                            data-defecto="{{ fila.descripcion_legible|default:'' }}"
+                                            data-muestra="{{ fila.muestra_medible|default:fila.muestra_visual|default:'' }}"
+                                            data-sir="{{ fila.num_scar|default:'' }}"
+                                            data-dev="{{ fila.num_desviacion|default:'' }}"
+                                            data-folio="{{ fila.num_or|default:fila.id_registro }}"
+                                            onclick="abrirModalFir001(this)">
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                            <polyline points="14 2 14 8 20 8"></polyline>
+                                            <line x1="8" y1="13" x2="16" y2="13"></line>
+                                            <line x1="8" y1="17" x2="16" y2="17"></line>
+                                        </svg>
+                                        FIR-001
                                     </button>
                                     {% else %}
                                     <div class="slot-accion-vacio" aria-hidden="true"></div>
@@ -529,53 +675,38 @@
             </div>
         </section>
 
-        <!-- BARRA CONTEXTUAL DE SELECCIÓN DE FILA ("VER DETALLES") -->
-        <div class="barra-seleccion-detalles" id="barraSeleccionDetalles" style="display: none;" role="region" aria-label="Acciones del registro seleccionado">
-            <div class="seleccion-info">
-                <span class="seleccion-badge" id="seleccionBadgeId">#---</span>
-                <span class="seleccion-meta">
-                    Lote: <strong id="seleccionMetaLote">---</strong> &bull;
-                    Num. Parte: <strong id="seleccionMetaParte">---</strong>
-                </span>
-            </div>
-            <div class="seleccion-acciones">
-                <button type="button" class="btn-ver-detalles" id="btnVerDetallesRegistro" onclick="cargarDetallesInspeccion()">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                        <circle cx="12" cy="12" r="3"></circle>
-                    </svg>
-                    <span>Ver detalles</span>
-                </button>
-                <button type="button" class="btn-limpiar-seleccion" onclick="limpiarSeleccionFila()" title="Deseleccionar fila">&times;</button>
-            </div>
-        </div>
-
         <!-- ================================================================
-             5B. TABLA DE DETALLES DE CARACTERÍSTICAS INSPECCIONADAS
+             5B. NUEVA TABLA: CARACTERÍSTICAS INSPECCIONADAS POR NÚMERO DE PARTE
              ================================================================ -->
-        <section class="table-card detalles-card" id="seccionDetallesInspeccion" style="display: none;">
+        <section class="table-card" id="seccionTablaDetalles" style="display: none;">
             <div class="table-header-bar">
                 <div class="table-header-title">
                     <span>Características Inspeccionadas</span>
-                    <span class="badge-total-filas" id="badgeDetallesRegistro">#---</span>
-                    <span class="badge-total-filas" id="badgeTotalDetalles">0 registros</span>
+                    <span class="badge-total-filas" id="badgeDetalleParteTabla">---</span>
+                    <span class="badge-total-filas" id="badgeDetalleTotalTabla">0 registros</span>
                 </div>
-                <div class="detalles-header-actions">
-                    <span class="detalles-meta-resumen" id="detallesMetaResumen"></span>
-                    <button type="button" class="btn-clear btn-cerrar-detalles" onclick="cerrarDetallesInspeccion()" title="Ocultar tabla de detalles">
-                        Cerrar
-                    </button>
+
+                <div class="per-page-selector-wrap">
+                    <label for="selectPerPageDetalles" class="per-page-label">Mostrar:</label>
+                    <select id="selectPerPageDetalles" class="per-page-select" onchange="cargarDetallesCaracteristicas(1)">
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                        <option value="100" selected>100</option>
+                        <option value="200">200</option>
+                    </select>
+                    <span class="per-page-label">por página</span>
                 </div>
             </div>
 
             <div class="table-responsive">
-                <table class="nidec-table" id="tablaDetallesInspeccion">
+                <table class="nidec-table" id="tablaDetallesCaracteristicas">
                     <thead>
                         <tr>
                             <th>id_inspeccion</th>
                             <th>id_registro</th>
                             <th>lote</th>
                             <th>num_parte</th>
+                            <th>proveedor</th>
                             <th>componente</th>
                             <th>caracteristica</th>
                             <th>lectura</th>
@@ -585,13 +716,20 @@
                             <th>estado</th>
                             <th>fecha_registro</th>
                             <th>inspector</th>
-                            <th>estado</th>
+                            <th>estado_registro</th>
                             <th>descripcion</th>
                         </tr>
                     </thead>
-                    <tbody id="tbodyDetallesInspeccion">
+                    <tbody id="tbodyDetallesCaracteristicas">
                     </tbody>
                 </table>
+            </div>
+
+            <div class="pagination-wrap" id="detallesPaginationWrap">
+                <div class="pagination-info" id="detallesPaginationInfo">
+                    Mostrando <strong>0</strong> características
+                </div>
+                <div class="pagination-links" id="detallesPaginationLinks"></div>
             </div>
         </section>
 
@@ -881,6 +1019,245 @@
     </div>
     {% endif %}
 
+    <!-- ====================================================================
+         6.D. MODAL INTERACTIVO: FORMATO FIR-001 (RECHAZADO NO USAR)
+         ==================================================================== -->
+    <div class="modal-overlay" id="modalFir001" role="dialog" aria-modal="true" aria-labelledby="tituloModalFir001">
+        <div class="modal-dialog modal-dialog-fir001">
+            <!-- HEADER -->
+            <div class="modal-header modal-header-fir001">
+                <div class="modal-header-titles">
+                    <h3 id="tituloModalFir001">
+                        <span>🚨</span>
+                        <span>Formato FIR-001 &bull; RECHAZADO NO USAR</span>
+                    </h3>
+                    <p>Capture la información de la hoja FIR-001 para generar el archivo Excel y/o notificar a departamentos</p>
+                </div>
+                <button type="button" class="btn-modal-close" onclick="cerrarModalFir001()" title="Cerrar">&times;</button>
+            </div>
+
+            <!-- BODY -->
+            <div class="modal-body">
+                <input type="hidden" id="firIdRegistro" value="">
+
+                <!-- 1. IDENTIFICACIÓN DEL MATERIAL -->
+                <div class="fir001-section">
+                    <h4 class="fir001-section-title">
+                        <span>1. Identificación del Material</span>
+                        <span id="firResumenRegistro" style="color: #dc2626; font-weight: 800;">Registro #---</span>
+                    </h4>
+                    <div class="fir001-grid-2">
+                        <div class="modal-form-group">
+                            <label for="firNumParte">NO. DE PARTE:</label>
+                            <input type="text" id="firNumParte" class="modal-form-control" placeholder="Ej. X277755120005">
+                        </div>
+                        <div class="modal-form-group">
+                            <label for="firDescripcion">DESCRIPCIÓN:</label>
+                            <input type="text" id="firDescripcion" class="modal-form-control" placeholder="Ej. ROTOR / ESTATOR">
+                        </div>
+                    </div>
+                    <div class="fir001-grid-3">
+                        <div class="modal-form-group">
+                            <label for="firFecha">FECHA:</label>
+                            <input type="text" id="firFecha" class="modal-form-control" placeholder="Ej. 23/10/2026">
+                        </div>
+                        <div class="modal-form-group">
+                            <label for="firInspector">INSPECTOR:</label>
+                            <input type="text" id="firInspector" class="modal-form-control" placeholder="Nombre del inspector">
+                        </div>
+                        <div class="modal-form-group">
+                            <label for="firFolio">FOLIO #:</label>
+                            <input type="text" id="firFolio" class="modal-form-control" placeholder="Ej. 14436">
+                        </div>
+                    </div>
+                    <div class="fir001-grid-3">
+                        <div class="modal-form-group">
+                            <label for="firCantidad">CANTIDAD:</label>
+                            <input type="text" id="firCantidad" class="modal-form-control" placeholder="Ej. 199">
+                        </div>
+                        <div class="modal-form-group">
+                            <label for="firLote">LOTE:</label>
+                            <input type="text" id="firLote" class="modal-form-control" placeholder="Ej. 1022261">
+                        </div>
+                        <div class="modal-form-group">
+                            <label for="firProveedor">PROVEEDOR:</label>
+                            <input type="text" id="firProveedor" class="modal-form-control" placeholder="Nombre del proveedor">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. DEFECTO Y MUESTREO -->
+                <div class="fir001-section">
+                    <h4 class="fir001-section-title">
+                        <span>2. Defecto y Muestreo AQL</span>
+                    </h4>
+                    <div class="modal-form-group">
+                        <label for="firDefecto">DEFECTO:</label>
+                        <textarea id="firDefecto" class="modal-form-control" rows="2" placeholder="Descripción detallada del defecto detectado"></textarea>
+                    </div>
+                    <div class="fir001-grid-2">
+                        <div class="modal-form-group">
+                            <label for="firMuestraAql">MUESTRA (AQL):</label>
+                            <input type="text" id="firMuestraAql" class="modal-form-control" placeholder="Ej. 10">
+                        </div>
+                        <div class="modal-form-group">
+                            <label for="firRechazos">RECHAZOS:</label>
+                            <input type="text" id="firRechazos" class="modal-form-control" placeholder="Ej. 1">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. RETRABAJO Y REFERENCIAS -->
+                <div class="fir001-section">
+                    <h4 class="fir001-section-title">
+                        <span>3. Descripción del Retrabajo y Referencias</span>
+                    </h4>
+                    <div class="modal-form-group">
+                        <label for="firDescripcionRetrabajo">DESCRIPCIÓN DEL RETRABAJO:</label>
+                        <textarea id="firDescripcionRetrabajo" class="modal-form-control" rows="2" placeholder="Acción de retrabajo / sorteo a realizar"></textarea>
+                    </div>
+                    <div class="fir001-grid-3">
+                        <div class="modal-form-group">
+                            <label for="firSir">SIR:</label>
+                            <input type="text" id="firSir" class="modal-form-control" placeholder="Núm. SIR">
+                        </div>
+                        <div class="modal-form-group">
+                            <label for="firRr">R&amp;R:</label>
+                            <input type="text" id="firRr" class="modal-form-control" placeholder="R&amp;R">
+                        </div>
+                        <div class="modal-form-group">
+                            <label for="firDev">DEV#:</label>
+                            <input type="text" id="firDev" class="modal-form-control" placeholder="Núm. Desviación">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4. RESULTADOS DEL RETRABAJO Y CIERRE -->
+                <div class="fir001-section">
+                    <h4 class="fir001-section-title">
+                        <span>4. Resultados del Retrabajo</span>
+                    </h4>
+                    <div class="fir001-grid-3">
+                        <div class="modal-form-group">
+                            <label for="firBuenas">BUENAS:</label>
+                            <input type="text" id="firBuenas" class="modal-form-control" placeholder="Piezas buenas">
+                        </div>
+                        <div class="modal-form-group">
+                            <label for="firRetrabajadas">RETRABAJADAS:</label>
+                            <input type="text" id="firRetrabajadas" class="modal-form-control" placeholder="Piezas retrabajadas">
+                        </div>
+                        <div class="modal-form-group">
+                            <label for="firMalas">MALAS:</label>
+                            <input type="text" id="firMalas" class="modal-form-control" placeholder="Piezas malas">
+                        </div>
+                    </div>
+                    <div class="modal-form-group">
+                        <label>HORAS HOMBRE (Personas &times; Horas = Total):</label>
+                        <div class="fir001-hh-grid">
+                            <input type="number" step="any" min="0" id="firHorasPersonas" class="modal-form-control" placeholder="Personas (per)" oninput="recalcularHorasHombreFir001()">
+                            <span class="fir001-hh-op">&times;</span>
+                            <input type="number" step="any" min="0" id="firHorasDuracion" class="modal-form-control" placeholder="Horas (hrs)" oninput="recalcularHorasHombreFir001()">
+                            <span class="fir001-hh-op">=</span>
+                            <input type="text" id="firHorasTotal" class="modal-form-control" placeholder="Total hrs-hombre">
+                        </div>
+                    </div>
+                    <div class="fir001-grid-2">
+                        <div class="modal-form-group">
+                            <label for="firFechaRetrabajo">FECHA (Retrabajo):</label>
+                            <input type="text" id="firFechaRetrabajo" class="modal-form-control" placeholder="Ej. 24/10/2026">
+                        </div>
+                        <div class="modal-form-group">
+                            <label for="firResponsable">FIRMA DEL RESPONSABLE:</label>
+                            <input type="text" id="firResponsable" class="modal-form-control" placeholder="Nombre del responsable">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 5. ENVÍO A DEPARTAMENTOS POR CORREO -->
+                <div class="fir001-section fir001-email-section">
+                    <h4 class="fir001-section-title">
+                        <span>5. Enviar Información a Departamentos por Correo</span>
+                        {% if usuario_tiene_email %}
+                            <span class="fir001-email-sender-badge" title="Usuario con correo registrado y válido">
+                                ✔ Remitente: {{ usuario_email }}
+                            </span>
+                        {% else %}
+                            <span class="fir001-email-sender-badge sin-correo" title="Su cuenta no tiene un correo registrado y válido">
+                                🔒 Sin correo registrado válido
+                            </span>
+                        {% endif %}
+                    </h4>
+
+                    {% if usuario_tiene_email %}
+                    <div class="modal-form-group">
+                        <label for="firCorreoInput">Correos de Departamentos Destinatarios:</label>
+                        <div class="fir001-email-input-row">
+                            <input type="email"
+                                   id="firCorreoInput"
+                                   class="modal-form-control"
+                                   placeholder="Escriba un correo (ej. calidad@nidec.com) y presione Enter o Añadir"
+                                   onkeydown="manejarTeclaCorreoFir001(event)">
+                            <button type="button" class="btn-agregar-correo" onclick="agregarCorreoDepartamento()">
+                                + Añadir
+                            </button>
+                        </div>
+                        <div id="firCorreosChips" class="fir001-chips-list" aria-live="polite"></div>
+                    </div>
+                    <div class="modal-form-group">
+                        <label for="firMensajeCorreo">Mensaje adicional para departamentos (opcional):</label>
+                        <textarea id="firMensajeCorreo" class="modal-form-control" rows="2" placeholder="Comentarios o instrucciones adicionales para los departamentos destinatarios..."></textarea>
+                    </div>
+                    {% else %}
+                    <div class="notice-box notice-warning" style="margin-bottom: 10px;">
+                        <span class="notice-icon">🔒</span>
+                        <div>
+                            <strong>Opción restringida para su usuario:</strong>
+                            Solo los usuarios que tienen un correo electrónico registrado y válido en el sistema pueden enviar información a departamentos. Puede seguir llenando el formato y generando el archivo Excel normalmente.
+                        </div>
+                    </div>
+                    <div class="modal-form-group">
+                        <label for="firCorreoInputDisabled">Correos de Departamentos Destinatarios:</label>
+                        <div class="fir001-email-input-row">
+                            <input type="email"
+                                   id="firCorreoInputDisabled"
+                                   class="modal-form-control"
+                                   placeholder="Requiere correo registrado y válido en su usuario"
+                                   disabled>
+                            <button type="button" class="btn-agregar-correo" disabled>+ Añadir</button>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div id="alertaFir001Modal" class="fir001-alerta-modal" role="status"></div>
+            </div>
+
+            <!-- FOOTER -->
+            <div class="modal-footer">
+                <button type="button" class="btn-modal-cancel" onclick="cerrarModalFir001()">Cerrar</button>
+                <button type="button" class="btn-modal-excel-fir" id="btnGenerarExcelFir001" onclick="generarExcelFir001()">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                    <span>Generar Excel (.xlsx)</span>
+                </button>
+                <button type="button"
+                        class="btn-modal-email"
+                        id="btnEnviarCorreoFir001"
+                        onclick="enviarCorreoFir001()"
+                        {% if not usuario_tiene_email %}disabled title="Requiere correo registrado y válido en el sistema"{% endif %}>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                        <polyline points="22,6 12,13 2,6"></polyline>
+                    </svg>
+                    <span>Enviar por Correo</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- CONTENEDOR DE TOASTS -->
     <div class="toast-container" id="toastContainer"></div>
 
@@ -893,7 +1270,11 @@
             urlModificarEstado: "{% url 'reportes:modificar_estado' %}",
             urlImprimirEtiqueta: "{% url 'reportes:imprimir_etiqueta' %}",
             urlModificarLote: "{% url 'reportes:modificar_lote' %}",
-            urlDetallesInspeccion: "{% url 'reportes:detalles_inspeccion' %}",
+            urlDetallesCaracteristicas: "{% url 'reportes:detalles_caracteristicas' %}",
+            urlExportarDetallesExcel: "{% url 'reportes:exportar_detalles_excel' %}",
+            urlGenerarExcelFir001: "{% url 'reportes:generar_excel_fir001' %}",
+            urlEnviarCorreoFir001: "{% url 'reportes:enviar_correo_fir001' %}",
+            usuarioTieneEmail: {{ usuario_tiene_email|yesno:"true,false" }},
             puedeModificar: {{ puede_modificar|yesno:"true,false" }}
         };
     </script>

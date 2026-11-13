@@ -8,19 +8,24 @@ from adm_numeros.models import herramientas
 
 def asegurar_esquema_herramientas():
     """
-    Garantiza que la tabla `tbl_herramientas` cuente con la columna
-    `cantidad_disponible` para almacenar las unidades disponibles en el
-    área de inspección recibos.
+    Garantiza que la tabla `tbl_herramientas` cuente con las columnas de
+    calibración y disponibilidad requeridas por el módulo.
     """
+    columnas_esperadas = [
+        ("gage_nid", "VARCHAR(100) NULL"),
+        ("estado_cal", "VARCHAR(50) NULL"),
+        ("ultima_cal", "DATE NULL"),
+        ("proxima_cal", "DATE NULL"),
+        ("tipo_cal", "VARCHAR(50) NULL"),
+        ("condicion", "VARCHAR(50) NULL"),
+        ("cantidad_disponible", "INT NOT NULL DEFAULT 1"),
+    ]
     try:
         with connection.cursor() as cursor:
-            cursor.execute("SHOW COLUMNS FROM tbl_herramientas LIKE 'cantidad_disponible'")
-            existe = cursor.fetchone()
-            if not existe:
-                cursor.execute(
-                    "ALTER TABLE tbl_herramientas "
-                    "ADD COLUMN cantidad_disponible INT NOT NULL DEFAULT 1"
-                )
+            for col_name, col_def in columnas_esperadas:
+                cursor.execute(f"SHOW COLUMNS FROM tbl_herramientas LIKE %s", [col_name])
+                if not cursor.fetchone():
+                    cursor.execute(f"ALTER TABLE tbl_herramientas ADD COLUMN {col_name} {col_def}")
     except Exception:
         pass
 

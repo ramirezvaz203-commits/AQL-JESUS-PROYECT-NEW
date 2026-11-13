@@ -75,13 +75,14 @@ class RegistroInspeccion(models.Model):
 
 class DetalleInspeccion(models.Model):
     """
-    Representa el detalle por característica y pieza inspeccionada de un registro
-    de inspección en `tblrec_inspecciones`.
+    Representa el detalle individual de cada característica inspeccionada en una
+    auditoría de calidad. Mapeado a la tabla física `tblrec_inspecciones` (managed = True).
     """
     id_inspeccion = models.AutoField(primary_key=True, db_column='id_inspeccion')
     id_registro = models.IntegerField(db_column='id_registro', db_index=True)
-    lote = models.CharField(max_length=100, db_column='lote', blank=True, null=True, db_index=True)
-    num_parte = models.CharField(max_length=255, db_column='num_parte', blank=True, null=True, db_index=True)
+    lote = models.CharField(max_length=100, db_column='lote', db_index=True, blank=True, null=True)
+    num_parte = models.CharField(max_length=255, db_column='num_parte', db_index=True, blank=True, null=True)
+    proveedor = models.CharField(max_length=150, db_column='proveedor', db_index=True, blank=True, null=True)
     componente = models.IntegerField(db_column='componente', blank=True, null=True)
     caracteristica = models.CharField(max_length=255, db_column='caracteristica', blank=True, null=True)
     lectura = models.FloatField(db_column='lectura', blank=True, null=True)
@@ -89,7 +90,7 @@ class DetalleInspeccion(models.Model):
     intervalofin = models.FloatField(db_column='intervalofin', blank=True, null=True)
     met_inspeccion = models.CharField(max_length=150, db_column='met_inspeccion', blank=True, null=True)
     estado = models.CharField(max_length=50, db_column='estado', blank=True, null=True)
-    fecha_registro = models.DateTimeField(db_column='fecha_registro', blank=True, null=True)
+    fecha_registro = models.DateTimeField(db_column='fecha_registro', db_index=True, blank=True, null=True)
     inspector = models.CharField(max_length=100, db_column='inspector', blank=True, null=True)
     estado_registro = models.CharField(max_length=50, db_column='estado_registro', blank=True, null=True)
     descripcion = models.CharField(max_length=500, db_column='descripcion', blank=True, null=True)

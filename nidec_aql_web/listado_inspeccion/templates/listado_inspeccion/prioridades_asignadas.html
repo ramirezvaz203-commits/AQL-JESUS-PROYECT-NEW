@@ -255,6 +255,8 @@
                             data-subitem="{{ fila.IdSubItem }}"
                             data-uom="{{ fila.UOm|default:'Each' }}"
                             data-fecha="{{ fila.DateT|date:'d/m/Y'|default:'' }}"
+                            data-iniciada="{% if fila.InspeccionIniciada %}1{% else %}0{% endif %}"
+                            data-evaluadas="{{ fila.CaracteristicasEvaluadasCount|default:0 }}"
                             onclick="cargarRegistro('{{ fila.IdPrincipal }}', '{{ fila.Item }}', '{{ fila.Prioridad }}');"
                             ondblclick="iniciarInspeccionDirecta('{{ fila.IdPrincipal }}');"
                             title="Clic para seleccionar &bull; Doble clic para inspeccionar">

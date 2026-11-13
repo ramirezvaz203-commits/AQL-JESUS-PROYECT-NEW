@@ -580,3 +580,36 @@ class ListadoInspeccionTestCase(TestCase):
         self.assertContains(resp, 'badge-evaluada-rechazo')
         self.assertContains(resp, 'badge-evaluada-ok')
         self.assertContains(resp, 'btn-ver-tabla-caract')
+
+    def test_11_prioridades_marca_inspecciones_iniciadas(self):
+        """
+        Verifica que en la cola de prioridades asignadas se identifiquen las inspecciones
+        que ya tienen al menos una característica evaluada (data-iniciada="1") frente a
+        las que aún no tienen ninguna característica evaluada (data-iniciada="0").
+        """
+        ColaInspeccion.objects.create(
+            material_id_orig=self.mat_reynosa_normal_viejo.id,
+            material=self.mat_reynosa_normal_viejo,
+            num_parte=self.mat_reynosa_normal_viejo.Item,
+            estado='EN_PROCESO',
+            caracteristicas_evaluadas=['101'],
+        )
+        ColaInspeccion.objects.create(
+            material_id_orig=self.mat_reynosa_urgente.id,
+            material=self.mat_reynosa_urgente,
+            num_parte=self.mat_reynosa_urgente.Item,
+            estado='EN_PROCESO',
+            caracteristicas_evaluadas=[],
+        )
+
+        resp = self.client.get(reverse('listado_inspeccion:prioridades'))
+        self.assertEqual(resp.status_code, 200)
+
+        pendientes = {p['IdPrincipal']: p for p in resp.context['inspecciones_pendientes']}
+        self.assertTrue(pendientes[self.mat_reynosa_normal_viejo.id]['InspeccionIniciada'])
+        self.assertEqual(pendientes[self.mat_reynosa_normal_viejo.id]['CaracteristicasEvaluadasCount'], 1)
+        self.assertFalse(pendientes[self.mat_reynosa_urgente.id]['InspeccionIniciada'])
+        self.assertEqual(pendientes[self.mat_reynosa_urgente.id]['CaracteristicasEvaluadasCount'], 0)
+
+        self.assertContains(resp, 'data-iniciada="1"')
+        self.assertContains(resp, 'data-iniciada="0"')

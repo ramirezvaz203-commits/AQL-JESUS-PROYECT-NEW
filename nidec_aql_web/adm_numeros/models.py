@@ -255,11 +255,18 @@ class tblrec_caracteristicas(models.Model):
 class herramientas(models.Model):
     """
     Catálogo Maestro de Herramientas e Instrumentos de Medición (`tbl_herramientas`).
-    Alimenta las listas desplegables de métodos de inspección y gestiona el stock
-    físico disponible en el área de Inspección Recibos (`cantidad_disponible`).
+    Alimenta las listas desplegables de métodos de inspección, gestiona el stock
+    físico disponible en el área de Inspección Recibos (`cantidad_disponible`)
+    y almacena la información de calibración (Gage NID, estado, fechas, tipo y condición).
     """
     id_herramienta = models.AutoField(primary_key=True, db_column='id')
+    gage_nid = models.CharField(max_length=100, db_column='gage_nid', blank=True, null=True)
     descripcion = models.CharField(max_length=150, db_column='descripcion', blank=True, null=True)
+    estado_cal = models.CharField(max_length=50, db_column='estado_cal', blank=True, null=True)
+    ultima_cal = models.DateField(db_column='ultima_cal', blank=True, null=True)
+    proxima_cal = models.DateField(db_column='proxima_cal', blank=True, null=True)
+    tipo_cal = models.CharField(max_length=50, db_column='tipo_cal', blank=True, null=True)
+    condicion = models.CharField(max_length=50, db_column='condicion', blank=True, null=True)
     cantidad_disponible = models.IntegerField(db_column='cantidad_disponible', default=1, blank=True, null=True)
 
     class Meta:

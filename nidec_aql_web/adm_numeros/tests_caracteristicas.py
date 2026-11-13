@@ -20,14 +20,29 @@ class CaracteristicasCalculoTests(TestCase):
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS tbl_herramientas (
                     id INT AUTO_INCREMENT PRIMARY KEY,
+                    gage_nid VARCHAR(100) NULL,
                     descripcion VARCHAR(150),
+                    estado_cal VARCHAR(50) NULL,
+                    ultima_cal DATE NULL,
+                    proxima_cal DATE NULL,
+                    tipo_cal VARCHAR(50) NULL,
+                    condicion VARCHAR(50) NULL,
                     cantidad_disponible INT DEFAULT 1
                 );
             """)
-            try:
-                cursor.execute("ALTER TABLE tbl_herramientas ADD COLUMN cantidad_disponible INT DEFAULT 1;")
-            except Exception:
-                pass
+            for col_def in (
+                "gage_nid VARCHAR(100) NULL",
+                "estado_cal VARCHAR(50) NULL",
+                "ultima_cal DATE NULL",
+                "proxima_cal DATE NULL",
+                "tipo_cal VARCHAR(50) NULL",
+                "condicion VARCHAR(50) NULL",
+                "cantidad_disponible INT DEFAULT 1",
+            ):
+                try:
+                    cursor.execute(f"ALTER TABLE tbl_herramientas ADD COLUMN {col_def};")
+                except Exception:
+                    pass
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS tblrec_caracteristicas (
                     id_caracteristica INT AUTO_INCREMENT PRIMARY KEY,

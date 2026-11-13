@@ -185,9 +185,9 @@ body.dark-mode .icon-sun {
    LAYOUT Y TARJETAS KPI
    ========================================== */
 .main-wrapper {
-    max-width: 1400px;
+    max-width: 1720px;
     margin: 1.5rem auto;
-    padding: 0 1.5rem 2.5rem;
+    padding: 0 1.25rem 2.5rem;
 }
 
 .kpi-grid {
@@ -265,7 +265,7 @@ body.dark-mode .icon-sun {
 }
 
 /* ==========================================
-   PANEL Y BARRA DE FILTROS
+   PANEL Y TARJETA DE FILTROS
    ========================================== */
 .panel-card {
     background: var(--bg-card);
@@ -275,8 +275,77 @@ body.dark-mode .icon-sun {
     overflow: hidden;
 }
 
-.toolbar-filtros {
+.filtros-card {
+    margin-bottom: 1.25rem;
+}
+
+.filtros-card-header {
+    padding: 0.9rem 1.35rem;
+    border-bottom: 1px solid var(--border-color);
+    background: var(--bg-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.filtros-card-title {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    color: var(--nidec-green);
+}
+
+.filtros-card-title h2 {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.filtros-card-body {
     padding: 1.15rem 1.35rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.filtros-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.filtros-top-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+}
+
+.filtros-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 0.85rem;
+}
+
+.filtro-campo {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.filtro-campo label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+}
+
+.toolbar-filtros {
+    padding: 1rem 1.35rem;
     border-bottom: 1px solid var(--border-color);
     display: flex;
     align-items: center;
@@ -284,6 +353,27 @@ body.dark-mode .icon-sun {
     flex-wrap: wrap;
     gap: 1rem;
     background: var(--bg-subtle);
+}
+
+.tabla-header-info {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.tabla-header-info h2 {
+    font-size: 0.98rem;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.tabla-resumen-pill {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--nidec-green);
+    background: var(--nidec-green-soft);
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
 }
 
 .form-filtros {
@@ -394,13 +484,34 @@ body.dark-mode .icon-sun {
 .tabla-herramientas thead th {
     background: var(--bg-subtle);
     color: var(--text-muted);
-    font-size: 0.78rem;
+    font-size: 0.74rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    padding: 0.9rem 1.15rem;
+    padding: 0.85rem 0.65rem;
     text-align: left;
     border-bottom: 1px solid var(--border-color);
+    white-space: nowrap;
+}
+
+.input-filtro-col,
+.select-filtro-col {
+    width: 100%;
+    padding: 0.5rem 0.7rem;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--bg-subtle);
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 500;
+    outline: none;
+}
+
+.input-filtro-col:focus,
+.select-filtro-col:focus {
+    border-color: var(--nidec-green);
+    box-shadow: 0 0 0 2px rgba(0, 155, 74, 0.14);
 }
 
 .tabla-herramientas tbody tr {
@@ -413,14 +524,70 @@ body.dark-mode .icon-sun {
 }
 
 .tabla-herramientas td {
-    padding: 0.85rem 1.15rem;
-    font-size: 0.92rem;
+    padding: 0.55rem 0.5rem;
+    font-size: 0.88rem;
     vertical-align: middle;
 }
 
 .col-id {
     font-weight: 700;
-    color: var(--text-muted);
+    color: var(--text-main);
+    white-space: nowrap;
+    padding-left: 0.9rem !important;
+}
+
+.gage-id-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+}
+
+.gage-nid-texto {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.col-input-cell {
+    min-width: 110px;
+}
+
+.input-tabla {
+    width: 100%;
+    padding: 0.42rem 0.55rem;
+    border: 1px solid var(--border-color);
+    border-radius: 7px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 0.84rem;
+    font-weight: 500;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.25s ease;
+}
+
+.input-tabla:focus {
+    border-color: var(--nidec-green);
+    box-shadow: 0 0 0 2px rgba(0, 155, 74, 0.16);
+}
+
+.input-desc {
+    min-width: 190px;
+    font-weight: 600;
+}
+
+.input-corto {
+    min-width: 105px;
+}
+
+.input-fecha {
+    min-width: 132px;
+}
+
+.input-guardado {
+    border-color: #10b981 !important;
+    background-color: rgba(16, 185, 129, 0.12) !important;
 }
 
 .herramienta-nombre-wrap {
@@ -572,6 +739,8 @@ body.dark-mode .icon-sun {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
     background: var(--bg-subtle);
 }
 
@@ -582,11 +751,13 @@ body.dark-mode .icon-sun {
 
 .paginacion-links {
     display: flex;
-    gap: 0.5rem;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.35rem;
 }
 
 .btn-pag {
-    padding: 0.4rem 0.85rem;
+    padding: 0.4rem 0.78rem;
     border-radius: 7px;
     border: 1px solid var(--border-color);
     background: var(--bg-card);
@@ -594,11 +765,30 @@ body.dark-mode .icon-sun {
     text-decoration: none;
     font-size: 0.84rem;
     font-weight: 600;
+    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
 }
 
 .btn-pag:hover {
     border-color: var(--nidec-green);
     color: var(--nidec-green);
+}
+
+.btn-pag-activa {
+    background: var(--nidec-green);
+    border-color: var(--nidec-green);
+    color: #ffffff;
+    cursor: default;
+}
+
+.btn-pag-activa:hover {
+    color: #ffffff;
+}
+
+.pag-ellipsis {
+    padding: 0.4rem 0.35rem;
+    color: var(--text-muted);
+    font-size: 0.84rem;
+    font-weight: 700;
 }
 
 /* ==========================================
@@ -628,6 +818,22 @@ body.dark-mode .icon-sun {
     max-width: 500px;
     box-shadow: var(--shadow-md);
     overflow: hidden;
+}
+
+.modal-card-wide {
+    max-width: 620px;
+}
+
+.modal-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.9rem;
+}
+
+@media (max-width: 580px) {
+    .modal-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 .modal-header {

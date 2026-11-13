@@ -30,6 +30,7 @@ def prioridades_asignadas_view(request):
 
     inspecciones_pendientes = []
     ids_procesados = set()
+    inspecciones_proceso = request.session.get('inspecciones_proceso', {})
 
     for item in items_cola:
         original = item.material
@@ -39,6 +40,9 @@ def prioridades_asignadas_view(request):
             continue
 
         ids_procesados.add(str(id_principal))
+        evaluadas = item.caracteristicas_evaluadas or []
+        if not evaluadas:
+            evaluadas = inspecciones_proceso.get(str(id_principal), {}).get('caracteristicas_evaluadas', []) or []
 
         inspecciones_pendientes.append({
             'IdPrincipal': id_principal,
@@ -52,6 +56,8 @@ def prioridades_asignadas_view(request):
             'Prioridad': original.Prioridad if (original and original.Prioridad) else 2,
             'Auditor': item.auditor or '',
             'EstadoCola': item.estado,
+            'InspeccionIniciada': len(evaluadas) > 0,
+            'CaracteristicasEvaluadasCount': len(evaluadas),
         })
 
     # 2. Respaldo por si hay ítems legacy en la sesión que aún no estaban en la BD
@@ -61,6 +67,7 @@ def prioridades_asignadas_view(request):
             continue
         original = MaterialInspec.objects.filter(pk=int(id_sesion), tipo=10).first()
         if original:
+            evaluadas_sesion = inspecciones_proceso.get(str(original.id), {}).get('caracteristicas_evaluadas', []) or []
             inspecciones_pendientes.append({
                 'IdPrincipal': original.id,
                 'IdSubItem': datos_sesion.get('IdSubItem', ''),
@@ -73,6 +80,8 @@ def prioridades_asignadas_view(request):
                 'Prioridad': original.Prioridad or 2,
                 'Auditor': 'Auditor',
                 'EstadoCola': 'PENDIENTE',
+                'InspeccionIniciada': len(evaluadas_sesion) > 0,
+                'CaracteristicasEvaluadasCount': len(evaluadas_sesion),
             })
 
     # 3. Urgentes (Prioridad = 1) primero en la cola, el resto ordenados por fecha FIFO

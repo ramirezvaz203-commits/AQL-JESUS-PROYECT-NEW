@@ -375,17 +375,48 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }
 
-        if (textoEstado) {
-            textoEstado.innerHTML = `<strong style="color: var(--nidec-green-dark)">Lote #${idPrincipal} (${itemNum}) seleccionado.</strong> Presione 'Iniciar Inspección Física'.`;
-        }
-
         // Resaltado de fila activa en la tabla
         document.querySelectorAll('.fila-proceso').forEach(tr => tr.classList.remove('fila-activa'));
         const filaActual = document.getElementById(`fila-${idPrincipal}`);
         if (filaActual) {
             filaActual.classList.add('fila-activa');
         }
+
+        if (textoEstado) {
+            if (filaActual && filaActual.classList.contains('fila-iniciada')) {
+                const cantEvaluadas = parseInt(filaActual.dataset.evaluadas || '0', 10);
+                const sufijo = cantEvaluadas > 0 ? ` (${cantEvaluadas} característica(s) evaluada(s))` : '';
+                textoEstado.innerHTML = `<strong style="color: #b45309">Lote #${idPrincipal} (${itemNum}) iniciado — Pendiente por terminar${sufijo}.</strong> Presione 'Iniciar Inspección Física' para continuar.`;
+            } else {
+                textoEstado.innerHTML = `<strong style="color: var(--nidec-green-dark)">Lote #${idPrincipal} (${itemNum}) seleccionado.</strong> Presione 'Iniciar Inspección Física'.`;
+            }
+        }
     };
+
+    // --------------------------------------------------------------------------
+    // 9.1 Marcado visual de inspecciones iniciadas (pendientes por terminar)
+    // --------------------------------------------------------------------------
+    function marcarInspeccionesIniciadas() {
+        const filas = document.querySelectorAll('#tbody-proceso .fila-proceso');
+        filas.forEach(fila => {
+            const iniciada = fila.dataset.iniciada === '1';
+            const evaluadas = parseInt(fila.dataset.evaluadas || '0', 10);
+
+            if (iniciada || evaluadas > 0) {
+                fila.classList.add('fila-iniciada');
+                fila.title = `Inspección iniciada (${evaluadas} característica(s) evaluada(s)) • Pendiente por terminar — Clic para seleccionar • Doble clic para continuar`;
+
+                const itemWrap = fila.querySelector('.col-item > div');
+                if (itemWrap && !itemWrap.querySelector('.badge-inspeccion-iniciada')) {
+                    const badge = document.createElement('span');
+                    badge.className = 'badge-inspeccion-iniciada';
+                    badge.title = `Inspección iniciada: ${evaluadas} característica(s) inspeccionada(s), pendiente por terminar`;
+                    badge.textContent = '⏳ PENDIENTE POR TERMINAR';
+                    itemWrap.appendChild(badge);
+                }
+            }
+        });
+    }
 
     window.limpiarSeleccion = function () {
         if (cajaId) cajaId.value = '';
@@ -421,6 +452,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // --------------------------------------------------------------------------
     // 10. Inicialización
     // --------------------------------------------------------------------------
+    marcarInspeccionesIniciadas();
     poblarDesplegablesDesdeTabla();
     aplicarFiltros(true);
 });

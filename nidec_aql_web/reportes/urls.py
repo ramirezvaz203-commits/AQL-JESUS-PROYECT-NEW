@@ -25,6 +25,13 @@ urlpatterns = [
     # Endpoint AJAX para impresión de etiquetas Zebra FIR-004
     path('api/imprimir-etiqueta/', views.imprimir_etiqueta_reportes_ajax, name='imprimir_etiqueta'),
 
-    # Endpoint AJAX para consultar características inspeccionadas por id_registro
-    path('api/detalles-inspeccion/', views.obtener_detalles_inspeccion_ajax, name='detalles_inspeccion'),
+    # Endpoint AJAX para detalles de características inspeccionadas por número de parte
+    path('api/detalles-caracteristicas/', views.detalles_caracteristicas_ajax, name='detalles_caracteristicas'),
+
+    # Exportación a Excel (.xlsx) de características inspeccionadas filtradas
+    path('exportar-detalles-excel/', views.exportar_detalles_excel_view, name='exportar_detalles_excel'),
+
+    # Formato FIR-001 ("RECHAZADO NO USAR"): generación de Excel y envío por correo a departamentos
+    path('api/fir001/generar-excel/', views.generar_excel_fir001_view, name='generar_excel_fir001'),
+    path('api/fir001/enviar-correo/', views.enviar_correo_fir001_ajax, name='enviar_correo_fir001'),
 ]

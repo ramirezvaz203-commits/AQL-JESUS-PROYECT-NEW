@@ -148,11 +148,52 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 # ---------------------------------------------------------------------------
 # 11. COMUNICACIÓN Y SERVICIOS EXTERNOS (EMAIL, IMPRESORA, PLANOS PDF)
 # ---------------------------------------------------------------------------
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+import django
+
+_email_host = os.getenv('EMAIL_HOST', '')
+_email_port = int(os.getenv('EMAIL_PORT', '587'))
+_email_user = os.getenv('EMAIL_HOST_USER', '')
+_email_password = os.getenv('EMAIL_HOST_PASSWORD', '')
+_email_use_tls = os.getenv('EMAIL_USE_TLS', 'True').lower() in ('true', '1', 't')
+_email_use_ssl = os.getenv('EMAIL_USE_SSL', 'False').lower() in ('true', '1', 't')
+_email_backend = os.getenv(
+    'EMAIL_BACKEND',
+    'django.core.mail.backends.smtp.EmailBackend'
+    if _email_host else 'django.core.mail.backends.console.EmailBackend'
+)
+
+if django.VERSION >= (6, 0):
+    if _email_host:
+        MAILERS = {
+            'default': {
+                'BACKEND': _email_backend,
+                'HOST': _email_host,
+                'PORT': _email_port,
+                'USER': _email_user,
+                'PASSWORD': _email_password,
+                'USE_TLS': _email_use_tls,
+                'USE_SSL': _email_use_ssl,
+            },
+        }
+    else:
+        MAILERS = {
+            'default': {
+                'BACKEND': _email_backend,
+            },
+        }
+else:
+    EMAIL_BACKEND = _email_backend
+    EMAIL_HOST = _email_host
+    EMAIL_PORT = _email_port
+    EMAIL_HOST_USER = _email_user
+    EMAIL_HOST_PASSWORD = _email_password
+    EMAIL_USE_TLS = _email_use_tls
+    EMAIL_USE_SSL = _email_use_ssl
+
+DEFAULT_FROM_EMAIL = os.getenv(
+    'DEFAULT_FROM_EMAIL',
+    _email_user or 'noreply-aql@nidec.local'
+)
 
 # Servidor o carpeta de dibujos de ingeniería (planos PDF)
 RUTA_DIBUJOS = os.getenv(

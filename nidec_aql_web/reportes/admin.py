@@ -25,10 +25,10 @@ class RegistroInspeccionAdmin(admin.ModelAdmin):
 class DetalleInspeccionAdmin(admin.ModelAdmin):
     """Configuración administrativa para el detalle de características inspeccionadas."""
     list_display = (
-        'id_inspeccion', 'id_registro', 'lote', 'num_parte',
-        'componente', 'caracteristica', 'lectura', 'met_inspeccion', 'estado'
+        'id_inspeccion', 'id_registro', 'lote', 'num_parte', 'proveedor',
+        'componente', 'caracteristica', 'lectura', 'met_inspeccion', 'estado', 'fecha_registro'
     )
-    search_fields = ('id_registro', 'lote', 'num_parte', 'caracteristica', 'met_inspeccion', 'inspector')
+    search_fields = ('id_registro', 'lote', 'num_parte', 'proveedor', 'caracteristica', 'met_inspeccion', 'inspector')
     list_filter = ('estado', 'met_inspeccion', 'estado_registro')
     readonly_fields = ('id_inspeccion',)
     ordering = ('-id_inspeccion',)
