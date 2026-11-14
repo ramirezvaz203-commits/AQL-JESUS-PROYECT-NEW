@@ -10,8 +10,8 @@
     --bg-page: #f4f7f9;
     --bg-card: #ffffff;
     --bg-subtle: #f8fafc;
-    --text-main: #0f172a;
-    --text-muted: #64748b;
+    --text-main: #000000;
+    --text-muted: #000000;
     --border-color: #e2e8f0;
     --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.05);
     --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
@@ -40,6 +40,8 @@ body.dark-mode {
 
 body {
     font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+    font-size: 16.5px;
+    font-weight: 700;
     background-color: var(--bg-page);
     color: var(--text-main);
     min-height: 100vh;
@@ -76,10 +78,10 @@ body {
     text-decoration: none;
     background: rgba(255, 255, 255, 0.14);
     border: 1px solid rgba(255, 255, 255, 0.24);
-    padding: 0.48rem 0.9rem;
+    padding: 0.55rem 1.05rem;
     border-radius: 8px;
-    font-size: 0.88rem;
-    font-weight: 600;
+    font-size: 0.96rem;
+    font-weight: 800;
     transition: all 0.2s ease;
 }
 
@@ -103,22 +105,23 @@ body {
 .brand-badge {
     background: #ffffff;
     color: #009b4a;
-    font-weight: 700;
-    font-size: 0.82rem;
+    font-weight: 900;
+    font-size: 0.94rem;
     letter-spacing: 0.08em;
-    padding: 0.3rem 0.6rem;
+    padding: 0.35rem 0.7rem;
     border-radius: 6px;
 }
 
 .brand-titles h1 {
-    font-size: 1.15rem;
-    font-weight: 700;
+    font-size: 1.35rem;
+    font-weight: 900;
     line-height: 1.2;
 }
 
 .brand-titles p {
-    font-size: 0.78rem;
-    opacity: 0.9;
+    font-size: 0.92rem;
+    font-weight: 700;
+    opacity: 0.95;
 }
 
 .topbar-right {
@@ -134,11 +137,11 @@ body {
     background: #ffffff;
     color: #007a3a;
     border: none;
-    padding: 0.52rem 1rem;
+    padding: 0.62rem 1.15rem;
     border-radius: 8px;
     font-family: inherit;
-    font-size: 0.88rem;
-    font-weight: 700;
+    font-size: 0.98rem;
+    font-weight: 800;
     cursor: pointer;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
     transition: all 0.2s ease;
@@ -185,26 +188,27 @@ body.dark-mode .icon-sun {
    LAYOUT Y TARJETAS KPI
    ========================================== */
 .main-wrapper {
-    max-width: 1720px;
-    margin: 1.5rem auto;
-    padding: 0 1.25rem 2.5rem;
+    max-width: 98%;
+    width: 97%;
+    margin: 1.75rem auto;
+    padding: 0 1.4rem 3rem;
 }
 
 .kpi-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-    gap: 1.1rem;
-    margin-bottom: 1.5rem;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1.25rem;
+    margin-bottom: 1.6rem;
 }
 
 .kpi-card {
     background: var(--bg-card);
     border: 1px solid var(--border-color);
     border-radius: 12px;
-    padding: 1.15rem 1.25rem;
+    padding: 1.35rem 1.45rem;
     display: flex;
     align-items: center;
-    gap: 1rem;
+    gap: 1.1rem;
     box-shadow: var(--shadow-sm);
 }
 
@@ -244,23 +248,24 @@ body.dark-mode .icon-sun {
 }
 
 .kpi-label {
-    font-size: 0.78rem;
-    font-weight: 600;
+    font-size: 0.9rem;
+    font-weight: 900;
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: var(--text-muted);
 }
 
 .kpi-value {
-    font-size: 1.65rem;
-    font-weight: 700;
+    font-size: 2rem;
+    font-weight: 900;
     color: var(--text-main);
     line-height: 1.2;
-    margin: 0.15rem 0;
+    margin: 0.2rem 0;
 }
 
 .kpi-sub {
-    font-size: 0.76rem;
+    font-size: 0.88rem;
+    font-weight: 700;
     color: var(--text-muted);
 }
 
@@ -297,16 +302,16 @@ body.dark-mode .icon-sun {
 }
 
 .filtros-card-title h2 {
-    font-size: 0.95rem;
-    font-weight: 700;
+    font-size: 1.12rem;
+    font-weight: 900;
     color: var(--text-main);
 }
 
 .filtros-card-body {
-    padding: 1.15rem 1.35rem;
+    padding: 1.3rem 1.5rem;
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: 1.1rem;
 }
 
 .filtros-top-row {
@@ -337,15 +342,15 @@ body.dark-mode .icon-sun {
 }
 
 .filtro-campo label {
-    font-size: 0.75rem;
-    font-weight: 700;
+    font-size: 0.88rem;
+    font-weight: 900;
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: var(--text-muted);
 }
 
 .toolbar-filtros {
-    padding: 1rem 1.35rem;
+    padding: 1.15rem 1.5rem;
     border-bottom: 1px solid var(--border-color);
     display: flex;
     align-items: center;
@@ -362,17 +367,17 @@ body.dark-mode .icon-sun {
 }
 
 .tabla-header-info h2 {
-    font-size: 0.98rem;
-    font-weight: 700;
+    font-size: 1.15rem;
+    font-weight: 900;
     color: var(--text-main);
 }
 
 .tabla-resumen-pill {
-    font-size: 0.78rem;
-    font-weight: 700;
+    font-size: 0.9rem;
+    font-weight: 800;
     color: var(--nidec-green);
     background: var(--nidec-green-soft);
-    padding: 0.25rem 0.65rem;
+    padding: 0.3rem 0.8rem;
     border-radius: 999px;
 }
 
@@ -403,7 +408,8 @@ body.dark-mode .icon-sun {
     background: transparent;
     color: var(--text-main);
     font-family: inherit;
-    font-size: 0.9rem;
+    font-size: 1rem;
+    font-weight: 700;
     width: 100%;
     outline: none;
 }
@@ -411,12 +417,12 @@ body.dark-mode .icon-sun {
 .select-filtro {
     background: var(--bg-card);
     color: var(--text-main);
-    border: 1px solid var(--border-color);
+    border: 1.5px solid var(--border-color);
     border-radius: 8px;
-    padding: 0.52rem 0.85rem;
+    padding: 0.58rem 0.95rem;
     font-family: inherit;
-    font-size: 0.88rem;
-    font-weight: 500;
+    font-size: 0.96rem;
+    font-weight: 700;
     outline: none;
 }
 
@@ -425,10 +431,10 @@ body.dark-mode .icon-sun {
     color: #ffffff;
     border: none;
     border-radius: 8px;
-    padding: 0.54rem 1.1rem;
+    padding: 0.6rem 1.2rem;
     font-family: inherit;
-    font-size: 0.88rem;
-    font-weight: 600;
+    font-size: 0.96rem;
+    font-weight: 800;
     cursor: pointer;
     transition: background 0.2s ease;
 }
@@ -438,13 +444,13 @@ body.dark-mode .icon-sun {
 }
 
 .btn-limpiar-filtro {
-    color: var(--text-muted);
+    color: var(--text-main);
     text-decoration: none;
-    font-size: 0.86rem;
-    font-weight: 600;
-    padding: 0.48rem 0.75rem;
+    font-size: 0.95rem;
+    font-weight: 800;
+    padding: 0.54rem 0.9rem;
     border-radius: 8px;
-    border: 1px solid var(--border-color);
+    border: 1.5px solid var(--border-color);
     background: var(--bg-card);
 }
 
@@ -455,11 +461,11 @@ body.dark-mode .icon-sun {
     background: var(--nidec-green);
     color: #ffffff;
     border: none;
-    padding: 0.56rem 1.1rem;
+    padding: 0.62rem 1.2rem;
     border-radius: 8px;
     font-family: inherit;
-    font-size: 0.88rem;
-    font-weight: 600;
+    font-size: 0.96rem;
+    font-weight: 800;
     cursor: pointer;
     transition: background 0.2s ease;
 }
@@ -483,28 +489,28 @@ body.dark-mode .icon-sun {
 
 .tabla-herramientas thead th {
     background: var(--bg-subtle);
-    color: var(--text-muted);
-    font-size: 0.74rem;
-    font-weight: 700;
+    color: var(--text-main);
+    font-size: 0.86rem;
+    font-weight: 900;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    padding: 0.85rem 0.65rem;
+    padding: 0.95rem 0.75rem;
     text-align: left;
-    border-bottom: 1px solid var(--border-color);
+    border-bottom: 1.5px solid var(--border-color);
     white-space: nowrap;
 }
 
 .input-filtro-col,
 .select-filtro-col {
     width: 100%;
-    padding: 0.5rem 0.7rem;
-    border: 1px solid var(--border-color);
+    padding: 0.58rem 0.8rem;
+    border: 1.5px solid var(--border-color);
     border-radius: 8px;
     background: var(--bg-subtle);
     color: var(--text-main);
     font-family: inherit;
-    font-size: 0.85rem;
-    font-weight: 500;
+    font-size: 0.94rem;
+    font-weight: 700;
     outline: none;
 }
 
@@ -524,13 +530,15 @@ body.dark-mode .icon-sun {
 }
 
 .tabla-herramientas td {
-    padding: 0.55rem 0.5rem;
-    font-size: 0.88rem;
+    padding: 0.7rem 0.6rem;
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: var(--text-main);
     vertical-align: middle;
 }
 
 .col-id {
-    font-weight: 700;
+    font-weight: 900;
     color: var(--text-main);
     white-space: nowrap;
     padding-left: 0.9rem !important;
@@ -544,25 +552,25 @@ body.dark-mode .icon-sun {
 
 .gage-nid-texto {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 0.84rem;
-    font-weight: 700;
+    font-size: 0.94rem;
+    font-weight: 800;
     color: var(--text-main);
 }
 
 .col-input-cell {
-    min-width: 110px;
+    min-width: 120px;
 }
 
 .input-tabla {
     width: 100%;
-    padding: 0.42rem 0.55rem;
-    border: 1px solid var(--border-color);
+    padding: 0.52rem 0.65rem;
+    border: 1.5px solid var(--border-color);
     border-radius: 7px;
     background: var(--bg-card);
     color: var(--text-main);
     font-family: inherit;
-    font-size: 0.84rem;
-    font-weight: 500;
+    font-size: 0.94rem;
+    font-weight: 700;
     outline: none;
     transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.25s ease;
 }
@@ -649,15 +657,15 @@ body.dark-mode .icon-sun {
 }
 
 .input-cantidad-inline {
-    width: 68px;
-    height: 34px;
+    width: 74px;
+    height: 36px;
     border: none;
     border-left: 1px solid var(--border-color);
     border-right: 1px solid var(--border-color);
     text-align: center;
     font-family: inherit;
-    font-size: 0.95rem;
-    font-weight: 700;
+    font-size: 1.05rem;
+    font-weight: 800;
     color: var(--text-main);
     background: transparent;
     outline: none;
@@ -671,10 +679,10 @@ body.dark-mode .icon-sun {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 0.3rem 0.75rem;
+    padding: 0.35rem 0.85rem;
     border-radius: 999px;
-    font-size: 0.78rem;
-    font-weight: 700;
+    font-size: 0.88rem;
+    font-weight: 800;
 }
 
 .badge-disponible {
@@ -701,11 +709,11 @@ body.dark-mode .icon-sun {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    padding: 0.4rem 0.7rem;
+    padding: 0.46rem 0.85rem;
     border-radius: 7px;
     font-family: inherit;
-    font-size: 0.8rem;
-    font-weight: 600;
+    font-size: 0.9rem;
+    font-weight: 800;
     cursor: pointer;
     border: 1px solid var(--border-color);
     background: var(--bg-card);
@@ -745,7 +753,8 @@ body.dark-mode .icon-sun {
 }
 
 .paginacion-info {
-    font-size: 0.84rem;
+    font-size: 0.95rem;
+    font-weight: 700;
     color: var(--text-muted);
 }
 
@@ -753,18 +762,18 @@ body.dark-mode .icon-sun {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 0.35rem;
+    gap: 0.4rem;
 }
 
 .btn-pag {
-    padding: 0.4rem 0.78rem;
+    padding: 0.48rem 0.9rem;
     border-radius: 7px;
-    border: 1px solid var(--border-color);
+    border: 1.5px solid var(--border-color);
     background: var(--bg-card);
     color: var(--text-main);
     text-decoration: none;
-    font-size: 0.84rem;
-    font-weight: 600;
+    font-size: 0.94rem;
+    font-weight: 800;
     transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
 }
 
@@ -815,13 +824,13 @@ body.dark-mode .icon-sun {
     border: 1px solid var(--border-color);
     border-radius: 14px;
     width: 100%;
-    max-width: 500px;
+    max-width: 620px;
     box-shadow: var(--shadow-md);
     overflow: hidden;
 }
 
 .modal-card-wide {
-    max-width: 620px;
+    max-width: 760px;
 }
 
 .modal-grid {
@@ -846,8 +855,8 @@ body.dark-mode .icon-sun {
 }
 
 .modal-header h2 {
-    font-size: 1.05rem;
-    font-weight: 700;
+    font-size: 1.22rem;
+    font-weight: 900;
 }
 
 .btn-cerrar-modal {
@@ -873,19 +882,20 @@ body.dark-mode .icon-sun {
 }
 
 .form-group label {
-    font-size: 0.86rem;
-    font-weight: 700;
+    font-size: 0.96rem;
+    font-weight: 800;
     color: var(--text-main);
 }
 
 .form-control {
-    padding: 0.65rem 0.85rem;
+    padding: 0.72rem 0.95rem;
     border-radius: 8px;
-    border: 1px solid var(--border-color);
+    border: 1.5px solid var(--border-color);
     background: var(--bg-subtle);
     color: var(--text-main);
     font-family: inherit;
-    font-size: 0.95rem;
+    font-size: 1.02rem;
+    font-weight: 700;
     outline: none;
 }
 
@@ -894,40 +904,41 @@ body.dark-mode .icon-sun {
 }
 
 .help-text {
-    font-size: 0.76rem;
+    font-size: 0.88rem;
+    font-weight: 700;
     color: var(--text-muted);
 }
 
 .modal-footer {
-    padding: 0.95rem 1.35rem;
+    padding: 1.05rem 1.45rem;
     background: var(--bg-subtle);
     border-top: 1px solid var(--border-color);
     display: flex;
     justify-content: flex-end;
-    gap: 0.65rem;
+    gap: 0.75rem;
 }
 
 .btn-secundario {
-    padding: 0.55rem 1rem;
+    padding: 0.62rem 1.15rem;
     border-radius: 8px;
-    border: 1px solid var(--border-color);
+    border: 1.5px solid var(--border-color);
     background: var(--bg-card);
     color: var(--text-main);
     font-family: inherit;
-    font-size: 0.88rem;
-    font-weight: 600;
+    font-size: 0.96rem;
+    font-weight: 800;
     cursor: pointer;
 }
 
 .btn-primario {
-    padding: 0.55rem 1.15rem;
+    padding: 0.62rem 1.3rem;
     border-radius: 8px;
     border: none;
     background: var(--nidec-green);
     color: #ffffff;
     font-family: inherit;
-    font-size: 0.88rem;
-    font-weight: 700;
+    font-size: 0.96rem;
+    font-weight: 800;
     cursor: pointer;
 }
 
@@ -955,10 +966,10 @@ body.dark-mode .icon-sun {
     padding: 0.8rem 1.15rem;
     border-radius: 8px;
     box-shadow: var(--shadow-md);
-    font-size: 0.88rem;
-    font-weight: 600;
-    min-width: 280px;
-    max-width: 420px;
+    font-size: 0.98rem;
+    font-weight: 700;
+    min-width: 310px;
+    max-width: 480px;
 }
 
 .toast-msg.error {

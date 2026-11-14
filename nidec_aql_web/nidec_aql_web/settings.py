@@ -150,7 +150,7 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 # ---------------------------------------------------------------------------
 import django
 
-_email_host = os.getenv('EMAIL_HOST', '')
+_email_host = os.getenv('EMAIL_HOST', 'smtp.office365.com')
 _email_port = int(os.getenv('EMAIL_PORT', '587'))
 _email_user = os.getenv('EMAIL_HOST_USER', '')
 _email_password = os.getenv('EMAIL_HOST_PASSWORD', '')
@@ -192,7 +192,7 @@ else:
 
 DEFAULT_FROM_EMAIL = os.getenv(
     'DEFAULT_FROM_EMAIL',
-    _email_user or 'noreply-aql@nidec.local'
+    _email_user or 'JesusAntonio.RamirezV@nidec-motor.com'
 )
 
 # Servidor o carpeta de dibujos de ingeniería (planos PDF)

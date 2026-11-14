@@ -10,6 +10,7 @@ import json
 import re
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
+from urllib.parse import quote, urlencode
 
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
@@ -523,3 +524,31 @@ def construir_cuerpo_correo_fir001(datos, usuario_nombre, usuario_email, mensaje
         "Se adjunta el formato FIR-001 en archivo Excel (.xlsx).",
     ])
     return "\n".join(lineas)
+
+
+def construir_urls_redaccion_correo(destinatarios, asunto, cuerpo):
+    """
+    Construye las URLs nativas para abrir la ventana de redacción de correo
+    en Gmail Web, Outlook Web (Microsoft 365) y cliente predeterminado (mailto:).
+    """
+    to_str = ",".join(destinatarios or [])
+    gmail_url = "https://mail.google.com/mail/?" + urlencode({
+        'view': 'cm',
+        'fs': '1',
+        'to': to_str,
+        'su': asunto,
+        'body': cuerpo,
+    })
+    outlook_url = "https://outlook.office.com/mail/deeplink/compose?" + urlencode({
+        'to': to_str,
+        'subject': asunto,
+        'body': cuerpo,
+    })
+    mailto_query = urlencode({'subject': asunto, 'body': cuerpo}, quote_via=quote)
+    mailto_url = f"mailto:{quote(to_str, safe=',@')}?{mailto_query}"
+
+    return {
+        'gmail': gmail_url,
+        'outlook': outlook_url,
+        'mailto': mailto_url,
+    }

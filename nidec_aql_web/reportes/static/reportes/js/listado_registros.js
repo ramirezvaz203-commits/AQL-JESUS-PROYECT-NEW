@@ -1422,6 +1422,33 @@ function recolectarFormDataFir001() {
     return fd;
 }
 
+function _descargarBlobArchivo(blob, filename) {
+    const urlObj = window.URL.createObjectURL(blob);
+    const enlace = document.createElement('a');
+    enlace.href = urlObj;
+    enlace.download = filename || 'FIR-001_Rechazo.xlsx';
+    document.body.appendChild(enlace);
+    enlace.click();
+    enlace.remove();
+    window.URL.revokeObjectURL(urlObj);
+}
+
+function _base64ToBlob(base64, mimeType) {
+    const byteChars = atob(base64);
+    const byteNums = new Array(byteChars.length);
+    for (let i = 0; i < byteChars.length; i++) {
+        byteNums[i] = byteChars.charCodeAt(i);
+    }
+    return new Blob([new Uint8Array(byteNums)], { type: mimeType });
+}
+
+function _mostrarAlertaFir001Html(htmlMensaje, tipo) {
+    const alerta = document.getElementById('alertaFir001Modal');
+    if (!alerta) return;
+    alerta.className = `fir001-alerta-modal ${tipo === 'success' ? 'exito' : 'error'}`;
+    alerta.innerHTML = htmlMensaje;
+}
+
 function generarExcelFir001() {
     const btn = document.getElementById('btnGenerarExcelFir001');
     const csrfToken = obtenerCsrfToken();
@@ -1460,14 +1487,7 @@ function generarExcelFir001() {
         return { blob, filename };
     })
     .then(({ blob, filename }) => {
-        const urlObj = window.URL.createObjectURL(blob);
-        const enlace = document.createElement('a');
-        enlace.href = urlObj;
-        enlace.download = filename;
-        document.body.appendChild(enlace);
-        enlace.click();
-        enlace.remove();
-        window.URL.revokeObjectURL(urlObj);
+        _descargarBlobArchivo(blob, filename);
 
         _mostrarAlertaFir001(`✔ Archivo Excel generado correctamente (${filename}).`, 'success');
         mostrarToast(`Excel FIR-001 generado: ${filename}`, 'success');
@@ -1510,6 +1530,12 @@ function enviarCorreoFir001() {
         return;
     }
 
+    const proveedor = _getValorCampoFir001('firProveedorCorreo') || 'gmail';
+    // Abrir ventana de manera síncrona para evitar bloqueo de popups en navegador web
+    const ventanaCorreo = (proveedor === 'gmail' || proveedor === 'outlook')
+        ? window.open('about:blank', '_blank')
+        : null;
+
     const btn = document.getElementById('btnEnviarCorreoFir001');
     const csrfToken = obtenerCsrfToken();
     const urls = getReportesUrls();
@@ -1521,7 +1547,7 @@ function enviarCorreoFir001() {
     if (btn) {
         btn.disabled = true;
         textoOriginal = btn.innerHTML;
-        btn.innerHTML = '<span>⏳ Enviando correo...</span>';
+        btn.innerHTML = '<span>⏳ Preparando correo y Excel...</span>';
     }
     _mostrarAlertaFir001('', '');
 
@@ -1535,17 +1561,46 @@ function enviarCorreoFir001() {
     })
     .then(res => res.json().then(data => ({ ok: res.ok, data })))
     .then(({ ok, data }) => {
-        if (ok && data.status === 'success') {
-            _mostrarAlertaFir001(`✔ ${data.message}`, 'success');
-            mostrarToast(data.message, 'success');
-        } else {
-            const errMsg = data.message || 'No se pudo enviar el correo a los departamentos.';
+        if (!ok || data.status !== 'success') {
+            if (ventanaCorreo && !ventanaCorreo.closed) ventanaCorreo.close();
+            const errMsg = data.message || 'No se pudo preparar el correo para los departamentos.';
             _mostrarAlertaFir001(`✖ ${errMsg}`, 'error');
             mostrarToast(errMsg, 'error');
+            return;
         }
+
+        if (data.excel_base64) {
+            const blob = _base64ToBlob(
+                data.excel_base64,
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            );
+            _descargarBlobArchivo(blob, data.archivo || 'FIR-001_Rechazo.xlsx');
+        }
+
+        const urlsCompose = data.urls_correo || {};
+        const composeUrl = urlsCompose[proveedor] || urlsCompose.gmail || urlsCompose.mailto || '';
+
+        if (composeUrl) {
+            if (proveedor === 'mailto') {
+                window.location.href = composeUrl;
+            } else if (ventanaCorreo && !ventanaCorreo.closed) {
+                ventanaCorreo.location.href = composeUrl;
+            } else {
+                window.open(composeUrl, '_blank', 'noopener');
+            }
+        } else if (ventanaCorreo && !ventanaCorreo.closed) {
+            ventanaCorreo.close();
+        }
+
+        const linkHtml = composeUrl
+            ? ` <a href="${escapeHtmlReporte(composeUrl)}" target="_blank" rel="noopener" style="font-weight: 800; text-decoration: underline; color: inherit;">Abrir correo nuevamente</a>`
+            : '';
+        _mostrarAlertaFir001Html(`✔ ${escapeHtmlReporte(data.message)}${linkHtml}`, 'success');
+        mostrarToast(data.message, 'success');
     })
     .catch(() => {
-        const errMsg = 'Error de comunicación con el servidor al intentar enviar el correo.';
+        if (ventanaCorreo && !ventanaCorreo.closed) ventanaCorreo.close();
+        const errMsg = 'Error de comunicación con el servidor al intentar preparar el correo.';
         _mostrarAlertaFir001(`✖ ${errMsg}`, 'error');
         mostrarToast(errMsg, 'error');
     })

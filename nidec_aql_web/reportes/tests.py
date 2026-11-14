@@ -502,8 +502,6 @@ class FormatoFir001ExcelYCorreoTests(TestCase):
         self.assertEqual(ws['N32'].value, 'FIR-001')
 
     def test_usuario_sin_correo_o_invalido_no_puede_enviar_correo(self):
-        from django.core import mail
-
         for username in ('AUDITOR_SIN_EMAIL', 'AUDITOR_BAD_EMAIL'):
             self.client.login(username=username, password='password123')
             resp = self.client.post(
@@ -512,11 +510,8 @@ class FormatoFir001ExcelYCorreoTests(TestCase):
             )
             self.assertEqual(resp.status_code, 403)
             self.assertEqual(resp.json().get('status'), 'error')
-        self.assertEqual(len(mail.outbox), 0)
 
     def test_validacion_destinatarios_correo_departamentos(self):
-        from django.core import mail
-
         self.client.login(username='AUDITOR_EMAIL', password='password123')
         resp_vacio = self.client.post(
             self.url_enviar_correo,
@@ -530,12 +525,11 @@ class FormatoFir001ExcelYCorreoTests(TestCase):
         )
         self.assertEqual(resp_bad.status_code, 400)
         self.assertIn('no_es_correo', resp_bad.json().get('message', ''))
-        self.assertEqual(len(mail.outbox), 0)
 
-    def test_usuario_con_correo_valido_envia_correo_con_adjunto_excel(self):
+    def test_usuario_con_correo_valido_prepara_correo_web_y_excel_base64(self):
+        import base64
         from io import BytesIO
         import openpyxl
-        from django.core import mail
 
         self.client.login(username='AUDITOR_EMAIL', password='password123')
         resp = self.client.post(
@@ -550,20 +544,20 @@ class FormatoFir001ExcelYCorreoTests(TestCase):
         data = resp.json()
         self.assertEqual(data.get('status'), 'success')
         self.assertEqual(data.get('destinatarios'), ['ingenieria@nidec.com', 'produccion@nidec.com'])
+        self.assertTrue(data.get('archivo', '').endswith('.xlsx'))
+        self.assertIn('X277755120005', data.get('asunto', ''))
+        self.assertIn('15474', data.get('asunto', ''))
+        self.assertIn('Favor de revisar lote detenido en línea 3.', data.get('cuerpo', ''))
 
-        self.assertEqual(len(mail.outbox), 1)
-        enviado = mail.outbox[0]
-        self.assertEqual(enviado.to, ['ingenieria@nidec.com', 'produccion@nidec.com'])
-        self.assertEqual(enviado.reply_to, ['auditor.calidad@nidec.com'])
-        self.assertIn('X277755120005', enviado.subject)
-        self.assertIn('15474', enviado.subject)
-        self.assertIn('Favor de revisar lote detenido en línea 3.', enviado.body)
-        self.assertEqual(len(enviado.attachments), 1)
+        urls_correo = data.get('urls_correo', {})
+        self.assertTrue(urls_correo.get('gmail', '').startswith('https://mail.google.com/mail/?'))
+        self.assertIn('ingenieria%40nidec.com', urls_correo.get('gmail', ''))
+        self.assertTrue(urls_correo.get('outlook', '').startswith('https://outlook.office.com/mail/deeplink/compose?'))
+        self.assertTrue(urls_correo.get('mailto', '').startswith('mailto:ingenieria@nidec.com,produccion@nidec.com?'))
+        self.assertNotIn('+', urls_correo.get('mailto', ''))
 
-        adj_nombre, adj_bytes, adj_mime = enviado.attachments[0]
-        self.assertTrue(adj_nombre.endswith('.xlsx'))
-        self.assertEqual(adj_mime, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-        wb = openpyxl.load_workbook(BytesIO(adj_bytes))
+        xlsx_bytes = base64.b64decode(data.get('excel_base64', ''))
+        wb = openpyxl.load_workbook(BytesIO(xlsx_bytes))
         self.assertEqual(wb.active['C3'].value, 'RECHAZADO NO USAR')
         self.assertEqual(wb.active['D32'].value, 15474)
 

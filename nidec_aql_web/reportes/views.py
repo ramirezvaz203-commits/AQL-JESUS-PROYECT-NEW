@@ -6,14 +6,13 @@ Consulta histórica de lotes inspeccionados, modificación de dictámenes
 =============================================================================
 """
 
+import base64
 import json
 import re
 from datetime import datetime
 
 from django.shortcuts import render
 from django.http import JsonResponse, HttpResponse
-from django.conf import settings
-from django.core.mail import EmailMessage
 from django.views.decorators.http import require_POST, require_GET
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.core.cache import cache
@@ -31,6 +30,7 @@ from main.decorators import permiso_modulo_requerido, es_gerente_o_supervisor, r
 from reportes.models import RegistroInspeccion, DetalleInspeccion
 from reportes.fir001 import (
     construir_cuerpo_correo_fir001,
+    construir_urls_redaccion_correo,
     extraer_datos_fir001,
     generar_workbook_fir001,
     nombre_archivo_fir001,
@@ -1218,9 +1218,11 @@ def generar_excel_fir001_view(request):
 @require_POST
 def enviar_correo_fir001_ajax(request):
     """
-    Envía por correo electrónico el resumen FIR-001 y el archivo Excel (.xlsx)
-    adjunto a los departamentos indicados. Exclusivo para usuarios que tengan
-    un correo electrónico registrado y válido en el sistema.
+    Valida al usuario remitente y a los destinatarios departamentales, genera el
+    archivo Excel FIR-001 (.xlsx) y construye las URLs nativas de redacción
+    (Gmail Web, Outlook Web y mailto:) para abrir el correo en el cliente del
+    usuario junto con la descarga del Excel para adjuntarlo.
+    Exclusivo para usuarios con correo electrónico registrado y válido en el sistema.
     """
     es_valido, email_remitente = usuario_tiene_correo_valido(request.user)
     if not es_valido:
@@ -1249,6 +1251,7 @@ def enviar_correo_fir001_ajax(request):
     wb = generar_workbook_fir001(datos)
     xlsx_bytes = workbook_to_bytes(wb)
     nombre_archivo = nombre_archivo_fir001(datos)
+    excel_base64 = base64.b64encode(xlsx_bytes).decode('ascii')
 
     usuario_nombre = obtener_usuario_actual(request)
     asunto = (
@@ -1261,38 +1264,24 @@ def enviar_correo_fir001_ajax(request):
         usuario_email=email_remitente,
         mensaje_adicional=mensaje_adicional,
     )
-
-    from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', '') or email_remitente
-    email_msg = EmailMessage(
-        subject=asunto,
-        body=cuerpo,
-        from_email=from_email,
-        to=correos_validos,
-        reply_to=[email_remitente],
-    )
-    email_msg.attach(
-        nombre_archivo,
-        xlsx_bytes,
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    )
-
-    try:
-        email_msg.send(fail_silently=False)
-    except Exception as exc:
-        return JsonResponse({
-            'status': 'error',
-            'message': f'No se pudo enviar el correo a los departamentos: {str(exc)}'
-        }, status=500)
+    urls_correo = construir_urls_redaccion_correo(correos_validos, asunto, cuerpo)
 
     _registrar_auditoria_fir001(
         request,
         datos,
-        f"Envío de formato FIR-001 (Folio #{datos['folio'] or 'S/N'}) por {email_remitente} a: {', '.join(correos_validos)}."
+        f"Preparación de correo y Excel FIR-001 (Folio #{datos['folio'] or 'S/N'}) por {email_remitente} para: {', '.join(correos_validos)}."
     )
 
     return JsonResponse({
         'status': 'success',
-        'message': f'Información y archivo Excel FIR-001 enviados correctamente a: {", ".join(correos_validos)}.',
+        'message': (
+            f'Se descargó "{nombre_archivo}" y se abrió la redacción de correo para: {", ".join(correos_validos)}. '
+            'Adjunte el archivo descargado antes de enviar.'
+        ),
         'destinatarios': correos_validos,
+        'asunto': asunto,
+        'cuerpo': cuerpo,
         'archivo': nombre_archivo,
+        'excel_base64': excel_base64,
+        'urls_correo': urls_correo,
     })

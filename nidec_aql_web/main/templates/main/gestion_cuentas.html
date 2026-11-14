@@ -16,9 +16,10 @@
 
     <style>
         .admin-container {
-            max-width: 1300px;
+            max-width: 1760px;
+            width: 96%;
             margin: 0 auto;
-            padding: 24px 20px;
+            padding: 28px 24px;
         }
 
         .back-nav-bar {
@@ -33,12 +34,12 @@
             align-items: center;
             gap: 8px;
             background: #ffffff;
-            border: 1px solid #cbd5e1;
-            padding: 8px 16px;
+            border: 1.5px solid #cbd5e1;
+            padding: 10px 18px;
             border-radius: 8px;
-            font-size: 13.5px;
-            font-weight: 600;
-            color: #334155;
+            font-size: 15px;
+            font-weight: 800;
+            color: #000000;
             text-decoration: none;
             transition: all 0.2s;
             box-shadow: 0 1px 2px rgba(0,0,0,0.05);
@@ -73,11 +74,11 @@
             background: #ffffff;
             border: 1px solid #e2e8f0;
             border-radius: 12px;
-            padding: 18px 20px;
+            padding: 22px 24px;
             box-shadow: 0 2px 4px rgba(0,0,0,0.04);
             display: flex;
             align-items: center;
-            gap: 16px;
+            gap: 18px;
         }
 
         body.dark-theme .stat-card {
@@ -86,9 +87,9 @@
         }
 
         .stat-icon {
-            font-size: 26px;
-            width: 48px;
-            height: 48px;
+            font-size: 30px;
+            width: 56px;
+            height: 56px;
             border-radius: 10px;
             display: flex;
             align-items: center;
@@ -103,9 +104,9 @@
         }
 
         .stat-val {
-            font-size: 24px;
-            font-weight: 800;
-            color: #0f172a;
+            font-size: 28px;
+            font-weight: 900;
+            color: #000000;
             line-height: 1.1;
         }
 
@@ -114,18 +115,18 @@
         }
 
         .stat-lbl {
-            font-size: 12px;
+            font-size: 13.5px;
             text-transform: uppercase;
-            font-weight: 600;
-            color: #64748b;
+            font-weight: 800;
+            color: #000000;
             letter-spacing: 0.5px;
         }
 
         /* Layout de dos columnas: Formulario y Tabla */
         .admin-grid {
             display: grid;
-            grid-template-columns: 420px 1fr;
-            gap: 28px;
+            grid-template-columns: 480px 1fr;
+            gap: 30px;
             align-items: start;
         }
 
@@ -149,7 +150,7 @@
         }
 
         .panel-card-header {
-            padding: 16px 22px;
+            padding: 18px 24px;
             border-bottom: 1px solid #e2e8f0;
             background: #f8fafc;
             display: flex;
@@ -163,9 +164,9 @@
         }
 
         .panel-title {
-            font-size: 15px;
-            font-weight: 700;
-            color: #0f172a;
+            font-size: 18px;
+            font-weight: 900;
+            color: #000000;
             margin: 0;
             display: flex;
             align-items: center;
@@ -177,7 +178,7 @@
         }
 
         .panel-body {
-            padding: 22px;
+            padding: 26px;
         }
 
         /* Formularios */
@@ -194,9 +195,9 @@
 
         .form-field label {
             display: block;
-            font-size: 12px;
-            font-weight: 600;
-            color: #475569;
+            font-size: 14px;
+            font-weight: 800;
+            color: #000000;
             margin-bottom: 6px;
             text-transform: uppercase;
             letter-spacing: 0.4px;
@@ -208,13 +209,14 @@
 
         .input-control, .select-control {
             width: 100%;
-            height: 38px;
-            padding: 6px 12px;
-            border-radius: 7px;
+            height: 44px;
+            padding: 8px 14px;
+            border-radius: 8px;
             border: 1.5px solid #cbd5e1;
-            font-size: 13.5px;
+            font-size: 15.5px;
+            font-weight: 700;
             background: #ffffff;
-            color: #0f172a;
+            color: #000000;
             box-sizing: border-box;
             transition: border-color 0.15s;
         }
@@ -253,11 +255,11 @@
         }
 
         .permissions-box-title {
-            font-size: 12px;
-            font-weight: 700;
+            font-size: 14px;
+            font-weight: 900;
             text-transform: uppercase;
             letter-spacing: 0.5px;
-            color: #1e293b;
+            color: #000000;
             margin-bottom: 10px;
             display: flex;
             align-items: center;
@@ -290,16 +292,16 @@
 
         .checkbox-item input[type="checkbox"] {
             margin-top: 3px;
-            width: 16px;
-            height: 16px;
+            width: 18px;
+            height: 18px;
             cursor: pointer;
             accent-color: #008000;
         }
 
         .checkbox-label-title {
-            font-size: 13px;
-            font-weight: 600;
-            color: #0f172a;
+            font-size: 15px;
+            font-weight: 800;
+            color: #000000;
             display: block;
         }
 
@@ -308,10 +310,11 @@
         }
 
         .checkbox-label-desc {
-            font-size: 11.5px;
-            color: #64748b;
+            font-size: 13.5px;
+            font-weight: 700;
+            color: #000000;
             display: block;
-            line-height: 1.3;
+            line-height: 1.35;
         }
 
         body.dark-theme .checkbox-label-desc {
@@ -320,13 +323,13 @@
 
         .btn-primary-action {
             width: 100%;
-            height: 44px;
+            height: 50px;
             background: #009b4a;
             color: #ffffff;
             border: none;
             border-radius: 8px;
-            font-size: 15px;
-            font-weight: 700;
+            font-size: 17px;
+            font-weight: 900;
             cursor: pointer;
             display: flex;
             align-items: center;
@@ -348,18 +351,19 @@
         .users-table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 13px;
+            font-size: 15px;
+            font-weight: 700;
             text-align: left;
         }
 
         .users-table th {
             background: #f8fafc;
-            color: #475569;
-            font-weight: 600;
+            color: #000000;
+            font-weight: 900;
             text-transform: uppercase;
-            font-size: 11px;
+            font-size: 13.5px;
             letter-spacing: 0.6px;
-            padding: 12px 14px;
+            padding: 14px 16px;
             border-bottom: 1.5px solid #e2e8f0;
         }
 
@@ -370,9 +374,10 @@
         }
 
         .users-table td {
-            padding: 12px 14px;
+            padding: 14px 16px;
             border-bottom: 1px solid #e2e8f0;
-            color: #1e293b;
+            color: #000000;
+            font-weight: 700;
             vertical-align: middle;
         }
 
@@ -391,11 +396,11 @@
 
         .user-badge-nmc {
             font-family: monospace;
-            font-size: 13px;
-            font-weight: 700;
+            font-size: 15px;
+            font-weight: 900;
             background: #e0f2fe;
             color: #0369a1;
-            padding: 2px 7px;
+            padding: 3px 9px;
             border-radius: 5px;
         }
 
@@ -413,12 +418,12 @@
 
         .tag-perm {
             display: inline-block;
-            font-size: 10.5px;
-            font-weight: 600;
-            padding: 2px 6px;
+            font-size: 12.5px;
+            font-weight: 800;
+            padding: 4px 8px;
             border-radius: 4px;
             background: #f1f5f9;
-            color: #64748b;
+            color: #000000;
         }
 
         .tag-perm.active-recepcion {
@@ -457,9 +462,9 @@
             display: inline-flex;
             align-items: center;
             gap: 5px;
-            font-size: 11.5px;
-            font-weight: 600;
-            padding: 3px 8px;
+            font-size: 13.5px;
+            font-weight: 800;
+            padding: 4px 10px;
             border-radius: 12px;
         }
 
@@ -477,14 +482,14 @@
         body.dark-theme .status-inactive { background: #450a0a; color: #fca5a5; }
 
         .btn-action-sm {
-            padding: 4px 8px;
-            border-radius: 5px;
-            font-size: 11.5px;
-            font-weight: 600;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 13.5px;
+            font-weight: 800;
             cursor: pointer;
-            border: 1px solid #cbd5e1;
+            border: 1.5px solid #cbd5e1;
             background: #ffffff;
-            color: #334155;
+            color: #000000;
             transition: all 0.15s;
         }
 
@@ -536,9 +541,9 @@
             display: inline-flex;
             align-items: center;
             gap: 5px;
-            font-size: 11.5px;
-            font-weight: 700;
-            padding: 3px 8px;
+            font-size: 13.5px;
+            font-weight: 800;
+            padding: 4px 10px;
             border-radius: 6px;
             white-space: nowrap;
         }
@@ -571,16 +576,18 @@
         .log-table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 12px;
+            font-size: 14.5px;
+            font-weight: 700;
         }
 
         .log-table th {
             background: #f8fafc;
-            padding: 8px 12px;
-            font-size: 10.5px;
+            padding: 11px 14px;
+            font-size: 13px;
+            font-weight: 900;
             text-transform: uppercase;
-            color: #64748b;
-            border-bottom: 1px solid #e2e8f0;
+            color: #000000;
+            border-bottom: 1.5px solid #e2e8f0;
             text-align: left;
         }
 
@@ -591,9 +598,10 @@
         }
 
         .log-table td {
-            padding: 8px 12px;
+            padding: 11px 14px;
             border-bottom: 1px solid #e2e8f0;
-            color: #334155;
+            color: #000000;
+            font-weight: 700;
         }
 
         body.dark-theme .log-table td {
@@ -602,9 +610,9 @@
         }
 
         .action-flag-badge {
-            font-size: 10px;
-            font-weight: 700;
-            padding: 2px 6px;
+            font-size: 12.5px;
+            font-weight: 800;
+            padding: 3px 8px;
             border-radius: 4px;
             text-transform: uppercase;
         }
@@ -618,7 +626,7 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            padding: 12px 18px;
+            padding: 14px 20px;
             border-top: 1px solid #e2e8f0;
             background-color: #fafbfc;
             flex-wrap: wrap;
@@ -632,8 +640,9 @@
         }
 
         .pagination-info {
-            font-size: 12.5px;
-            color: #64748b;
+            font-size: 14.5px;
+            font-weight: 700;
+            color: #000000;
         }
 
         body.dark-theme .pagination-info,
@@ -652,15 +661,15 @@
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            min-width: 30px;
-            height: 30px;
-            padding: 0 8px;
-            border: 1px solid #cbd5e1;
+            min-width: 36px;
+            height: 36px;
+            padding: 0 10px;
+            border: 1.5px solid #cbd5e1;
             background: #ffffff;
-            color: #334155;
+            color: #000000;
             border-radius: 6px;
-            font-size: 12px;
-            font-weight: 600;
+            font-size: 14.5px;
+            font-weight: 800;
             text-decoration: none;
             transition: all 0.15s;
             user-select: none;
@@ -714,13 +723,13 @@
         }
 
         .select-per-page-sm {
-            padding: 4px 8px;
+            padding: 6px 10px;
             border-radius: 6px;
-            border: 1px solid #cbd5e1;
-            font-size: 11.5px;
-            font-weight: 600;
+            border: 1.5px solid #cbd5e1;
+            font-size: 14px;
+            font-weight: 800;
             background: #ffffff;
-            color: #334155;
+            color: #000000;
             cursor: pointer;
             outline: none;
             transition: border-color 0.15s;
@@ -756,7 +765,7 @@
         .modal-box {
             background: #ffffff;
             border-radius: 14px;
-            max-width: 500px;
+            max-width: 600px;
             width: 100%;
             overflow: hidden;
             box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);
@@ -875,7 +884,7 @@
                     <h3 class="panel-title">
                         <span>➕</span> Registrar Nuevo Usuario AQL
                     </h3>
-                    <span style="font-size: 12px; color:#64748b;">(Nuevo Registro)</span>
+                    <span style="font-size: 14px; font-weight: 700; color:#000000;">(Nuevo Registro)</span>
                 </div>
 
                 <div class="panel-body">
@@ -937,7 +946,7 @@
                                 <option value="10" selected>🏭 Planta 10 &bull; Nidec Reynosa</option>
                                 <option value="20">🏭 Planta 20 &bull; Embraco Monterrey</option>
                             </select>
-                            <span style="display:block; font-size:11px; color:#64748b; margin-top:4px;">
+                            <span style="display:block; font-size:13.5px; font-weight:700; color:#000000; margin-top:4px;">
                                 Define la vinculación con los números de parte de recepción (10 = Reynosa, 20 = Monterrey).
                             </span>
                         </div>
@@ -1018,7 +1027,7 @@
                         <h3 class="panel-title">
                             <span>👥</span> Usuarios Registrados en el Sistema
                         </h3>
-                        <span style="font-size: 12px; color: #64748b;">Total: {{ usuarios_data|length }}</span>
+                        <span style="font-size: 14.5px; font-weight: 800; color: #000000;">Total: {{ usuarios_data|length }}</span>
                     </div>
 
                     <div class="table-responsive">
@@ -1043,7 +1052,7 @@
                                     <td>
                                         <strong>{{ u.obj.get_full_name|default:u.obj.username }}</strong>
                                         {% if u.obj.email %}
-                                        <div style="font-size: 11px; color: #64748b;">{{ u.obj.email }}</div>
+                                        <div style="font-size: 13.5px; font-weight: 700; color: #000000;">{{ u.obj.email }}</div>
                                         {% endif %}
                                     </td>
                                     <td>
@@ -1069,7 +1078,7 @@
                                             {% if u.has_herramientas %}<span class="tag-perm active-principal" title="Herramientas Disponibles">Herramientas</span>{% endif %}
                                             {% if u.has_admin %}<span class="tag-perm active-admin" title="Gestión de Cuentas">Admin</span>{% endif %}
                                             {% if not u.has_recepcion and not u.has_listado and not u.has_principal and not u.has_reportes and not u.has_herramientas and not u.has_admin %}
-                                            <span style="font-size:11px; color:#94a3b8;">Sin módulos</span>
+                                            <span style="font-size:13px; font-weight:700; color:#000000;">Sin módulos</span>
                                             {% endif %}
                                         </div>
                                     </td>
@@ -1134,7 +1143,7 @@
                                 </tr>
                                 {% empty %}
                                 <tr>
-                                    <td colspan="7" style="text-align: center; padding: 30px; color: #64748b;">
+                                    <td colspan="7" style="text-align: center; padding: 30px; font-size: 15px; font-weight: 700; color: #000000;">
                                         No hay usuarios registrados aún. Utilice el formulario lateral para dar de alta al primer auditor.
                                     </td>
                                 </tr>
@@ -1151,11 +1160,11 @@
                             <span>📜</span> Registro de Auditoría y Trazabilidad
                         </h3>
                         <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
-                            <span style="font-size: 11.5px; color:#64748b;">
+                            <span style="font-size: 14px; font-weight: 700; color:#000000;">
                                 Total: <strong>{{ total_logs }}</strong> evento{{ total_logs|pluralize:"s" }}
                             </span>
                             <div style="display: inline-flex; align-items: center; gap: 6px;">
-                                <label for="selectLogPerPage" style="font-size: 11px; color: #64748b; font-weight: 600; text-transform: uppercase;">Mostrar:</label>
+                                <label for="selectLogPerPage" style="font-size: 13.5px; color: #000000; font-weight: 800; text-transform: uppercase;">Mostrar:</label>
                                 <select id="selectLogPerPage" class="select-per-page-sm" onchange="cambiarLogPerPage(this.value)">
                                     <option value="5" {% if log_per_page == 5 %}selected{% endif %}>5</option>
                                     <option value="10" {% if log_per_page == 10 %}selected{% endif %}>10</option>
@@ -1192,11 +1201,11 @@
                                         {% endif %}
                                     </td>
                                     <td><span class="user-badge-nmc">{{ log.object_repr }}</span></td>
-                                    <td style="font-size: 11.5px;">{{ log.change_message }}</td>
+                                    <td style="font-size: 14px; font-weight: 700; color: #000000;">{{ log.change_message }}</td>
                                 </tr>
                                 {% empty %}
                                 <tr>
-                                    <td colspan="5" style="text-align: center; padding: 20px; color: #64748b;">
+                                    <td colspan="5" style="text-align: center; padding: 20px; font-size: 15px; font-weight: 700; color: #000000;">
                                         No hay registros de auditoría hasta el momento.
                                     </td>
                                 </tr>
@@ -1313,7 +1322,7 @@
                             <option value="10">🏭 Planta 10 &bull; Nidec Reynosa</option>
                             <option value="20">🏭 Planta 20 &bull; Embraco Monterrey</option>
                         </select>
-                        <span style="display:block; font-size:11px; color:#64748b; margin-top:4px;">
+                        <span style="display:block; font-size:13.5px; font-weight:700; color:#000000; margin-top:4px;">
                             Define la vinculación con los números de parte de recepción (10 = Reynosa, 20 = Monterrey).
                         </span>
                     </div>

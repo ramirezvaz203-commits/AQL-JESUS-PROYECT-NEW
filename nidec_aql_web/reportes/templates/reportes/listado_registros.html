@@ -16,9 +16,9 @@
     <script src="{% static 'js/dark_mode.js' %}"></script>
     <style>
         .main-container {
-            max-width: 98.5% !important;
-            width: 98.5% !important;
-            padding: 20px 16px 48px 16px !important;
+            max-width: 99% !important;
+            width: 99% !important;
+            padding: 24px 18px 52px 18px !important;
         }
         @media (min-width: 1350px) {
             .filter-grid-avanzado {
@@ -451,8 +451,8 @@
                             title="Clic para seleccionar y habilitar Ver detalles">
                             <td class="td-id">#{{ fila.id_registro }}</td>
                             <td>
-                                <div style="font-weight: 600;">{{ fila.fecha|date:"d/m/Y"|default:fila.fecha }}</div>
-                                <div style="font-size: 11px; color: var(--text-muted);">{{ fila.hora_inspeccion|time:"H:i"|default:fila.hora_inspeccion }}</div>
+                                <div style="font-weight: 800; color: #000000;">{{ fila.fecha|date:"d/m/Y"|default:fila.fecha }}</div>
+                                <div style="font-size: 14px; font-weight: 700; color: #000000;">{{ fila.hora_inspeccion|time:"H:i"|default:fila.hora_inspeccion }}</div>
                             </td>
                             <td class="td-lote">
                                 {% if puede_modificar %}
@@ -479,15 +479,15 @@
                                     </button>
                                 </div>
                                 {% else %}
-                                <span class="badge-lote-estatico" style="font-weight: 700; color: #1e293b;">{{ fila.lote }}</span>
+                                <span class="badge-lote-estatico" style="font-weight: 900; color: #000000;">{{ fila.lote }}</span>
                                 {% endif %}
                             </td>
                             <td class="td-parte">{{ fila.num_parte }}</td>
                             <td>{{ fila.proveedor|default:"N/A" }}</td>
-                            <td class="td-packingslip" style="text-align: center; font-weight: 600; color: #475569;">
+                            <td class="td-packingslip" style="text-align: center; font-weight: 800; color: #000000;">
                                 {{ fila.packing_slip|default:"---" }}
                             </td>
-                            <td class="td-bol" style="text-align: center; font-weight: 600; color: #475569;">
+                            <td class="td-bol" style="text-align: center; font-weight: 800; color: #000000;">
                                 {{ fila.bill_of_lading|default:"---" }}
                             </td>
                             <td>{{ fila.inspector|default:"N/A" }}</td>
@@ -515,7 +515,7 @@
                                 {% if fila.num_desviacion %}
                                     <span class="badge-pill-dev">DEV #{{ fila.num_desviacion }}</span>
                                 {% else %}
-                                    <span style="color: #cbd5e1;">&mdash;</span>
+                                    <span style="color: #64748b; font-weight: 800;">&mdash;</span>
                                 {% endif %}
                             </td>
                             <td class="td-or" style="text-align: center;">{{ fila.num_or|default:"---" }}</td>
@@ -638,7 +638,7 @@
                 <div class="pagination-info">
                     Mostrando del <strong>{{ registros.start_index|default:0 }}</strong> al <strong>{{ registros.end_index|default:0 }}</strong> de <strong>{{ total_filtrados }}</strong> inspecciones
                     {% if hay_filtros_activos %}
-                        <span style="color: var(--text-muted); font-size: 12px;">(total acumulado: {{ total_registros }})</span>
+                        <span style="color: #000000; font-size: 14.5px; font-weight: 800;">(total acumulado: {{ total_registros }})</span>
                     {% endif %}
                 </div>
 
@@ -784,7 +784,7 @@
                         </div>
                     </div>
                     <div style="margin-top: 12px; padding-top: 10px; border-top: 1px dashed #e2e8f0; display: flex; align-items: center; justify-content: space-between;">
-                        <span style="font-size: 12px; font-weight: 600; color: #64748b;">Estado Actual Registrado:</span>
+                        <span style="font-size: 14.5px; font-weight: 800; color: #000000;">Estado Actual Registrado:</span>
                         <span id="modalSummaryEstadoBadge">---</span>
                     </div>
                 </div>
@@ -895,7 +895,7 @@
                     <div class="summary-grid">
                         <div class="summary-item">
                             <span class="label">No. Lote Físico:</span>
-                            <strong class="value" id="printSummaryLote" style="color: #0284c7; font-size: 15px;">---</strong>
+                            <strong class="value" id="printSummaryLote" style="color: #0284c7; font-size: 17.5px; font-weight: 900;">---</strong>
                         </div>
                         <div class="summary-item">
                             <span class="label">Número de Parte:</span>
@@ -1204,8 +1204,22 @@
                         <div id="firCorreosChips" class="fir001-chips-list" aria-live="polite"></div>
                     </div>
                     <div class="modal-form-group">
+                        <label for="firProveedorCorreo">Abrir redacción en:</label>
+                        <select id="firProveedorCorreo" class="modal-form-control modal-form-select">
+                            <option value="gmail">Gmail Web (Navegador)</option>
+                            <option value="outlook">Outlook Web / Office 365 (Navegador)</option>
+                            <option value="mailto">App de Correo del Sistema (Outlook / mailto:)</option>
+                        </select>
+                    </div>
+                    <div class="modal-form-group">
                         <label for="firMensajeCorreo">Mensaje adicional para departamentos (opcional):</label>
                         <textarea id="firMensajeCorreo" class="modal-form-control" rows="2" placeholder="Comentarios o instrucciones adicionales para los departamentos destinatarios..."></textarea>
+                    </div>
+                    <div class="notice-box notice-info" style="margin-top: 8px; margin-bottom: 0;">
+                        <span class="notice-icon">📎</span>
+                        <div>
+                            Al pulsar <strong>Descargar Excel y Redactar Correo</strong>, se descargará el archivo <code>.xlsx</code> y se abrirá su correo con destinatarios, asunto y detalle listos para adjuntar el Excel y enviar.
+                        </div>
                     </div>
                     {% else %}
                     <div class="notice-box notice-warning" style="margin-bottom: 10px;">
@@ -1252,7 +1266,7 @@
                         <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
                         <polyline points="22,6 12,13 2,6"></polyline>
                     </svg>
-                    <span>Enviar por Correo</span>
+                    <span>Descargar Excel y Redactar Correo</span>
                 </button>
             </div>
         </div>

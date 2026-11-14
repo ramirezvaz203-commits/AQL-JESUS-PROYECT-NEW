@@ -14,19 +14,22 @@
 }
 
 html {
-    font-size: 15px;
+    font-size: 16.5px;
 }
 
 body {
     font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
-    font-size: 15px;
+    font-size: 16.5px;
+    font-weight: 700;
+    color: #000000;
     line-height: 1.55;
     -webkit-font-smoothing: antialiased;
 }
 
 button, input, select, textarea, optgroup {
     font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
-    font-size: 14.5px;
+    font-size: 15.5px;
+    font-weight: 700;
 }
 
 /* -----------------------------------------------------------------------------
@@ -576,6 +579,33 @@ body:not([data-theme="dark"]) .brand-logo-wrap {
     color: #4ade80 !important;
     font-size: 26px !important;
     font-weight: 700 !important;
+}
+
+/* -----------------------------------------------------------------------------
+   10B. REFUERZO GLOBAL DE LEGIBILIDAD (FUENTES GRANDES, NEGRITAS Y COLOR NEGRO)
+   ----------------------------------------------------------------------------- */
+body:not([data-theme="dark"]) {
+    color: #000000;
+    font-weight: 700;
+}
+
+body:not([data-theme="dark"]) input:not([type="submit"]):not([type="button"]):not([type="reset"]),
+body:not([data-theme="dark"]) select,
+body:not([data-theme="dark"]) textarea {
+    color: #000000;
+    font-weight: 700;
+}
+
+body:not([data-theme="dark"]) ::placeholder {
+    color: #1f2937;
+    font-weight: 700;
+    opacity: 1;
+}
+
+body:not([data-theme="dark"]) label:not(.tarjeta-medicion label):not(.tarjeta-visual label),
+body:not([data-theme="dark"]) td {
+    color: #000000;
+    font-weight: 700;
 }
 
 /* -----------------------------------------------------------------------------
