@@ -75,11 +75,8 @@ function actualizarFilaDOM(herramienta) {
 
     const mapaInputs = {
         [`input-desc-${id}`]: herramienta.descripcion || '',
-        [`input-estado-cal-${id}`]: herramienta.estado_cal || '',
         [`input-ultima-cal-${id}`]: herramienta.ultima_cal || '',
         [`input-proxima-cal-${id}`]: herramienta.proxima_cal || '',
-        [`input-tipo-cal-${id}`]: herramienta.tipo_cal || '',
-        [`input-condicion-${id}`]: herramienta.condicion || '',
         [`input-cant-${id}`]: cant,
     };
 
@@ -178,60 +175,6 @@ function guardarCampoHerramienta(idHerramienta, campo, inputEl) {
 }
 
 /**
- * Incrementa o disminuye en 1 unidad la cantidad disponible desde los botones (+/-)
- * del stepper en línea y persiste el cambio vía AJAX.
- * @param {number} idHerramienta - ID primario en `tbl_herramientas`.
- * @param {number} delta - Variación (+1 o -1).
- */
-function ajustarCantidadRapida(idHerramienta, delta) {
-    const input = document.getElementById(`input-cant-${idHerramienta}`);
-    if (!input) return;
-
-    const actual = parseInt(input.value, 10) || 0;
-    const nueva = Math.max(0, actual + delta);
-    input.value = nueva;
-    guardarCantidadDirecta(idHerramienta);
-}
-
-/**
- * Envía al backend la actualización directa de unidades disponibles para una herramienta.
- * @param {number} idHerramienta - ID primario en `tbl_herramientas`.
- */
-function guardarCantidadDirecta(idHerramienta) {
-    const input = document.getElementById(`input-cant-${idHerramienta}`);
-    if (!input) return;
-
-    const cantidad = Math.max(0, parseInt(input.value, 10) || 0);
-    input.value = cantidad;
-
-    fetch(window.HERRAMIENTAS_CONFIG.urlActualizar, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': obtenerCsrfToken()
-        },
-        body: JSON.stringify({
-            id_herramienta: idHerramienta,
-            cantidad_disponible: cantidad
-        })
-    })
-    .then(res => res.json())
-    .then(data => {
-        if (data.status === 'success') {
-            actualizarFilaDOM(data.herramienta);
-            actualizarKPIsDOM(data.kpis);
-            marcarInputGuardado(input);
-            mostrarToast(data.message, 'success');
-        } else {
-            mostrarToast(data.message || 'No se pudo actualizar la cantidad.', 'error');
-        }
-    })
-    .catch(() => {
-        mostrarToast('Error de red al actualizar la cantidad disponible.', 'error');
-    });
-}
-
-/**
  * Abre el modal limpio para dar de alta una nueva herramienta en el catálogo.
  */
 function abrirModalNuevaHerramienta() {
@@ -242,11 +185,8 @@ function abrirModalNuevaHerramienta() {
     document.getElementById('modal-id-herramienta').value = '';
     document.getElementById('modal-gage-nid').value = '';
     document.getElementById('modal-descripcion').value = '';
-    document.getElementById('modal-estado-cal').value = 'Aprobado';
     document.getElementById('modal-ultima-cal').value = '';
     document.getElementById('modal-proxima-cal').value = '';
-    document.getElementById('modal-tipo-cal').value = '';
-    document.getElementById('modal-condicion').value = 'Calibrado';
     document.getElementById('modal-cantidad').value = '1';
 
     if (modal) {
@@ -276,11 +216,8 @@ function abrirModalEditarHerramienta(idHerramienta) {
     document.getElementById('modal-id-herramienta').value = idHerramienta;
     document.getElementById('modal-gage-nid').value = gageNidActual;
     document.getElementById('modal-descripcion').value = document.getElementById(`input-desc-${idHerramienta}`)?.value || '';
-    document.getElementById('modal-estado-cal').value = document.getElementById(`input-estado-cal-${idHerramienta}`)?.value || '';
     document.getElementById('modal-ultima-cal').value = document.getElementById(`input-ultima-cal-${idHerramienta}`)?.value || '';
     document.getElementById('modal-proxima-cal').value = document.getElementById(`input-proxima-cal-${idHerramienta}`)?.value || '';
-    document.getElementById('modal-tipo-cal').value = document.getElementById(`input-tipo-cal-${idHerramienta}`)?.value || '';
-    document.getElementById('modal-condicion').value = document.getElementById(`input-condicion-${idHerramienta}`)?.value || '';
     const elFila = document.getElementById(`fila-herramienta-${idHerramienta}`);
     document.getElementById('modal-cantidad').value = document.getElementById(`input-cant-${idHerramienta}`)?.value || elFila?.dataset?.cantidad || '1';
 
@@ -309,11 +246,8 @@ function guardarModalHerramienta(event) {
     const idHerramienta = document.getElementById('modal-id-herramienta').value.trim();
     const gageNid = document.getElementById('modal-gage-nid').value.trim();
     const descripcion = document.getElementById('modal-descripcion').value.trim().toUpperCase();
-    const estadoCal = document.getElementById('modal-estado-cal').value.trim();
     const ultimaCal = document.getElementById('modal-ultima-cal').value.trim();
     const proximaCal = document.getElementById('modal-proxima-cal').value.trim();
-    const tipoCal = document.getElementById('modal-tipo-cal').value.trim();
-    const condicion = document.getElementById('modal-condicion').value.trim();
     const cantidad = Math.max(0, parseInt(document.getElementById('modal-cantidad').value, 10) || 0);
 
     if (!descripcion) {
@@ -329,11 +263,8 @@ function guardarModalHerramienta(event) {
     const payload = {
         gage_nid: gageNid,
         descripcion: descripcion,
-        estado_cal: estadoCal,
         ultima_cal: ultimaCal,
         proxima_cal: proximaCal,
-        tipo_cal: tipoCal,
-        condicion: condicion,
         cantidad_disponible: cantidad,
     };
     if (esEdicion) {

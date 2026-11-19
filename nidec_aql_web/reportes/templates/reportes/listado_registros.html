@@ -125,14 +125,6 @@
                 <div class="kpi-icon">⛔</div>
             </div>
 
-            <div class="kpi-card kpi-desviaciones">
-                <div class="kpi-info">
-                    <span class="kpi-label">Con Desviación</span>
-                    <span class="kpi-value">{{ total_desviaciones }}</span>
-                    <span class="kpi-desc">Autorizaciones de ingeniería</span>
-                </div>
-                <div class="kpi-icon">📑</div>
-            </div>
         </section>
 
         <!-- ================================================================
@@ -426,6 +418,7 @@
                             <th style="min-width: 125px; text-align: center;">PACKING SLIP</th>
                             <th style="min-width: 120px; text-align: center;">BILL OF LADING</th>
                             <th style="min-width: 110px;">AUDITOR</th>
+                            <th style="min-width: 150px;">NOMBRE</th>
                             <th style="min-width: 120px; text-align: center;">ESTADO</th>
                             <th style="min-width: 110px; text-align: center;">DESVIACIÓN</th>
                             <th style="width: 80px; text-align: center;">NÚM. OR</th>
@@ -491,6 +484,7 @@
                                 {{ fila.bill_of_lading|default:"---" }}
                             </td>
                             <td>{{ fila.inspector|default:"N/A" }}</td>
+                            <td>{{ fila.nombre_auditor|default:"---" }}</td>
                             <td class="td-estado" style="text-align: center;">
                                 {% if fila.estado|upper == 'ACEPTADO' or fila.estado|upper == 'APROBADO' %}
                                     <span class="badge-status badge-aceptado">
@@ -576,7 +570,6 @@
                                             data-muestra="{{ fila.muestra_medible|default:fila.muestra_visual|default:'' }}"
                                             data-sir="{{ fila.num_scar|default:'' }}"
                                             data-dev="{{ fila.num_desviacion|default:'' }}"
-                                            data-folio="{{ fila.num_or|default:fila.id_registro }}"
                                             onclick="abrirModalFir001(this)">
                                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
                                             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
@@ -620,7 +613,7 @@
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="14" class="td-empty-state">
+                            <td colspan="15" class="td-empty-state">
                                 <div class="empty-icon">🔍</div>
                                 <div class="empty-title">No se encontraron registros de inspección</div>
                                 <div class="empty-subtitle">Intente ajustar los filtros de búsqueda o presione "Limpiar".</div>
@@ -821,25 +814,25 @@
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
                     <div class="modal-form-group">
                         <label for="modalNumDesviacion">Núm. Desviación:</label>
-                        <input type="text" id="modalNumDesviacion" class="modal-form-control" placeholder="Ej. DEV-4120">
+                        <input type="text" id="modalNumDesviacion" class="modal-form-control">
                     </div>
 
                     <div class="modal-form-group">
                         <label for="modalNumOr">Núm. OR:</label>
-                        <input type="text" id="modalNumOr" class="modal-form-control" placeholder="Ej. OR-8501">
+                        <input type="text" id="modalNumOr" class="modal-form-control">
                     </div>
                 </div>
 
                 <div class="modal-form-group">
                     <label for="modalNumScar">Núm. SCAR / SIR:</label>
-                    <input type="text" id="modalNumScar" class="modal-form-control" placeholder="Ej. SCAR-092">
+                    <input type="text" id="modalNumScar" class="modal-form-control">
                 </div>
 
                 <div class="modal-form-group">
                     <label for="modalMotivo">
                         Motivo / Justificación del Cambio <span class="required-star">*</span>:
                     </label>
-                    <textarea id="modalMotivo" class="modal-form-control" rows="2" placeholder="Describa el motivo del ajuste (ej. Error en captura de lectura, Autorizado por Ing. Calidad, etc.)"></textarea>
+                    <textarea id="modalMotivo" class="modal-form-control" rows="2" placeholder="*Describa el motivo del ajuste*"></textarea>
                 </div>
 
                 <div class="modal-form-group" style="margin-bottom: 0;">
@@ -930,9 +923,7 @@
                         Cantidad de Etiquetas a Imprimir (1 - 99):
                     </label>
                     <div class="stepper-controls">
-                        <button type="button" class="btn-stepper-reporte" id="btnRestarEtiquetaReporte" title="Disminuir">-</button>
                         <input type="number" id="printCantidadEtiquetas" class="input-stepper-reporte" value="1" min="1" max="99">
-                        <button type="button" class="btn-stepper-reporte" id="btnSumarEtiquetaReporte" title="Aumentar">+</button>
                     </div>
                 </div>
 
@@ -1049,39 +1040,39 @@
                     <div class="fir001-grid-2">
                         <div class="modal-form-group">
                             <label for="firNumParte">NO. DE PARTE:</label>
-                            <input type="text" id="firNumParte" class="modal-form-control" placeholder="Ej. X277755120005">
+                            <input type="text" id="firNumParte" class="modal-form-control">
                         </div>
                         <div class="modal-form-group">
                             <label for="firDescripcion">DESCRIPCIÓN:</label>
-                            <input type="text" id="firDescripcion" class="modal-form-control" placeholder="Ej. ROTOR / ESTATOR">
+                            <input type="text" id="firDescripcion" class="modal-form-control">
                         </div>
                     </div>
                     <div class="fir001-grid-3">
                         <div class="modal-form-group">
                             <label for="firFecha">FECHA:</label>
-                            <input type="text" id="firFecha" class="modal-form-control" placeholder="Ej. 23/10/2026">
+                            <input type="text" id="firFecha" class="modal-form-control">
                         </div>
                         <div class="modal-form-group">
                             <label for="firInspector">INSPECTOR:</label>
-                            <input type="text" id="firInspector" class="modal-form-control" placeholder="Nombre del inspector">
+                            <input type="text" id="firInspector" class="modal-form-control">
                         </div>
                         <div class="modal-form-group">
                             <label for="firFolio">FOLIO #:</label>
-                            <input type="text" id="firFolio" class="modal-form-control" placeholder="Ej. 14436">
+                            <input type="number" id="firFolio" class="modal-form-control" min="1" step="1" title="Folio consecutivo sugerido automáticamente; puede modificarlo si necesita asignar otro número disponible">
                         </div>
                     </div>
                     <div class="fir001-grid-3">
                         <div class="modal-form-group">
                             <label for="firCantidad">CANTIDAD:</label>
-                            <input type="text" id="firCantidad" class="modal-form-control" placeholder="Ej. 199">
+                            <input type="text" id="firCantidad" class="modal-form-control">
                         </div>
                         <div class="modal-form-group">
                             <label for="firLote">LOTE:</label>
-                            <input type="text" id="firLote" class="modal-form-control" placeholder="Ej. 1022261">
+                            <input type="text" id="firLote" class="modal-form-control">
                         </div>
                         <div class="modal-form-group">
                             <label for="firProveedor">PROVEEDOR:</label>
-                            <input type="text" id="firProveedor" class="modal-form-control" placeholder="Nombre del proveedor">
+                            <input type="text" id="firProveedor" class="modal-form-control">
                         </div>
                     </div>
                 </div>
@@ -1093,16 +1084,16 @@
                     </h4>
                     <div class="modal-form-group">
                         <label for="firDefecto">DEFECTO:</label>
-                        <textarea id="firDefecto" class="modal-form-control" rows="2" placeholder="Descripción detallada del defecto detectado"></textarea>
+                        <textarea id="firDefecto" class="modal-form-control" rows="2"></textarea>
                     </div>
                     <div class="fir001-grid-2">
                         <div class="modal-form-group">
                             <label for="firMuestraAql">MUESTRA (AQL):</label>
-                            <input type="text" id="firMuestraAql" class="modal-form-control" placeholder="Ej. 10">
+                            <input type="text" id="firMuestraAql" class="modal-form-control">
                         </div>
                         <div class="modal-form-group">
                             <label for="firRechazos">RECHAZOS:</label>
-                            <input type="text" id="firRechazos" class="modal-form-control" placeholder="Ej. 1">
+                            <input type="text" id="firRechazos" class="modal-form-control">
                         </div>
                     </div>
                 </div>
@@ -1114,20 +1105,20 @@
                     </h4>
                     <div class="modal-form-group">
                         <label for="firDescripcionRetrabajo">DESCRIPCIÓN DEL RETRABAJO:</label>
-                        <textarea id="firDescripcionRetrabajo" class="modal-form-control" rows="2" placeholder="Acción de retrabajo / sorteo a realizar"></textarea>
+                        <textarea id="firDescripcionRetrabajo" class="modal-form-control" rows="2"></textarea>
                     </div>
                     <div class="fir001-grid-3">
                         <div class="modal-form-group">
                             <label for="firSir">SIR:</label>
-                            <input type="text" id="firSir" class="modal-form-control" placeholder="Núm. SIR">
+                            <input type="text" id="firSir" class="modal-form-control">
                         </div>
                         <div class="modal-form-group">
                             <label for="firRr">R&amp;R:</label>
-                            <input type="text" id="firRr" class="modal-form-control" placeholder="R&amp;R">
+                            <input type="text" id="firRr" class="modal-form-control">
                         </div>
                         <div class="modal-form-group">
                             <label for="firDev">DEV#:</label>
-                            <input type="text" id="firDev" class="modal-form-control" placeholder="Núm. Desviación">
+                            <input type="text" id="firDev" class="modal-form-control">
                         </div>
                     </div>
                 </div>
@@ -1140,35 +1131,35 @@
                     <div class="fir001-grid-3">
                         <div class="modal-form-group">
                             <label for="firBuenas">BUENAS:</label>
-                            <input type="text" id="firBuenas" class="modal-form-control" placeholder="Piezas buenas">
+                            <input type="text" id="firBuenas" class="modal-form-control">
                         </div>
                         <div class="modal-form-group">
                             <label for="firRetrabajadas">RETRABAJADAS:</label>
-                            <input type="text" id="firRetrabajadas" class="modal-form-control" placeholder="Piezas retrabajadas">
+                            <input type="text" id="firRetrabajadas" class="modal-form-control">
                         </div>
                         <div class="modal-form-group">
                             <label for="firMalas">MALAS:</label>
-                            <input type="text" id="firMalas" class="modal-form-control" placeholder="Piezas malas">
+                            <input type="text" id="firMalas" class="modal-form-control">
                         </div>
                     </div>
                     <div class="modal-form-group">
                         <label>HORAS HOMBRE (Personas &times; Horas = Total):</label>
                         <div class="fir001-hh-grid">
-                            <input type="number" step="any" min="0" id="firHorasPersonas" class="modal-form-control" placeholder="Personas (per)" oninput="recalcularHorasHombreFir001()">
+                            <input type="number" step="any" min="0" id="firHorasPersonas" class="modal-form-control" oninput="recalcularHorasHombreFir001()" onchange="recalcularHorasHombreFir001()">
                             <span class="fir001-hh-op">&times;</span>
-                            <input type="number" step="any" min="0" id="firHorasDuracion" class="modal-form-control" placeholder="Horas (hrs)" oninput="recalcularHorasHombreFir001()">
+                            <input type="number" step="any" min="0" id="firHorasDuracion" class="modal-form-control" oninput="recalcularHorasHombreFir001()" onchange="recalcularHorasHombreFir001()">
                             <span class="fir001-hh-op">=</span>
-                            <input type="text" id="firHorasTotal" class="modal-form-control" placeholder="Total hrs-hombre">
+                            <input type="text" id="firHorasTotal" class="modal-form-control" readonly title="Calculado automáticamente">
                         </div>
                     </div>
                     <div class="fir001-grid-2">
                         <div class="modal-form-group">
                             <label for="firFechaRetrabajo">FECHA (Retrabajo):</label>
-                            <input type="text" id="firFechaRetrabajo" class="modal-form-control" placeholder="Ej. 24/10/2026">
+                            <input type="text" id="firFechaRetrabajo" class="modal-form-control">
                         </div>
                         <div class="modal-form-group">
                             <label for="firResponsable">FIRMA DEL RESPONSABLE:</label>
-                            <input type="text" id="firResponsable" class="modal-form-control" placeholder="Nombre del responsable">
+                            <input type="text" id="firResponsable" class="modal-form-control">
                         </div>
                     </div>
                 </div>
@@ -1179,7 +1170,7 @@
                         <span>5. Enviar Información a Departamentos por Correo</span>
                         {% if usuario_tiene_email %}
                             <span class="fir001-email-sender-badge" title="Usuario con correo registrado y válido">
-                                ✔ Remitente: {{ usuario_email }}
+                                {{ usuario_email }}
                             </span>
                         {% else %}
                             <span class="fir001-email-sender-badge sin-correo" title="Su cuenta no tiene un correo registrado y válido">
@@ -1190,35 +1181,36 @@
 
                     {% if usuario_tiene_email %}
                     <div class="modal-form-group">
-                        <label for="firCorreoInput">Correos de Departamentos Destinatarios:</label>
-                        <div class="fir001-email-input-row">
+                        <label>Correos de Departamentos Destinatarios:</label>
+                        <div class="fir001-email-actions-bar">
+                            <button type="button"
+                                    id="btnAbrirInputCorreo"
+                                    class="btn-agregar-correo"
+                                    onclick="abrirCajaCorreoDepartamento()">
+                                + Añadir
+                            </button>
+                        </div>
+                        <div id="firCorreoInputRow" class="fir001-email-input-row" style="display: none; margin-top: 8px;">
                             <input type="email"
                                    id="firCorreoInput"
                                    class="modal-form-control"
-                                   placeholder="Escriba un correo (ej. calidad@nidec.com) y presione Enter o Añadir"
                                    onkeydown="manejarTeclaCorreoFir001(event)">
                             <button type="button" class="btn-agregar-correo" onclick="agregarCorreoDepartamento()">
-                                + Añadir
+                                Guardar
+                            </button>
+                            <button type="button"
+                                    class="btn-cerrar-correo-input"
+                                    title="Cerrar campo de correo"
+                                    onclick="cerrarCajaCorreoDepartamento()">
+                                &times;
                             </button>
                         </div>
                         <div id="firCorreosChips" class="fir001-chips-list" aria-live="polite"></div>
                     </div>
-                    <div class="modal-form-group">
-                        <label for="firProveedorCorreo">Abrir redacción en:</label>
-                        <select id="firProveedorCorreo" class="modal-form-control modal-form-select">
-                            <option value="gmail">Gmail Web (Navegador)</option>
-                            <option value="outlook">Outlook Web / Office 365 (Navegador)</option>
-                            <option value="mailto">App de Correo del Sistema (Outlook / mailto:)</option>
-                        </select>
-                    </div>
-                    <div class="modal-form-group">
-                        <label for="firMensajeCorreo">Mensaje adicional para departamentos (opcional):</label>
-                        <textarea id="firMensajeCorreo" class="modal-form-control" rows="2" placeholder="Comentarios o instrucciones adicionales para los departamentos destinatarios..."></textarea>
-                    </div>
                     <div class="notice-box notice-info" style="margin-top: 8px; margin-bottom: 0;">
-                        <span class="notice-icon">📎</span>
+                        <span class="notice-icon">✉️</span>
                         <div>
-                            Al pulsar <strong>Descargar Excel y Redactar Correo</strong>, se descargará el archivo <code>.xlsx</code> y se abrirá su correo con destinatarios, asunto y detalle listos para adjuntar el Excel y enviar.
+                            Al pulsar <strong>Redactar Correo</strong>, se abrirá {% if usuario_proveedor_correo == 'gmail' %}<strong>Gmail (Google Workspace)</strong>{% else %}<strong>Outlook Web (Microsoft 365)</strong>{% endif %} para su cuenta corporativa (<code>{{ usuario_email }}</code>) con los destinatarios y el asunto listos. Si no ha iniciado sesión con esa cuenta en el navegador, se le pedirá iniciar sesión.
                         </div>
                     </div>
                     {% else %}
@@ -1226,18 +1218,18 @@
                         <span class="notice-icon">🔒</span>
                         <div>
                             <strong>Opción restringida para su usuario:</strong>
-                            Solo los usuarios que tienen un correo electrónico registrado y válido en el sistema pueden enviar información a departamentos. Puede seguir llenando el formato y generando el archivo Excel normalmente.
+                            Solo los usuarios que tienen un correo corporativo registrado y válido (<code>@nidec-motor.com</code> o <code>@nidec-ga.com</code>) en el sistema pueden enviar información a departamentos. Puede seguir llenando el formato y generando el archivo Excel normalmente.
                         </div>
                     </div>
                     <div class="modal-form-group">
-                        <label for="firCorreoInputDisabled">Correos de Departamentos Destinatarios:</label>
-                        <div class="fir001-email-input-row">
-                            <input type="email"
-                                   id="firCorreoInputDisabled"
-                                   class="modal-form-control"
-                                   placeholder="Requiere correo registrado y válido en su usuario"
-                                   disabled>
-                            <button type="button" class="btn-agregar-correo" disabled>+ Añadir</button>
+                        <label>Correos de Departamentos Destinatarios:</label>
+                        <div class="fir001-email-actions-bar">
+                            <button type="button"
+                                    class="btn-agregar-correo"
+                                    disabled
+                                    title="Requiere correo registrado y válido en su usuario">
+                                + Añadir
+                            </button>
                         </div>
                     </div>
                     {% endif %}
@@ -1255,7 +1247,7 @@
                         <polyline points="7 10 12 15 17 10"></polyline>
                         <line x1="12" y1="15" x2="12" y2="3"></line>
                     </svg>
-                    <span>Generar Excel (.xlsx)</span>
+                    <span>Generar reporte de rechazo</span>
                 </button>
                 <button type="button"
                         class="btn-modal-email"
@@ -1266,7 +1258,7 @@
                         <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
                         <polyline points="22,6 12,13 2,6"></polyline>
                     </svg>
-                    <span>Descargar Excel y Redactar Correo</span>
+                    <span>Redactar Correo</span>
                 </button>
             </div>
         </div>
@@ -1286,8 +1278,10 @@
             urlModificarLote: "{% url 'reportes:modificar_lote' %}",
             urlDetallesCaracteristicas: "{% url 'reportes:detalles_caracteristicas' %}",
             urlExportarDetallesExcel: "{% url 'reportes:exportar_detalles_excel' %}",
+            urlFolioFir001: "{% url 'reportes:obtener_folio_fir001' %}",
             urlGenerarExcelFir001: "{% url 'reportes:generar_excel_fir001' %}",
             urlEnviarCorreoFir001: "{% url 'reportes:enviar_correo_fir001' %}",
+            urlCalcularHorasHombreFir001: "{% url 'reportes:calcular_horas_hombre_fir001' %}",
             usuarioTieneEmail: {{ usuario_tiene_email|yesno:"true,false" }},
             puedeModificar: {{ puede_modificar|yesno:"true,false" }}
         };

@@ -26,18 +26,21 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 24px;
+            flex-wrap: wrap;
+            gap: 14px;
+            margin-bottom: 28px;
         }
 
         .btn-back-menu {
             display: inline-flex;
             align-items: center;
-            gap: 8px;
+            gap: 10px;
             background: #ffffff;
             border: 1.5px solid #cbd5e1;
-            padding: 10px 18px;
+            min-height: 46px;
+            padding: 12px 20px;
             border-radius: 8px;
-            font-size: 15px;
+            font-size: 15.5px;
             font-weight: 800;
             color: #000000;
             text-decoration: none;
@@ -65,20 +68,20 @@
         /* Estadísticas Rápidas */
         .stats-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 16px;
-            margin-bottom: 28px;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 22px;
+            margin-bottom: 32px;
         }
 
         .stat-card {
             background: #ffffff;
             border: 1px solid #e2e8f0;
             border-radius: 12px;
-            padding: 22px 24px;
+            padding: 24px 26px;
             box-shadow: 0 2px 4px rgba(0,0,0,0.04);
             display: flex;
             align-items: center;
-            gap: 18px;
+            gap: 20px;
         }
 
         body.dark-theme .stat-card {
@@ -185,20 +188,26 @@
         .form-row {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 12px;
-            margin-bottom: 14px;
+            gap: 16px;
+            margin-bottom: 18px;
+        }
+
+        @media (max-width: 600px) {
+            .form-row {
+                grid-template-columns: 1fr;
+            }
         }
 
         .form-field {
-            margin-bottom: 14px;
+            margin-bottom: 18px;
         }
 
         .form-field label {
             display: block;
-            font-size: 14px;
+            font-size: 14.5px;
             font-weight: 800;
             color: #000000;
-            margin-bottom: 6px;
+            margin-bottom: 8px;
             text-transform: uppercase;
             letter-spacing: 0.4px;
         }
@@ -209,11 +218,11 @@
 
         .input-control, .select-control {
             width: 100%;
-            height: 44px;
-            padding: 8px 14px;
+            height: 48px;
+            padding: 10px 16px;
             border-radius: 8px;
             border: 1.5px solid #cbd5e1;
-            font-size: 15.5px;
+            font-size: 16px;
             font-weight: 700;
             background: #ffffff;
             color: #000000;
@@ -273,12 +282,13 @@
         .checkbox-item {
             display: flex;
             align-items: flex-start;
-            gap: 10px;
-            padding: 8px 10px;
-            border-radius: 6px;
+            gap: 14px;
+            min-height: 48px;
+            padding: 12px 14px;
+            border-radius: 8px;
             cursor: pointer;
             transition: background 0.15s;
-            margin-bottom: 4px;
+            margin-bottom: 8px;
             user-select: none;
         }
 
@@ -291,9 +301,10 @@
         }
 
         .checkbox-item input[type="checkbox"] {
-            margin-top: 3px;
-            width: 18px;
-            height: 18px;
+            margin-top: 2px;
+            width: 22px;
+            height: 22px;
+            flex-shrink: 0;
             cursor: pointer;
             accent-color: #008000;
         }
@@ -482,9 +493,10 @@
         body.dark-theme .status-inactive { background: #450a0a; color: #fca5a5; }
 
         .btn-action-sm {
-            padding: 6px 12px;
+            min-height: 42px;
+            padding: 10px 14px;
             border-radius: 6px;
-            font-size: 13.5px;
+            font-size: 14.5px;
             font-weight: 800;
             cursor: pointer;
             border: 1.5px solid #cbd5e1;
@@ -652,7 +664,7 @@
 
         .pagination-links {
             display: flex;
-            gap: 5px;
+            gap: 8px;
             align-items: center;
             flex-wrap: wrap;
         }
@@ -661,14 +673,14 @@
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            min-width: 36px;
-            height: 36px;
-            padding: 0 10px;
+            min-width: 44px;
+            height: 44px;
+            padding: 0 14px;
             border: 1.5px solid #cbd5e1;
             background: #ffffff;
             color: #000000;
             border-radius: 6px;
-            font-size: 14.5px;
+            font-size: 15px;
             font-weight: 800;
             text-decoration: none;
             transition: all 0.15s;

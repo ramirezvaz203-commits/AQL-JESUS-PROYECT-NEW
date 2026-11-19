@@ -98,12 +98,12 @@
         }
 
         .login-subtitle {
-            font-size: 16.5px;
+            font-size: 17px;
             color: #000000;
             font-weight: 700;
-            line-height: 1.45;
-            max-width: 330px;
-            margin: 0 auto 30px auto;
+            line-height: 1.55;
+            max-width: 380px;
+            margin: 0 auto 32px auto;
         }
 
         /* Formulario y campos */
@@ -114,7 +114,7 @@
 
         .form-group {
             position: relative;
-            margin-bottom: 16px;
+            margin-bottom: 22px;
         }
 
         .input-wrapper {
@@ -143,9 +143,9 @@
 
         .form-input {
             width: 100%;
-            height: 56px;
-            padding: 0 46px 0 50px;
-            font-size: 17px;
+            height: 58px;
+            padding: 0 54px 0 52px;
+            font-size: 18px;
             font-weight: 700;
             font-family: inherit;
             color: #000000;
@@ -173,33 +173,42 @@
         /* Botón de alternar ver/ocultar contraseña a la derecha */
         .toggle-password-btn {
             position: absolute;
-            right: 14px;
+            right: 6px;
+            min-width: 44px;
+            min-height: 44px;
             background: none;
             border: none;
-            padding: 6px;
+            padding: 8px;
             cursor: pointer;
-            color: #9ca3af;
+            color: #6b7280;
             display: flex;
             align-items: center;
             justify-content: center;
-            border-radius: 6px;
-            transition: color 0.15s ease;
+            border-radius: 8px;
+            transition: color 0.15s ease, background-color 0.15s ease;
         }
 
         .toggle-password-btn:hover {
             color: #009640;
+            background-color: #f0fdf4;
+        }
+
+        .toggle-password-btn:focus-visible,
+        .btn-submit:focus-visible {
+            outline: 3px solid #009640;
+            outline-offset: 2px;
         }
 
         /* Botón Enviar estilo cápsula / pill */
         .btn-submit {
             width: 100%;
-            height: 56px;
-            margin-top: 16px;
+            height: 60px;
+            margin-top: 20px;
             background: #009b4a;
             color: #ffffff;
             border: none;
             border-radius: 50px;
-            font-size: 17px;
+            font-size: 18px;
             font-weight: 900;
             letter-spacing: 0.5px;
             text-transform: uppercase;

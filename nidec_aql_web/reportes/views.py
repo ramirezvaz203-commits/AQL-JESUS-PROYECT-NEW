@@ -19,6 +19,7 @@ from django.core.cache import cache
 from django.db.models import Q, Count
 from django.db.models.functions import ExtractYear
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.models import User
 from django.contrib.admin.models import LogEntry, CHANGE
 from django.contrib.contenttypes.models import ContentType
 
@@ -27,13 +28,19 @@ from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 
 from main.decorators import permiso_modulo_requerido, es_gerente_o_supervisor, requiere_gerente_o_supervisor
-from reportes.models import RegistroInspeccion, DetalleInspeccion
+from reportes.models import (
+    RegistroInspeccion,
+    DetalleInspeccion,
+    FolioDuplicadoError,
+    obtener_siguiente_consecutivo_rechazo,
+    registrar_consecutivo_rechazo,
+)
 from reportes.fir001 import (
-    construir_cuerpo_correo_fir001,
+    calcular_total_horas_hombre,
     construir_urls_redaccion_correo,
     extraer_datos_fir001,
     generar_workbook_fir001,
-    nombre_archivo_fir001,
+    obtener_proveedor_correo_por_dominio,
     parsear_correos_destinatarios,
     usuario_tiene_correo_valido,
     workbook_to_bytes,
@@ -126,6 +133,58 @@ def enriquecer_registros_con_histrecibos(registros_lista):
         else:
             r.packing_slip = ''
             r.bill_of_lading = ''
+
+    return registros_lista
+
+
+def _extraer_primer_nombre_y_apellido(user):
+    """
+    Retorna '<primer nombre> <primer apellido>' en una sola cadena a partir
+    de `first_name` y `last_name` del usuario.
+    """
+    first_parts = (getattr(user, 'first_name', '') or '').strip().split()
+    last_parts = (getattr(user, 'last_name', '') or '').strip().split()
+    primer_nombre = first_parts[0] if first_parts else ''
+    primer_apellido = last_parts[0] if last_parts else ''
+    return ' '.join(p for p in (primer_nombre, primer_apellido) if p)
+
+
+def enriquecer_registros_con_nombre_auditor(registros_lista):
+    """
+    Enriquece una lista o slice de RegistroInspeccion con `nombre_auditor`
+    ('<primer nombre> <primer apellido>') consultando `auth.User` en una sola
+    consulta SQL (O(1) queries).
+    """
+    if not registros_lista:
+        return registros_lista
+
+    inspectores = {
+        str(r.inspector).strip()
+        for r in registros_lista
+        if getattr(r, 'inspector', None) and str(r.inspector).strip()
+    }
+    if not inspectores:
+        for r in registros_lista:
+            r.nombre_auditor = ''
+        return registros_lista
+
+    nombres_por_username = {}
+    nombres_por_username_lower = {}
+    for u in User.objects.filter(username__in=inspectores).only('username', 'first_name', 'last_name'):
+        nombre = _extraer_primer_nombre_y_apellido(u)
+        nombres_por_username[u.username] = nombre
+        nombres_por_username_lower[u.username.lower()] = nombre
+
+    for r in registros_lista:
+        insp = str(getattr(r, 'inspector', '') or '').strip()
+        if not insp:
+            r.nombre_auditor = ''
+        else:
+            r.nombre_auditor = (
+                nombres_por_username.get(insp)
+                or nombres_por_username_lower.get(insp.lower())
+                or ''
+            )
 
     return registros_lista
 
@@ -297,8 +356,9 @@ def listado_registros_view(request):
     except EmptyPage:
         registros_paginados = paginator.page(paginator.num_pages)
 
-    # Enriquecer únicamente los registros visibles de la página actual con datos de HistRecibos
+    # Enriquecer únicamente los registros visibles de la página actual con datos de HistRecibos y nombre del auditor
     enriquecer_registros_con_histrecibos(registros_paginados.object_list)
+    enriquecer_registros_con_nombre_auditor(registros_paginados.object_list)
 
     # Rango de páginas con elipses amigables (ej: 1, 2, ..., 5, 6, 7, ..., 20)
     try:
@@ -322,6 +382,7 @@ def listado_registros_view(request):
     usuario_actual = obtener_usuario_actual(request)
     puede_modificar = es_gerente_o_supervisor(request)
     usuario_tiene_email, usuario_email = usuario_tiene_correo_valido(request.user)
+    usuario_proveedor_correo = obtener_proveedor_correo_por_dominio(usuario_email)
 
     hay_filtros_activos = bool(
         f_lote or f_parte or f_proveedor or f_inspector or f_estado or
@@ -358,6 +419,7 @@ def listado_registros_view(request):
         'puede_modificar': puede_modificar,
         'usuario_tiene_email': usuario_tiene_email,
         'usuario_email': usuario_email,
+        'usuario_proveedor_correo': usuario_proveedor_correo,
     }
 
     return render(request, 'reportes/listado_registros.html', context)
@@ -412,12 +474,12 @@ def exportar_excel_view(request):
     align_right = Alignment(horizontal="right", vertical="center")
 
     # 1. Título corporativo
-    ws.merge_cells("A1:X1")
+    ws.merge_cells("A1:Y1")
     ws["A1"] = "NIDEC MOTORES REYNOSA &bull; SISTEMA DE CONTROL DE CALIDAD AQL"
     ws["A1"].font = font_titulo
     ws["A1"].alignment = align_left
 
-    ws.merge_cells("A2:X2")
+    ws.merge_cells("A2:Y2")
     fecha_reporte = datetime.now().strftime("%d/%m/%Y %H:%M")
     usuario_rep = obtener_usuario_actual(request)
     ws["A2"] = f"Reporte de Historial y Trazabilidad de Inspecciones | Generado el {fecha_reporte} por {usuario_rep} | Total registros: {registros.count()}"
@@ -436,6 +498,7 @@ def exportar_excel_view(request):
         "BILL OF LADING",
         "COMPONENTE",
         "AUDITOR / INSPECTOR",
+        "NOMBRE",
         "ESTADO",
         "DESVIACIÓN",
         "NÚM. OR",
@@ -466,6 +529,7 @@ def exportar_excel_view(request):
     fila_actual = 5
     registros_export = list(registros[:10000])
     enriquecer_registros_con_histrecibos(registros_export)
+    enriquecer_registros_con_nombre_auditor(registros_export)
 
     for r in registros_export:
         ws.row_dimensions[fila_actual].height = 20
@@ -489,6 +553,7 @@ def exportar_excel_view(request):
             str(getattr(r, 'bill_of_lading', '') or "---"),
             str(r.componente or "N/A"),
             str(r.inspector or "N/A"),
+            str(getattr(r, 'nombre_auditor', '') or "---"),
             str(r.estado or "").upper(),
             f"DEV #{r.num_desviacion}" if r.num_desviacion else "---",
             str(r.num_or or "---"),
@@ -517,15 +582,15 @@ def exportar_excel_view(request):
                 cell.fill = fill_zebra
 
             # Alineación específica por columna
-            if col_idx in [1, 2, 3, 4, 7, 8, 11, 12, 13, 14, 16, 17, 18, 23]:
+            if col_idx in [1, 2, 3, 4, 7, 8, 12, 13, 14, 15, 17, 18, 19, 24]:
                 cell.alignment = align_center
-            elif col_idx in [15, 19, 20, 21, 22]:
+            elif col_idx in [16, 20, 21, 22, 23]:
                 cell.alignment = align_right
             else:
                 cell.alignment = align_left
 
-            # Resaltado especial para la columna de Estado (columna 11)
-            if col_idx == 11:
+            # Resaltado especial para la columna de Estado (columna 12)
+            if col_idx == 12:
                 cell.alignment = align_center
                 estado_str = str(val).upper()
                 if estado_str in ['ACEPTADO', 'APROBADO']:
@@ -1189,26 +1254,73 @@ def _registrar_auditoria_fir001(request, datos, accion_msg):
 
 @login_required(login_url='main:login')
 @permiso_modulo_requerido('acceso_reportes')
+def obtener_folio_fir001_ajax(request):
+    """
+    Retorna por defecto el siguiente número de folio consecutivo disponible
+    (`MAX(consecutivo) + 1`) en `tblrec_consecutivo_rechazos` (iniciando en 15475),
+    incluso si se vuelve a abrir el modal para el mismo lote.
+    """
+    folio = obtener_siguiente_consecutivo_rechazo()
+    return JsonResponse({
+        'status': 'success',
+        'folio': folio,
+        'asignado': False,
+    })
+
+
+@login_required(login_url='main:login')
+@permiso_modulo_requerido('acceso_reportes')
 @require_POST
 def generar_excel_fir001_view(request):
     """
-    Genera y descarga el archivo Excel (.xlsx) del formato FIR-001
-    ("RECHAZADO NO USAR") con la información capturada en el modal.
+    Registra el rechazo en `tblrec_consecutivo_rechazos` con el folio indicado
+    (o el siguiente consecutivo disponible), evitando folios duplicados, y
+    genera/descarga el archivo Excel `FIR-001 Rechazado <folio>.xlsx`.
     """
     datos = extraer_datos_fir001(request.POST)
-    wb = generar_workbook_fir001(datos)
-    nombre_archivo = nombre_archivo_fir001(datos)
+    responsable_registro = datos.get('responsable') or datos.get('inspector') or ''
 
+    try:
+        registro_consecutivo = registrar_consecutivo_rechazo(
+            folio=datos.get('folio'),
+            numero_parte=datos.get('num_parte', ''),
+            descripcion=datos.get('descripcion', ''),
+            cantidad=datos.get('cantidad', ''),
+            lote=datos.get('lote', ''),
+            proveedor=datos.get('proveedor', ''),
+            fecha_rechazo=datos.get('fecha', ''),
+            defecto=datos.get('defecto', ''),
+            responsable=responsable_registro,
+        )
+    except FolioDuplicadoError as exc:
+        return JsonResponse({
+            'status': 'error',
+            'code': 'FOLIO_DUPLICADO',
+            'message': str(exc),
+            'siguiente_disponible': exc.siguiente_disponible,
+        }, status=409)
+    except ValueError as exc:
+        return JsonResponse({
+            'status': 'error',
+            'code': 'FOLIO_INVALIDO',
+            'message': str(exc),
+        }, status=400)
+
+    folio_asignado = registro_consecutivo.consecutivo
+    datos['folio'] = str(folio_asignado)
+    wb = generar_workbook_fir001(datos)
     _registrar_auditoria_fir001(
         request,
         datos,
-        f"Generación de formato Excel FIR-001 (Folio #{datos['folio'] or 'S/N'}) por {obtener_usuario_actual(request)}."
+        f"Generación de formato Excel FIR-001 Rechazado {datos['folio']} por {obtener_usuario_actual(request)}."
     )
 
+    nombre_archivo = f"FIR-001 Rechazado {folio_asignado}.xlsx"
     response = HttpResponse(
         content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     )
     response['Content-Disposition'] = f'attachment; filename="{nombre_archivo}"'
+    response['X-FIR001-Folio'] = str(folio_asignado)
     wb.save(response)
     return response
 
@@ -1247,41 +1359,58 @@ def enviar_correo_fir001_ajax(request):
         }, status=400)
 
     datos = extraer_datos_fir001(request.POST)
-    mensaje_adicional = (request.POST.get('mensaje_correo', '') or '').strip()[:1000]
-    wb = generar_workbook_fir001(datos)
-    xlsx_bytes = workbook_to_bytes(wb)
-    nombre_archivo = nombre_archivo_fir001(datos)
-    excel_base64 = base64.b64encode(xlsx_bytes).decode('ascii')
-
-    usuario_nombre = obtener_usuario_actual(request)
+    folio_raw = (datos.get('folio') or '').strip()
+    if folio_raw.isdigit() and int(folio_raw) > 0:
+        folio_asignado = int(folio_raw)
+    else:
+        folio_asignado = obtener_siguiente_consecutivo_rechazo()
+    datos['folio'] = str(folio_asignado)
     asunto = (
         f"[FIR-001 RECHAZADO] Parte {datos['num_parte'] or 'N/A'} | "
-        f"Lote {datos['lote'] or 'N/A'} | Folio #{datos['folio'] or 'S/N'}"
+        f"Lote {datos['lote'] or 'N/A'} | Folio #{datos['folio']}"
     )
-    cuerpo = construir_cuerpo_correo_fir001(
-        datos,
-        usuario_nombre=usuario_nombre,
-        usuario_email=email_remitente,
-        mensaje_adicional=mensaje_adicional,
+
+    proveedor = obtener_proveedor_correo_por_dominio(email_remitente)
+    urls_correo = construir_urls_redaccion_correo(
+        correos_validos,
+        asunto,
+        authuser=email_remitente,
     )
-    urls_correo = construir_urls_redaccion_correo(correos_validos, asunto, cuerpo)
+    url_redaccion = urls_correo.get(proveedor, urls_correo['outlook'])
 
     _registrar_auditoria_fir001(
         request,
         datos,
-        f"Preparación de correo y Excel FIR-001 (Folio #{datos['folio'] or 'S/N'}) por {email_remitente} para: {', '.join(correos_validos)}."
+        f"Apertura de redacción de correo FIR-001 (Folio #{datos['folio']}) por {email_remitente} para: {', '.join(correos_validos)}."
     )
 
     return JsonResponse({
         'status': 'success',
-        'message': (
-            f'Se descargó "{nombre_archivo}" y se abrió la redacción de correo para: {", ".join(correos_validos)}. '
-            'Adjunte el archivo descargado antes de enviar.'
-        ),
+        'message': f'Se abrió la redacción de correo para: {", ".join(correos_validos)}.',
+        'folio': str(folio_asignado),
         'destinatarios': correos_validos,
         'asunto': asunto,
-        'cuerpo': cuerpo,
-        'archivo': nombre_archivo,
-        'excel_base64': excel_base64,
+        'proveedor': proveedor,
+        'url_redaccion': url_redaccion,
         'urls_correo': urls_correo,
+    })
+
+
+@login_required(login_url='main:login')
+@permiso_modulo_requerido('acceso_reportes')
+@require_POST
+def calcular_horas_hombre_fir001_ajax(request):
+    """
+    Calcula en el backend el total de horas hombre (`personas * horas`)
+    para el modal FIR-001 cuando se ingresan las cifras.
+    """
+    personas = (request.POST.get('horas_personas', '') or '').strip()[:30]
+    duracion = (request.POST.get('horas_duracion', '') or '').strip()[:30]
+    total = calcular_total_horas_hombre(personas, duracion)
+
+    return JsonResponse({
+        'status': 'success',
+        'horas_personas': personas,
+        'horas_duracion': duracion,
+        'horas_total': total,
     })

@@ -232,7 +232,7 @@ body {
 .cuerpo-inspeccion {
     display: grid;
     grid-template-columns: 1fr 1fr 1fr;
-    gap: 22px;
+    gap: 26px;
     align-items: stretch;
     transition: grid-template-columns 0.3s ease;
 }
@@ -419,9 +419,10 @@ body {
     background: #f1f5f9;
     border: 1.5px solid #cbd5e1;
     color: #000000;
-    font-size: 14.5px;
+    font-size: 15px;
     font-weight: 800;
-    padding: 7px 14px;
+    min-height: 44px;
+    padding: 10px 18px;
     border-radius: 8px;
     cursor: pointer;
     display: inline-flex;
@@ -791,7 +792,8 @@ body {
 }
 
 .item-caracteristica {
-    padding: 18px 20px;
+    padding: 20px 22px;
+    line-height: 1.5;
     border-bottom: 1px solid #e2e8f0;
     cursor: pointer;
     transition: all 0.15s ease;
@@ -905,10 +907,11 @@ body {
 .btn-primario {
     background-color: #cbd5e1;
     color: #1e293b;
-    padding: 17px 24px;
+    min-height: 56px;
+    padding: 18px 26px;
     border: none;
     border-radius: var(--radius-md);
-    font-size: 18px;
+    font-size: 18.5px;
     font-weight: 900;
     width: 100%;
     cursor: not-allowed;
@@ -1415,26 +1418,6 @@ body.dark-theme .campo-rechazo textarea {
 .stepper-cantidad {
     display: flex;
     align-items: center;
-}
-
-.btn-stepper {
-    width: 42px;
-    height: 42px;
-    background-color: #ffffff;
-    border: 1.5px solid #cbd5e1;
-    border-radius: var(--radius-sm);
-    font-size: 20px;
-    font-weight: 900;
-    color: #000000;
-    cursor: pointer;
-    transition: background-color 0.15s;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.btn-stepper:hover {
-    background-color: #f1f5f9;
 }
 
 #cant-etiquetas,
@@ -2700,4 +2683,16 @@ body.dark-theme .campo-rechazo textarea {
     cursor: not-allowed;
     box-shadow: none;
     transform: none;
+}
+
+/* Ocultar flechas spinner nativas en inputs numéricos */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
 }

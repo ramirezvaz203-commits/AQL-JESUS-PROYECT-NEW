@@ -613,3 +613,23 @@ class ListadoInspeccionTestCase(TestCase):
 
         self.assertContains(resp, 'data-iniciada="1"')
         self.assertContains(resp, 'data-iniciada="0"')
+
+    def test_12_auditor_responsable_muestra_primer_nombre_y_apellido(self):
+        """
+        Verifica que en el input readonly de Auditor Responsable aparezca el
+        primer nombre y primer apellido del usuario autenticado (con respaldo a username).
+        """
+        ColaInspeccion.objects.create(
+            material_id_orig=self.mat_reynosa_normal_viejo.id,
+            material=self.mat_reynosa_normal_viejo,
+            num_parte=self.mat_reynosa_normal_viejo.Item,
+            estado='EN_PROCESO',
+        )
+        self.user.first_name = 'María Fernanda'
+        self.user.last_name = 'González Ruiz'
+        self.user.save(update_fields=['first_name', 'last_name'])
+
+        resp = self.client.get(reverse('listado_inspeccion:inspeccion', args=[self.mat_reynosa_normal_viejo.id]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.context['auditor'], 'María González')
+        self.assertContains(resp, 'value="María González"')

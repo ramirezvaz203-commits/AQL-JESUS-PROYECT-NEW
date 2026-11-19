@@ -8,7 +8,7 @@ para consulta y auditoría técnica de los dictámenes de calidad emitidos.
 """
 
 from django.contrib import admin
-from reportes.models import RegistroInspeccion, DetalleInspeccion
+from reportes.models import RegistroInspeccion, DetalleInspeccion, ConsecutivoRechazo
 
 
 @admin.register(RegistroInspeccion)
@@ -32,3 +32,10 @@ class DetalleInspeccionAdmin(admin.ModelAdmin):
     list_filter = ('estado', 'met_inspeccion', 'estado_registro')
     readonly_fields = ('id_inspeccion',)
     ordering = ('-id_inspeccion',)
+
+
+@admin.register(ConsecutivoRechazo)
+class ConsecutivoRechazoAdmin(admin.ModelAdmin):
+    list_display = ('consecutivo', 'numero_parte', 'descripcion', 'cantidad', 'lote', 'proveedor', 'fecha_rechazo', 'responsable')
+    search_fields = ('consecutivo', 'numero_parte', 'lote', 'proveedor', 'defecto', 'responsable')
+    ordering = ('-consecutivo',)

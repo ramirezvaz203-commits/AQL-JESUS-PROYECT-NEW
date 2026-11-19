@@ -143,7 +143,7 @@ body {
     border-radius: var(--radio-borde);
     box-shadow: var(--sombra-card);
     border: 1px solid var(--color-borde-suave);
-    margin-bottom: 20px;
+    margin-bottom: 26px;
     transition: var(--transicion);
     overflow: hidden;
 }
@@ -169,13 +169,13 @@ body {
 }
 
 .card-body {
-    padding: 22px;
+    padding: 26px;
 }
 
 /* Fieldset styling */
 fieldset.card-seccion {
     border: 1px solid var(--color-borde-suave);
-    padding: 0 24px 24px 24px;
+    padding: 0 26px 26px 26px;
 }
 
 .card-legend {
@@ -210,7 +210,7 @@ fieldset.card-seccion {
 .grid-general {
     display: grid;
     grid-template-columns: repeat(12, 1fr);
-    gap: 16px 20px;
+    gap: 20px 24px;
     align-items: start;
 }
 
@@ -267,12 +267,12 @@ fieldset.card-seccion {
     background: #ffffff;
     border: 1.5px solid var(--color-borde-suave);
     border-radius: 8px;
-    padding: 12px 16px;
+    padding: 16px 20px;
     transition: all 0.2s ease-in-out;
     display: flex;
     align-items: center;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-    min-height: 60px;
+    min-height: 70px;
     box-sizing: border-box;
 }
 
@@ -626,7 +626,8 @@ fieldset.card-seccion {
 
 .form-control {
     width: 100%;
-    padding: 12px 14px;
+    min-height: 46px;
+    padding: 12px 16px;
     font-size: 16px;
     font-weight: 700;
     color: #000000;
@@ -665,12 +666,13 @@ fieldset.card-seccion {
 
 .btn-cargar {
     width: 100%;
+    min-height: 48px;
     background-color: var(--nidec-verde);
     color: var(--color-blanco);
     border: none;
     border-radius: 6px;
-    padding: 13px 18px;
-    font-size: 16.5px;
+    padding: 14px 20px;
+    font-size: 17px;
     font-weight: 800;
     cursor: pointer;
     display: flex;
@@ -727,7 +729,7 @@ fieldset.card-seccion {
 .btn-grupo-caracteristicas {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 12px;
     flex-wrap: wrap;
 }
 
@@ -736,14 +738,15 @@ fieldset.card-seccion {
     color: #000000;
     border: 1.5px solid var(--color-borde);
     border-radius: 6px;
-    padding: 8px 15px;
-    font-size: 15px;
+    min-height: 46px;
+    padding: 10px 18px;
+    font-size: 15.5px;
     font-weight: 800;
     cursor: pointer;
     transition: var(--transicion);
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
 }
 
 .btn-modo-caract:hover {
@@ -887,8 +890,9 @@ fieldset.card-seccion {
     color: #000000;
     border: 2px solid #475569;
     border-radius: 6px;
-    padding: 10px 24px;
-    font-size: 16px;
+    min-height: 46px;
+    padding: 12px 26px;
+    font-size: 16.5px;
     font-weight: 800;
     cursor: pointer;
     box-shadow: 0 2px 5px rgba(0, 0, 0, 0.12);
@@ -912,8 +916,9 @@ fieldset.card-seccion {
     color: var(--color-blanco);
     border: none;
     border-radius: 6px;
-    padding: 9px 16px;
-    font-size: 15px;
+    min-height: 46px;
+    padding: 10px 18px;
+    font-size: 15.5px;
     font-weight: 800;
     cursor: pointer;
     display: inline-flex;
@@ -933,8 +938,9 @@ fieldset.card-seccion {
     color: var(--color-blanco);
     border: none;
     border-radius: 6px;
-    padding: 9px 16px;
-    font-size: 15px;
+    min-height: 46px;
+    padding: 10px 18px;
+    font-size: 15.5px;
     font-weight: 800;
     cursor: pointer;
     display: inline-flex;
@@ -1305,4 +1311,16 @@ fieldset.card-seccion {
     background: rgba(255, 255, 255, 0.3);
     transform: translateY(-1px);
     color: #ffffff;
+}
+
+/* Ocultar flechas spinner nativas en inputs numéricos */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
 }

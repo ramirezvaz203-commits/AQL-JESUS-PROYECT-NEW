@@ -83,36 +83,7 @@
                 <div class="kpi-info">
                     <span class="kpi-label">Total Unidades en Recibos</span>
                     <span class="kpi-value" id="kpi-total-unidades">{{ kpi_total_unidades }}</span>
-                    <span class="kpi-sub">Disponibles en Inspección Recibos</span>
-                </div>
-            </div>
-
-            <div class="kpi-card">
-                <div class="kpi-icon kpi-emerald">
-                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-                        <polyline points="22 4 12 14.01 9 11.01"></polyline>
-                    </svg>
-                </div>
-                <div class="kpi-info">
-                    <span class="kpi-label">Con Disponibilidad Activa</span>
-                    <span class="kpi-value" id="kpi-con-stock">{{ kpi_con_stock }}</span>
-                    <span class="kpi-sub">Listas para inspección en piso</span>
-                </div>
-            </div>
-
-            <div class="kpi-card">
-                <div class="kpi-icon kpi-amber">
-                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <line x1="12" y1="8" x2="12" y2="12"></line>
-                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                    </svg>
-                </div>
-                <div class="kpi-info">
-                    <span class="kpi-label">Sin Stock Disponible</span>
-                    <span class="kpi-value" id="kpi-sin-stock">{{ kpi_sin_stock }}</span>
-                    <span class="kpi-sub">Con 0 unidades en el área</span>
+                    <span class="kpi-sub">Disponibles</span>
                 </div>
             </div>
         </section>
@@ -142,7 +113,7 @@
                             type="text"
                             name="q"
                             value="{{ q }}"
-                            placeholder="Búsqueda general (Gage NID, descripción, estado, tipo o condición)..."
+                            placeholder="Búsqueda general"
                             class="input-busqueda"
                         >
                     </div>
@@ -166,7 +137,6 @@
                             type="text"
                             name="f_gage_nid"
                             value="{{ f_gage_nid }}"
-                            placeholder="Ej. BA11.06202..."
                             class="input-filtro-col"
                         >
                     </div>
@@ -178,25 +148,8 @@
                             type="text"
                             name="f_descripcion"
                             value="{{ f_descripcion }}"
-                            placeholder="Ej. BALL GAGE, VERNIER..."
                             class="input-filtro-col"
                         >
-                    </div>
-
-                    <div class="filtro-campo">
-                        <label for="f_estado_cal">Estado Cal.</label>
-                        <select
-                            id="f_estado_cal"
-                            name="f_estado_cal"
-                            class="select-filtro-col"
-                            onchange="this.form.submit()"
-                        >
-                            <option value="">Todos</option>
-                            {% for op in opciones_estado_cal %}
-                            <option value="{{ op }}" {% if f_estado_cal == op %}selected{% endif %}>{{ op }}</option>
-                            {% endfor %}
-                            <option value="__VACIO__" {% if f_estado_cal == '__VACIO__' %}selected{% endif %}>Sin definir</option>
-                        </select>
                     </div>
 
                     <div class="filtro-campo">
@@ -221,38 +174,6 @@
                             class="input-filtro-col"
                             onchange="this.form.submit()"
                         >
-                    </div>
-
-                    <div class="filtro-campo">
-                        <label for="f_tipo_cal">Tipo Cal</label>
-                        <select
-                            id="f_tipo_cal"
-                            name="f_tipo_cal"
-                            class="select-filtro-col"
-                            onchange="this.form.submit()"
-                        >
-                            <option value="">Todos</option>
-                            {% for op in opciones_tipo_cal %}
-                            <option value="{{ op }}" {% if f_tipo_cal == op %}selected{% endif %}>{{ op }}</option>
-                            {% endfor %}
-                            <option value="__VACIO__" {% if f_tipo_cal == '__VACIO__' %}selected{% endif %}>Sin definir</option>
-                        </select>
-                    </div>
-
-                    <div class="filtro-campo">
-                        <label for="f_condicion">Condición</label>
-                        <select
-                            id="f_condicion"
-                            name="f_condicion"
-                            class="select-filtro-col"
-                            onchange="this.form.submit()"
-                        >
-                            <option value="">Todos</option>
-                            {% for op in opciones_condicion %}
-                            <option value="{{ op }}" {% if f_condicion == op %}selected{% endif %}>{{ op }}</option>
-                            {% endfor %}
-                            <option value="__VACIO__" {% if f_condicion == '__VACIO__' %}selected{% endif %}>Sin definir</option>
-                        </select>
                     </div>
                 </div>
             </form>
@@ -282,11 +203,8 @@
                         <tr>
                             <th class="th-id">Gage NID (ID)</th>
                             <th class="th-desc">Descripción</th>
-                            <th class="th-estado-cal">Estado Cal.</th>
                             <th class="th-fecha">Última Cal.</th>
                             <th class="th-fecha">Próxima Cal.</th>
-                            <th class="th-tipo-cal">Tipo Cal</th>
-                            <th class="th-condicion">Condición</th>
                             <th class="th-acciones">Acciones</th>
                         </tr>
                     </thead>
@@ -312,18 +230,6 @@
                             </td>
                             <td class="col-input-cell">
                                 <input
-                                    type="text"
-                                    id="input-estado-cal-{{ h.id_herramienta }}"
-                                    class="input-tabla input-corto"
-                                    value="{{ h.estado_cal|default:'' }}"
-                                    data-prev="{{ h.estado_cal|default:'' }}"
-                                    maxlength="50"
-                                    placeholder="—"
-                                    onchange="guardarCampoHerramienta({{ h.id_herramienta }}, 'estado_cal', this)"
-                                >
-                            </td>
-                            <td class="col-input-cell">
-                                <input
                                     type="date"
                                     id="input-ultima-cal-{{ h.id_herramienta }}"
                                     class="input-tabla input-fecha"
@@ -340,30 +246,6 @@
                                     value="{{ h.proxima_cal|date:'Y-m-d'|default:'' }}"
                                     data-prev="{{ h.proxima_cal|date:'Y-m-d'|default:'' }}"
                                     onchange="guardarCampoHerramienta({{ h.id_herramienta }}, 'proxima_cal', this)"
-                                >
-                            </td>
-                            <td class="col-input-cell">
-                                <input
-                                    type="text"
-                                    id="input-tipo-cal-{{ h.id_herramienta }}"
-                                    class="input-tabla input-corto"
-                                    value="{{ h.tipo_cal|default:'' }}"
-                                    data-prev="{{ h.tipo_cal|default:'' }}"
-                                    maxlength="50"
-                                    placeholder="—"
-                                    onchange="guardarCampoHerramienta({{ h.id_herramienta }}, 'tipo_cal', this)"
-                                >
-                            </td>
-                            <td class="col-input-cell">
-                                <input
-                                    type="text"
-                                    id="input-condicion-{{ h.id_herramienta }}"
-                                    class="input-tabla input-corto"
-                                    value="{{ h.condicion|default:'' }}"
-                                    data-prev="{{ h.condicion|default:'' }}"
-                                    maxlength="50"
-                                    placeholder="—"
-                                    onchange="guardarCampoHerramienta({{ h.id_herramienta }}, 'condicion', this)"
                                 >
                             </td>
                             <td class="col-acciones">
@@ -394,7 +276,7 @@
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="8" class="empty-state">
+                            <td colspan="5" class="empty-state">
                                 No se encontraron herramientas registradas con los criterios actuales.
                             </td>
                         </tr>
@@ -493,30 +375,6 @@
 
                     <div class="modal-grid">
                         <div class="form-group">
-                            <label for="modal-estado-cal">Estado Cal.:</label>
-                            <input
-                                type="text"
-                                id="modal-estado-cal"
-                                class="form-control"
-                                placeholder="Ej. Aprobado"
-                                maxlength="50"
-                            >
-                        </div>
-
-                        <div class="form-group">
-                            <label for="modal-tipo-cal">Tipo Cal:</label>
-                            <input
-                                type="text"
-                                id="modal-tipo-cal"
-                                class="form-control"
-                                placeholder="Ej. Interno / Externo"
-                                maxlength="50"
-                            >
-                        </div>
-                    </div>
-
-                    <div class="modal-grid">
-                        <div class="form-group">
                             <label for="modal-ultima-cal">Última Cal.:</label>
                             <input
                                 type="date"
@@ -533,17 +391,6 @@
                                 class="form-control"
                             >
                         </div>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="modal-condicion">Condición:</label>
-                        <input
-                            type="text"
-                            id="modal-condicion"
-                            class="form-control"
-                            placeholder="Ej. Calibrado"
-                            maxlength="50"
-                        >
                     </div>
                 </div>
                 <div class="modal-footer">

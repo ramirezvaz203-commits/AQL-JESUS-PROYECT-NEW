@@ -94,13 +94,14 @@ body {
     text-transform: uppercase;
 }
 
-.limite-box input {
+body .tarjeta-medicion .limite-box input,
+.tarjeta-medicion .limite-box input {
     width: 100%;
     padding: 10px 14px;
     border-radius: 8px;
     border: 1.5px solid rgba(255, 255, 255, 0.35);
     background: rgba(0, 0, 0, 0.35);
-    color: #ffffff;
+    color: #ffffff !important;
     font-family: 'Space Grotesk', monospace;
     font-size: 22px;
     font-weight: 900;
@@ -189,4 +190,16 @@ body {
 #btn-continuar:disabled {
     opacity: 0.6;
     cursor: not-allowed;
+}
+
+/* Ocultar flechas spinner nativas en inputs numéricos */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
 }

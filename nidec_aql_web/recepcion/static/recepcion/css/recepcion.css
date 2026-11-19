@@ -56,6 +56,8 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
     position: sticky;
     top: 0;
     z-index: 100;
@@ -90,7 +92,8 @@ body {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    padding: 10px 18px;
+    min-height: 44px;
+    padding: 12px 20px;
     background-color: rgba(255, 255, 255, 0.15);
     color: #ffffff;
     border: 1px solid rgba(255, 255, 255, 0.3);
@@ -336,6 +339,7 @@ body {
 
 .select-opcion-carga {
     width: 100%;
+    min-height: 46px;
     padding: 10px 14px;
     border: 1.5px solid var(--border-subtle);
     border-radius: var(--radius-sm);
@@ -355,13 +359,14 @@ body {
 
 /* Botón Importar Excel */
 .btn-importar-excel {
-    margin-top: 16px;
+    margin-top: 18px;
     width: 100%;
+    min-height: 52px;
     background-color: var(--nidec-green);
     color: #ffffff;
     border: none;
     border-radius: var(--radius-sm);
-    padding: 14px 22px;
+    padding: 16px 24px;
     font-size: 17px;
     font-weight: 800;
     cursor: pointer;
@@ -406,14 +411,14 @@ body {
 .metricas-column {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 16px;
 }
 
 .metrica-card {
     background: #ffffff;
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-sm);
-    padding: 12px 16px;
+    padding: 16px 20px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -506,7 +511,7 @@ body {
    SECCIÓN INFERIOR: TABLA DE DATOS INTERACTIVA CON EDICIÓN INLINE
    ========================================================================== */
 .tabla-toolbar {
-    padding: 10px 16px;
+    padding: 18px 22px;
     background-color: #ffffff;
     border-bottom: 1px solid var(--border-subtle);
 }
@@ -515,14 +520,14 @@ body {
     width: 100%;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 14px;
 }
 
 /* REQUISITO: Filtros compactos organizados estrictamente en COLUMNAS */
 .filtros-avanzados-grid {
     display: grid;
     grid-template-columns: minmax(130px, 1.25fr) minmax(115px, 1fr) minmax(130px, 1.25fr) minmax(110px, 1fr) minmax(95px, 0.85fr) minmax(110px, 0.95fr) auto;
-    gap: 8px;
+    gap: 14px;
     align-items: flex-end;
     width: 100%;
 }
@@ -562,11 +567,11 @@ body {
 }
 
 .filtro-input, .filtro-select {
-    height: 36px;
-    padding: 5px 10px;
+    height: 46px;
+    padding: 8px 12px;
     border: 1.5px solid var(--border-subtle);
     border-radius: var(--radius-sm);
-    font-size: 14.5px;
+    font-size: 15.5px;
     font-weight: 700;
     background-color: #ffffff;
     color: #000000;
@@ -577,7 +582,7 @@ body {
 }
 
 .filtro-input::placeholder {
-    font-size: 13px;
+    font-size: 13.5px;
     font-weight: 700;
     color: #374151;
 }
@@ -589,24 +594,24 @@ body {
 
 .filtro-acciones {
     display: flex;
-    gap: 8px;
+    gap: 12px;
     align-items: flex-end;
-    height: 36px;
+    height: 46px;
 }
 
 .btn-filtrar-submit {
-    height: 36px;
-    padding: 0 16px;
+    height: 46px;
+    padding: 0 18px;
     background-color: var(--nidec-green);
     color: #ffffff;
     border: none;
     border-radius: var(--radius-sm);
-    font-size: 15px;
+    font-size: 15.5px;
     font-weight: 800;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
     white-space: nowrap;
     transition: background-color 0.2s ease;
     box-shadow: 0 1px 2px rgba(0, 155, 74, 0.2);
@@ -617,19 +622,19 @@ body {
 }
 
 .btn-limpiar-filtros {
-    height: 36px;
-    padding: 0 10px;
+    height: 46px;
+    padding: 0 16px;
     background-color: #f1f5f9;
     color: var(--urgent-red);
     border: 1px solid #fecaca;
     border-radius: var(--radius-sm);
-    font-size: 13px;
+    font-size: 14.5px;
     font-weight: 800;
     text-decoration: none;
     white-space: nowrap;
     display: inline-flex;
     align-items: center;
-    gap: 2px;
+    gap: 4px;
     transition: all 0.2s ease;
 }
 
@@ -709,13 +714,13 @@ body {
     font-weight: 900;
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    padding: 12px 10px;
+    padding: 14px 12px;
     border-bottom: 2px solid var(--border-subtle);
     white-space: nowrap;
 }
 
 .tabla-recepcion tbody td {
-    padding: 9px 10px;
+    padding: 12px 12px;
     border-bottom: 1px solid var(--border-subtle);
     color: #000000;
     font-weight: 700;
@@ -1422,20 +1427,20 @@ body {
 
 .pagination-links {
     display: flex;
-    gap: 5px;
+    gap: 8px;
     align-items: center;
     flex-wrap: wrap;
 }
 
 .page-btn {
-    padding: 6px 12px;
-    min-width: 36px;
-    height: 36px;
+    padding: 8px 14px;
+    min-width: 44px;
+    height: 44px;
     border: 1.5px solid #cbd5e1;
     background: #ffffff;
     color: #000000;
     border-radius: var(--radius-sm);
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 800;
     text-decoration: none;
     display: inline-flex;
@@ -1486,10 +1491,11 @@ body {
 }
 
 .per-page-select {
-    padding: 5px 8px;
+    min-height: 44px;
+    padding: 8px 12px;
     border: 1.5px solid #cbd5e1;
     border-radius: var(--radius-sm);
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 800;
     color: #000000;
     background-color: #ffffff;
@@ -1911,3 +1917,15 @@ body {
     color: #f8fafc;
 }
 
+
+/* Ocultar flechas spinner nativas en inputs numéricos */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+}

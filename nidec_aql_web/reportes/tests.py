@@ -3,7 +3,7 @@ from unittest.mock import patch
 from django.test import TestCase, Client
 from django.contrib.auth.models import User, Group
 from django.urls import reverse
-from reportes.models import RegistroInspeccion, DetalleInspeccion
+from reportes.models import RegistroInspeccion, DetalleInspeccion, ConsecutivoRechazo
 from listado_inspeccion.views_inspeccion import _persistir_detalles_inspeccion
 from main.views import asegurar_roles_y_permisos
 
@@ -349,9 +349,23 @@ class FormatoFir001ExcelYCorreoTests(TestCase):
         self.usuario_con_correo = User.objects.create_user(
             username='AUDITOR_EMAIL',
             password='password123',
-            email='auditor.calidad@nidec.com',
+            email='auditor.calidad@nidec-motor.com',
         )
         self.usuario_con_correo.groups.add(self.grupo_auditor)
+
+        self.usuario_ga = User.objects.create_user(
+            username='AUDITOR_GA',
+            password='password123',
+            email='auditor.ga@nidec-ga.com',
+        )
+        self.usuario_ga.groups.add(self.grupo_auditor)
+
+        self.usuario_personal_gmail = User.objects.create_user(
+            username='AUDITOR_GMAIL',
+            password='password123',
+            email='personal@gmail.com',
+        )
+        self.usuario_personal_gmail.groups.add(self.grupo_auditor)
 
         self.usuario_sin_correo = User.objects.create_user(
             username='AUDITOR_SIN_EMAIL',
@@ -411,7 +425,7 @@ class FormatoFir001ExcelYCorreoTests(TestCase):
             'horas_duracion': '1.5',
             'fecha_retrabajo': '24/10/2026',
             'responsable': 'Juan Pérez',
-            'folio': '15474',
+            'folio': '',
         }
 
     @patch('reportes.views.enriquecer_registros_con_histrecibos')
@@ -423,7 +437,11 @@ class FormatoFir001ExcelYCorreoTests(TestCase):
         html_ok = resp_ok.content.decode('utf-8')
         self.assertIn('btn-fir001-reporte', html_ok)
         self.assertIn('usuarioTieneEmail: true', html_ok)
-        self.assertIn('auditor.calidad@nidec.com', html_ok)
+        self.assertIn('auditor.calidad@nidec-motor.com', html_ok)
+        self.assertIn('id="btnAbrirInputCorreo"', html_ok)
+        self.assertNotIn('id="firProveedorCorreo"', html_ok)
+        self.assertIn('id="firCorreoInputRow"', html_ok)
+        self.assertNotIn('id="firMensajeCorreo"', html_ok)
 
         self.client.login(username='AUDITOR_SIN_EMAIL', password='password123')
         resp_no = self.client.get(self.url_listado)
@@ -469,7 +487,7 @@ class FormatoFir001ExcelYCorreoTests(TestCase):
             resp['Content-Type'],
             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         )
-        self.assertIn('FIR-001_Folio-15474_Lote-1022261_', resp['Content-Disposition'])
+        self.assertIn('filename="FIR-001 Rechazado 15475.xlsx"', resp['Content-Disposition'])
 
         wb = openpyxl.load_workbook(BytesIO(resp.content))
         ws = wb.active
@@ -496,17 +514,28 @@ class FormatoFir001ExcelYCorreoTests(TestCase):
         self.assertEqual(ws['C26'].value, 'HORAS HOMBRE: 2 (per) x 1.5 (hrs) = 3')
         self.assertEqual(ws['C28'].value, 'FECHA: 24/10/2026')
         self.assertEqual(ws['C30'].value, 'FIRMA DEL RESPONSABLE: Juan Pérez')
-        self.assertEqual(ws['D32'].value, 15474)
-        self.assertEqual(ws['L32'].value, 15474)
+        self.assertEqual(ws['D32'].value, 15475)
+        self.assertEqual(ws['L32'].value, 15475)
+        self.assertEqual(resp['X-FIR001-Folio'], '15475')
         self.assertEqual(ws['F32'].value, 'FIR-001')
         self.assertEqual(ws['N32'].value, 'FIR-001')
 
+        reg_cons = ConsecutivoRechazo.objects.get(consecutivo=15475)
+        self.assertEqual(reg_cons.numero_parte, 'X277755120005')
+        self.assertEqual(reg_cons.descripcion, 'ROTOR')
+        self.assertEqual(reg_cons.cantidad, '199')
+        self.assertEqual(reg_cons.lote, '1022261')
+        self.assertEqual(reg_cons.proveedor, 'CIM IO PLANT CMD')
+        self.assertEqual(reg_cons.fecha_rechazo, 'OCTUBRE 23, 2026')
+        self.assertEqual(reg_cons.defecto, '52±1 (49.74) STACK MENOR')
+        self.assertEqual(reg_cons.responsable, 'Juan Pérez')
+
     def test_usuario_sin_correo_o_invalido_no_puede_enviar_correo(self):
-        for username in ('AUDITOR_SIN_EMAIL', 'AUDITOR_BAD_EMAIL'):
+        for username in ('AUDITOR_SIN_EMAIL', 'AUDITOR_BAD_EMAIL', 'AUDITOR_GMAIL'):
             self.client.login(username=username, password='password123')
             resp = self.client.post(
                 self.url_enviar_correo,
-                {**self.payload_fir001, 'destinatarios': 'ingenieria@nidec.com'},
+                {**self.payload_fir001, 'destinatarios': 'ingenieria@nidec-motor.com'},
             )
             self.assertEqual(resp.status_code, 403)
             self.assertEqual(resp.json().get('status'), 'error')
@@ -521,43 +550,224 @@ class FormatoFir001ExcelYCorreoTests(TestCase):
 
         resp_bad = self.client.post(
             self.url_enviar_correo,
-            {**self.payload_fir001, 'destinatarios': 'calidad@nidec.com, no_es_correo'},
+            {**self.payload_fir001, 'destinatarios': 'calidad@nidec-motor.com, no_es_correo'},
         )
         self.assertEqual(resp_bad.status_code, 400)
         self.assertIn('no_es_correo', resp_bad.json().get('message', ''))
 
-    def test_usuario_con_correo_valido_prepara_correo_web_y_excel_base64(self):
-        import base64
-        from io import BytesIO
-        import openpyxl
+        resp_dominio = self.client.post(
+            self.url_enviar_correo,
+            {**self.payload_fir001, 'destinatarios': 'calidad@nidec-motor.com, externo@gmail.com'},
+        )
+        self.assertEqual(resp_dominio.status_code, 400)
+        self.assertIn('externo@gmail.com', resp_dominio.json().get('message', ''))
 
+    def test_usuario_con_correo_valido_abre_mailto_sin_descargar_excel(self):
         self.client.login(username='AUDITOR_EMAIL', password='password123')
         resp = self.client.post(
             self.url_enviar_correo,
             {
                 **self.payload_fir001,
-                'destinatarios': '["ingenieria@nidec.com", "produccion@nidec.com"]',
-                'mensaje_correo': 'Favor de revisar lote detenido en línea 3.',
+                'destinatarios': '["ingenieria@nidec-motor.com", "produccion@nidec-ga.com"]',
             },
         )
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
         self.assertEqual(data.get('status'), 'success')
-        self.assertEqual(data.get('destinatarios'), ['ingenieria@nidec.com', 'produccion@nidec.com'])
-        self.assertTrue(data.get('archivo', '').endswith('.xlsx'))
+        self.assertEqual(data.get('destinatarios'), ['ingenieria@nidec-motor.com', 'produccion@nidec-ga.com'])
+        self.assertNotIn('excel_base64', data)
         self.assertIn('X277755120005', data.get('asunto', ''))
-        self.assertIn('15474', data.get('asunto', ''))
-        self.assertIn('Favor de revisar lote detenido en línea 3.', data.get('cuerpo', ''))
+        self.assertIn('15475', data.get('asunto', ''))
+        self.assertEqual(data.get('folio'), '15475')
+
+        self.assertEqual(data.get('proveedor'), 'outlook')
+        self.assertTrue(data.get('url_redaccion', '').startswith('https://outlook.office.com/mail/deeplink/compose?'))
 
         urls_correo = data.get('urls_correo', {})
         self.assertTrue(urls_correo.get('gmail', '').startswith('https://mail.google.com/mail/?'))
-        self.assertIn('ingenieria%40nidec.com', urls_correo.get('gmail', ''))
+        self.assertIn('authuser=auditor.calidad%40nidec-motor.com', urls_correo.get('gmail', ''))
         self.assertTrue(urls_correo.get('outlook', '').startswith('https://outlook.office.com/mail/deeplink/compose?'))
-        self.assertTrue(urls_correo.get('mailto', '').startswith('mailto:ingenieria@nidec.com,produccion@nidec.com?'))
+        self.assertTrue(urls_correo.get('mailto', '').startswith('mailto:ingenieria@nidec-motor.com,produccion@nidec-ga.com?'))
+        self.assertTrue(urls_correo.get('mailto', '').endswith('body='))
+        self.assertNotIn('+', urls_correo.get('gmail', ''))
+        self.assertNotIn('+', urls_correo.get('outlook', ''))
         self.assertNotIn('+', urls_correo.get('mailto', ''))
+        self.assertLessEqual(len(urls_correo.get('mailto', '')), 1900)
 
-        xlsx_bytes = base64.b64decode(data.get('excel_base64', ''))
-        wb = openpyxl.load_workbook(BytesIO(xlsx_bytes))
-        self.assertEqual(wb.active['C3'].value, 'RECHAZADO NO USAR')
-        self.assertEqual(wb.active['D32'].value, 15474)
+        # Verificar también usuario con dominio @nidec-ga.com -> abre Gmail automáticamente
+        self.client.login(username='AUDITOR_GA', password='password123')
+        resp_ga = self.client.post(
+            self.url_enviar_correo,
+            {**self.payload_fir001, 'destinatarios': 'calidad@nidec-ga.com'},
+        )
+        self.assertEqual(resp_ga.status_code, 200)
+        data_ga = resp_ga.json()
+        self.assertEqual(data_ga.get('proveedor'), 'gmail')
+        self.assertTrue(data_ga.get('url_redaccion', '').startswith('https://mail.google.com/mail/?'))
+        self.assertIn('authuser=auditor.ga%40nidec-ga.com', data_ga.get('url_redaccion', ''))
+
+    def test_folio_consecutivo_fir001_desde_15475(self):
+        self.client.login(username='AUDITOR_EMAIL', password='password123')
+        url_folio = reverse('reportes:obtener_folio_fir001')
+
+        # Previsualización antes de generar: debe sugerir 15475 (base 15474 + 1)
+        resp_prev = self.client.get(url_folio, {'id_registro': self.registro.id_registro})
+        self.assertEqual(resp_prev.status_code, 200)
+        self.assertEqual(resp_prev.json()['folio'], 15475)
+        self.assertFalse(resp_prev.json()['asignado'])
+
+        # Al generar Excel para el primer rechazo, guarda en ConsecutivoRechazo y asigna 15475
+        resp_ex1 = self.client.post(self.url_generar_excel, self.payload_fir001)
+        self.assertEqual(resp_ex1.status_code, 200)
+        self.assertEqual(resp_ex1['X-FIR001-Folio'], '15475')
+        self.assertIn('filename="FIR-001 Rechazado 15475.xlsx"', resp_ex1['Content-Disposition'])
+        self.assertTrue(ConsecutivoRechazo.objects.filter(consecutivo=15475).exists())
+
+        # Al abrir el modal nuevamente para el MISMO lote debe sugerir el consecutivo siguiente (15476)
+        resp_mismo = self.client.get(url_folio, {'id_registro': self.registro.id_registro})
+        self.assertEqual(resp_mismo.json()['folio'], 15476)
+        self.assertFalse(resp_mismo.json()['asignado'])
+
+        # No permite repetir un folio ya existente en tblrec_consecutivo_rechazos
+        resp_dup = self.client.post(
+            self.url_generar_excel,
+            {**self.payload_fir001, 'folio': '15475', 'defecto': 'INTENTO DUPLICADO'},
+        )
+        self.assertEqual(resp_dup.status_code, 409)
+        self.assertEqual(resp_dup.json().get('code'), 'FOLIO_DUPLICADO')
+        self.assertEqual(resp_dup.json().get('siguiente_disponible'), 15476)
+        self.assertEqual(
+            ConsecutivoRechazo.objects.get(consecutivo=15475).defecto,
+            '52±1 (49.74) STACK MENOR',
+        )
+
+        # Para el mismo lote el usuario puede indicar manualmente otro folio disponible (ej. 15480)
+        resp_custom = self.client.post(
+            self.url_generar_excel,
+            {**self.payload_fir001, 'folio': '15480', 'responsable': ''},
+        )
+        self.assertEqual(resp_custom.status_code, 200)
+        self.assertEqual(resp_custom['X-FIR001-Folio'], '15480')
+        self.assertIn('filename="FIR-001 Rechazado 15480.xlsx"', resp_custom['Content-Disposition'])
+        self.assertEqual(ConsecutivoRechazo.objects.get(consecutivo=15480).responsable, 'Tobias PC.')
+
+        # El siguiente FIR (otro registro) sugiere automáticamente MAX(consecutivo) + 1 = 15481
+        reg2 = RegistroInspeccion.objects.create(
+            fecha='2026-10-25',
+            hora_inspeccion='12:00:00',
+            lote='1022262',
+            num_parte='X277755120006',
+            estado='RECHAZADO',
+            inspector='Tobias PC.',
+        )
+        resp_prev2 = self.client.get(url_folio, {'id_registro': reg2.id_registro})
+        self.assertEqual(resp_prev2.json()['folio'], 15481)
+        self.assertFalse(resp_prev2.json()['asignado'])
+
+        resp_ex2 = self.client.post(
+            self.url_generar_excel,
+            {**self.payload_fir001, 'id_registro': reg2.id_registro, 'folio': '15481'},
+        )
+        self.assertEqual(resp_ex2.status_code, 200)
+        self.assertEqual(resp_ex2['X-FIR001-Folio'], '15481')
+        self.assertIn('filename="FIR-001 Rechazado 15481.xlsx"', resp_ex2['Content-Disposition'])
+        self.assertTrue(ConsecutivoRechazo.objects.filter(consecutivo=15481).exists())
+
+
+class ColumnaNombreAuditorReportesTest(TestCase):
+    def setUp(self):
+        asegurar_roles_y_permisos()
+        self.client = Client()
+        self.grupo_auditor, _ = Group.objects.get_or_create(name='Auditor')
+
+        self.auditor = User.objects.create_user(
+            username='NMC999',
+            password='password123',
+            first_name='Juan Carlos',
+            last_name='Pérez López',
+        )
+        self.auditor.groups.add(self.grupo_auditor)
+
+        self.registro = RegistroInspeccion.objects.create(
+            fecha='2026-11-18',
+            hora_inspeccion='10:30:00',
+            lote='LOTE-NOM-001',
+            num_parte='NP-NOM-100',
+            proveedor='PROV-NOM',
+            estado='ACEPTADO',
+            inspector='NMC999',
+        )
+        self.registro_sin_usuario = RegistroInspeccion.objects.create(
+            fecha='2026-11-18',
+            hora_inspeccion='11:00:00',
+            lote='LOTE-NOM-002',
+            num_parte='NP-NOM-200',
+            proveedor='PROV-NOM',
+            estado='RECHAZADO',
+            inspector='LEGACY_USER',
+        )
+
+    @patch('reportes.views.enriquecer_registros_con_histrecibos', side_effect=lambda regs: regs)
+    def test_listado_muestra_columna_nombre_primer_nombre_y_apellido(self, _mock_hist):
+        self.client.login(username='NMC999', password='password123')
+        resp = self.client.get(reverse('reportes:listado'))
+        self.assertEqual(resp.status_code, 200)
+        contenido = resp.content.decode('utf-8')
+        self.assertIn('>NOMBRE</th>', contenido)
+        self.assertIn('<td>Juan Pérez</td>', contenido)
+        self.assertNotIn('Juan Carlos Pérez López', contenido)
+
+    @patch('reportes.views.enriquecer_registros_con_histrecibos', side_effect=lambda regs: regs)
+    def test_exportar_excel_incluye_columna_nombre_y_estado(self, _mock_hist):
+        import io
+        import openpyxl
+
+        self.client.login(username='NMC999', password='password123')
+        resp = self.client.get(reverse('reportes:exportar_excel'))
+        self.assertEqual(resp.status_code, 200)
+
+        wb = openpyxl.load_workbook(io.BytesIO(resp.content))
+        ws = wb.active
+        headers = [ws.cell(row=4, column=c).value for c in range(1, 26)]
+        self.assertEqual(headers[9], 'AUDITOR / INSPECTOR')
+        self.assertEqual(headers[10], 'NOMBRE')
+        self.assertEqual(headers[11], 'ESTADO')
+
+        filas = {
+            ws.cell(row=r, column=4).value: {
+                'inspector': ws.cell(row=r, column=10).value,
+                'nombre': ws.cell(row=r, column=11).value,
+                'estado': ws.cell(row=r, column=12).value,
+            }
+            for r in range(5, ws.max_row + 1)
+        }
+        self.assertEqual(filas['LOTE-NOM-001']['inspector'], 'NMC999')
+        self.assertEqual(filas['LOTE-NOM-001']['nombre'], 'Juan Pérez')
+        self.assertEqual(filas['LOTE-NOM-001']['estado'], 'ACEPTADO')
+        self.assertEqual(filas['LOTE-NOM-002']['nombre'], '---')
+        self.assertEqual(filas['LOTE-NOM-002']['estado'], 'RECHAZADO')
+
+    def test_calcular_horas_hombre_backend_ajax(self):
+        grupo_auditor, _ = Group.objects.get_or_create(name='Auditor')
+        user = User.objects.create_user(username='AUDITOR_HH', password='password123')
+        user.groups.add(grupo_auditor)
+        self.client.login(username='AUDITOR_HH', password='password123')
+
+        url_hh = reverse('reportes:calcular_horas_hombre_fir001')
+
+        resp_dec = self.client.post(url_hh, {'horas_personas': '2', 'horas_duracion': '1.5'})
+        self.assertEqual(resp_dec.status_code, 200)
+        self.assertEqual(resp_dec.json()['horas_total'], '3')
+
+        resp_coma = self.client.post(url_hh, {'horas_personas': '3', 'horas_duracion': '1,25'})
+        self.assertEqual(resp_coma.status_code, 200)
+        self.assertEqual(resp_coma.json()['horas_total'], '3.75')
+
+        resp_vacio = self.client.post(url_hh, {'horas_personas': '2', 'horas_duracion': ''})
+        self.assertEqual(resp_vacio.status_code, 200)
+        self.assertEqual(resp_vacio.json()['horas_total'], '')
+
+        resp_neg = self.client.post(url_hh, {'horas_personas': '-1', 'horas_duracion': '4'})
+        self.assertEqual(resp_neg.status_code, 200)
+        self.assertEqual(resp_neg.json()['horas_total'], '')
 

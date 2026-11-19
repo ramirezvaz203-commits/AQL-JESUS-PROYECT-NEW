@@ -533,20 +533,19 @@ function agregarFilaCaracteristica(item = null) {
     tr.innerHTML = `
         <td class="col-indice" style="text-align: center; font-weight: bold; color: #64748b;">${numeroFila}</td>
         <td>
-            <input type="text" class="tabla-input inp-caract" value="${escapeHtml(caractVal)}" placeholder="Ej. Diámetro exterior, Longitud...">
+            <input type="text" class="tabla-input inp-caract" value="${escapeHtml(caractVal)}" >
         </td>
         <td>
-            <input type="text" class="tabla-input inp-mas" value="${escapeHtml(masVal)}" placeholder="+0.005">
+            <input type="text" class="tabla-input inp-mas" value="${escapeHtml(masVal)}" >
         </td>
         <td>
-            <input type="text" class="tabla-input inp-menos" value="${escapeHtml(menosVal)}" placeholder="-0.005">
+            <input type="text" class="tabla-input inp-menos" value="${escapeHtml(menosVal)}" >
         </td>
         <td>
             <input type="text" 
                    list="dl_herramientas" 
                    class="tabla-input inp-met input-uppercase" 
                    value="${escapeHtml(metVal ? metVal.toUpperCase() : '')}" 
-                   placeholder="Escriba o seleccione..." 
                    autocomplete="off"
                    oninput="this.value = this.value.toUpperCase()">
         </td>

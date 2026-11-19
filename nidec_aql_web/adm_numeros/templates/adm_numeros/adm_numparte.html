@@ -119,19 +119,19 @@
                         <div class="card-body-grid grid-general">
                             <div class="form-group campo-np">
                                 <label for="np_general">Número de Parte: <span class="requerido">*</span></label>
-                                <input type="text" id="np_general" name="num_parte" class="form-control" placeholder="Ej. X677246980000" required>
+                                <input type="text" id="np_general" name="num_parte" class="form-control" required>
                             </div>
                             <div class="form-group campo-proveedor">
                                 <label for="proveedor_general">Proveedor: <span class="requerido">*</span></label>
-                                <input type="text" id="proveedor_general" name="proveedor" class="form-control" placeholder="Ej. EAM IO Plant Paragould" required>
+                                <input type="text" id="proveedor_general" name="proveedor" class="form-control" required>
                             </div>
                             <div class="form-group campo-descripcion">
                                 <label for="descripcion">Descripción del Componente:</label>
-                                <input type="text" id="descripcion" name="descripcion" class="form-control" placeholder="Ej. ROTOR ENSAMBLADO MOTOR 1/2 HP">
+                                <input type="text" id="descripcion" name="descripcion" class="form-control">
                             </div>
                             <div class="form-group campo-eco">
                                 <label for="eco">ECO Actual:</label>
-                                <input type="number" id="eco" name="eco" class="form-control" placeholder="Ej. 1234">
+                                <input type="number" id="eco" name="eco" class="form-control">
                             </div>
                             <div class="casilla-card casilla-skiplot">
                                 <label class="casilla-label" for="skip_lot_habilitado" title="Habilitar o deshabilitar regla de inspección reducida">
@@ -203,23 +203,23 @@
                                 <div class="grid-subvista-nominal">
                                     <div class="grupo-campo">
                                         <label for="inp-nom-valor">NOMINAL</label>
-                                        <input type="number" step="any" id="inp-nom-valor" class="form-control" placeholder="Ej. 4.094">
+                                        <input type="number" step="any" id="inp-nom-valor" class="form-control">
                                     </div>
                                     <span class="signo-operador">+</span>
                                     <div class="grupo-campo">
                                         <label for="inp-nom-mas">TOLERANCIA (+)</label>
-                                        <input type="number" step="any" id="inp-nom-mas" class="form-control" placeholder="0.005">
+                                        <input type="number" step="any" id="inp-nom-mas" class="form-control">
                                     </div>
                                     <span class="signo-operador">-</span>
                                     <div class="grupo-campo">
                                         <label for="inp-nom-menos">TOLERANCIA (-)</label>
-                                        <input type="number" step="any" id="inp-nom-menos" class="form-control" placeholder="0.005">
+                                        <input type="number" step="any" id="inp-nom-menos" class="form-control">
                                     </div>
                                 </div>
                                 <div class="fila-metodo-accion">
                                     <div class="grupo-campo campo-metodo">
                                         <label for="inp-nom-metodo">Metodo de Inspeccion</label>
-                                        <input type="text" id="inp-nom-metodo" list="dl_herramientas" class="form-control input-uppercase" placeholder="Ej. VERNIER">
+                                        <input type="text" id="inp-nom-metodo" list="dl_herramientas" class="form-control input-uppercase">
                                     </div>
                                     <button type="button" class="btn-agregar-captura" onclick="agregarCaracteristicaCapturada('NOMINAL')">
                                         Agregar
@@ -233,18 +233,18 @@
                                 <div class="grid-subvista-maxmin">
                                     <div class="grupo-campo">
                                         <label for="inp-mm-min">Inferior</label>
-                                        <input type="number" step="any" id="inp-mm-min" class="form-control" placeholder="Ej. 0.6245">
+                                        <input type="number" step="any" id="inp-mm-min" class="form-control" >
                                     </div>
                                     <span class="signo-operador">-</span>
                                     <div class="grupo-campo">
                                         <label for="inp-mm-max">Superior</label>
-                                        <input type="number" step="any" id="inp-mm-max" class="form-control" placeholder="Ej. 0.6249">
+                                        <input type="number" step="any" id="inp-mm-max" class="form-control">
                                     </div>
                                 </div>
                                 <div class="fila-metodo-accion">
                                     <div class="grupo-campo campo-metodo">
                                         <label for="inp-mm-metodo">Metodo de Inspeccion</label>
-                                        <input type="text" id="inp-mm-metodo" list="dl_herramientas" class="form-control input-uppercase" placeholder="Ej. AIR RING GAGE">
+                                        <input type="text" id="inp-mm-metodo" list="dl_herramientas" class="form-control input-uppercase">
                                     </div>
                                     <button type="button" class="btn-agregar-captura" onclick="agregarCaracteristicaCapturada('MAX_MIN')">
                                         Agregar
@@ -258,13 +258,13 @@
                                 <div class="grid-subvista-visual">
                                     <div class="grupo-campo full-width">
                                         <label for="inp-vis-desc">Descripcion / Caracteristica</label>
-                                        <input type="text" id="inp-vis-desc" class="form-control" placeholder="Ej. COLOR BLUE DYKEM, REBABAS...">
+                                        <input type="text" id="inp-vis-desc" class="form-control">
                                     </div>
                                 </div>
                                 <div class="fila-metodo-accion">
                                     <div class="grupo-campo campo-metodo">
                                         <label for="inp-vis-metodo">Metodo de Inspeccion</label>
-                                        <input type="text" id="inp-vis-metodo" list="dl_herramientas" class="form-control input-uppercase" value="VISUAL" placeholder="VISUAL">
+                                        <input type="text" id="inp-vis-metodo" list="dl_herramientas" class="form-control input-uppercase" value="VISUAL">
                                     </div>
                                     <button type="button" class="btn-agregar-captura" onclick="agregarCaracteristicaCapturada('VISUAL')">
                                         Agregar

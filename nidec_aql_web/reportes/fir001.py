@@ -12,6 +12,7 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from urllib.parse import quote, urlencode
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 
@@ -20,10 +21,27 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
 
+def obtener_dominios_correo_permitidos():
+    """Retorna el conjunto de dominios corporativos permitidos en minúsculas."""
+    dominios = getattr(settings, 'DOMINIOS_CORREO_PERMITIDOS', ('nidec-motor.com', 'nidec-ga.com'))
+    return {str(d).strip().lower() for d in dominios if str(d).strip()}
+
+
+def correo_pertenece_a_dominio_permitido(email):
+    """Verifica que el correo pertenezca a alguno de los dominios corporativos permitidos."""
+    if not email or '@' not in email:
+        return False
+    permitidos = obtener_dominios_correo_permitidos()
+    if not permitidos:
+        return True
+    dominio = email.rsplit('@', 1)[1].strip().lower()
+    return dominio in permitidos
+
+
 def usuario_tiene_correo_valido(user):
     """
     Verifica si el usuario autenticado posee un correo electrónico
-    registrado y con formato válido en el sistema.
+    registrado, con formato válido y de un dominio corporativo permitido.
     Retorna `(es_valido, email_limpio)`.
     """
     if not user or not getattr(user, 'is_authenticated', False):
@@ -38,7 +56,24 @@ def usuario_tiene_correo_valido(user):
     except ValidationError:
         return False, ''
 
+    if not correo_pertenece_a_dominio_permitido(email):
+        return False, ''
+
     return True, email
+
+
+def obtener_proveedor_correo_por_dominio(email):
+    """
+    Determina el cliente web corporativo según el dominio del usuario:
+    - `@nidec-ga.com` -> 'gmail' (Google Workspace)
+    - `@nidec-motor.com` (y respaldo) -> 'outlook' (Microsoft 365)
+    """
+    if not email or '@' not in email:
+        return 'outlook'
+    dominio = email.rsplit('@', 1)[1].strip().lower()
+    if dominio == 'nidec-ga.com':
+        return 'gmail'
+    return 'outlook'
 
 
 def parsear_correos_destinatarios(raw_value):
@@ -78,7 +113,10 @@ def parsear_correos_destinatarios(raw_value):
         vistos.add(clave)
         try:
             validate_email(correo)
-            validos.append(correo)
+            if correo_pertenece_a_dominio_permitido(correo):
+                validos.append(correo)
+            else:
+                invalidos.append(correo)
         except ValidationError:
             invalidos.append(correo)
 
@@ -94,13 +132,15 @@ def _formatear_numero_limpio(decimal_val):
     return texto or '0'
 
 
-def _calcular_total_horas_hombre(personas_str, horas_str):
+def calcular_total_horas_hombre(personas_str, horas_str):
     """Calcula `personas * horas` si ambos son numéricos válidos; si no, retorna ''."""
-    if not personas_str or not horas_str:
+    personas_limpio = str(personas_str or '').strip()
+    horas_limpio = str(horas_str or '').strip()
+    if not personas_limpio or not horas_limpio:
         return ''
     try:
-        per = Decimal(personas_str.replace(',', '.'))
-        hrs = Decimal(horas_str.replace(',', '.'))
+        per = Decimal(personas_limpio.replace(',', '.'))
+        hrs = Decimal(horas_limpio.replace(',', '.'))
         if per < 0 or hrs < 0:
             return ''
         return _formatear_numero_limpio(per * hrs)
@@ -118,7 +158,7 @@ def extraer_datos_fir001(data_source):
 
     horas_personas = _get('horas_personas', 30)
     horas_duracion = _get('horas_duracion', 30)
-    horas_total = _calcular_total_horas_hombre(horas_personas, horas_duracion)
+    horas_total = calcular_total_horas_hombre(horas_personas, horas_duracion)
     if not horas_total:
         horas_total = _get('horas_total', 30)
 
@@ -465,87 +505,47 @@ def workbook_to_bytes(wb):
     wb.save(buffer)
     return buffer.getvalue()
 
-
-def nombre_archivo_fir001(datos):
-    """Construye un nombre de archivo seguro para el Excel FIR-001."""
-    lote_slug = re.sub(r'[^A-Za-z0-9_-]+', '_', datos.get('lote') or 'SinLote').strip('_') or 'SinLote'
-    folio_slug = re.sub(r'[^A-Za-z0-9_-]+', '_', datos.get('folio') or '').strip('_')
-    marca = datetime.now().strftime('%Y%m%d_%H%M')
-    if folio_slug:
-        return f"FIR-001_Folio-{folio_slug}_Lote-{lote_slug}_{marca}.xlsx"
-    return f"FIR-001_Lote-{lote_slug}_{marca}.xlsx"
-
-
-def construir_cuerpo_correo_fir001(datos, usuario_nombre, usuario_email, mensaje_adicional=''):
-    """Genera el cuerpo legible del correo de notificación para departamentos."""
-    hh_resumen = "N/A"
-    if datos['horas_personas'] or datos['horas_duracion'] or datos['horas_total']:
-        hh_resumen = f"{datos['horas_personas'] or '?'} per x {datos['horas_duracion'] or '?'} hrs = {datos['horas_total'] or '?'} hrs-hombre"
-
-    lineas = [
-        "NOTIFICACIÓN DE MATERIAL RECHAZADO - FORMATO FIR-001 (RECHAZADO NO USAR)",
-        "=" * 72,
-        f"Enviado por: {usuario_nombre} ({usuario_email})",
-        f"Fecha de envío: {datetime.now().strftime('%d/%m/%Y %H:%M')}",
-        "",
-        "1. IDENTIFICACIÓN DEL MATERIAL",
-        f"   - Folio #: {datos['folio'] or 'N/A'}",
-        f"   - No. de Parte: {datos['num_parte'] or 'N/A'}",
-        f"   - Descripción: {datos['descripcion'] or 'N/A'}",
-        f"   - Lote: {datos['lote'] or 'N/A'}",
-        f"   - Proveedor: {datos['proveedor'] or 'N/A'}",
-        f"   - Cantidad: {datos['cantidad'] or 'N/A'}",
-        f"   - Fecha Inspección: {datos['fecha'] or 'N/A'}",
-        f"   - Inspector: {datos['inspector'] or 'N/A'}",
-        "",
-        "2. DEFECTO Y MUESTREO",
-        f"   - Defecto: {datos['defecto'] or 'N/A'}",
-        f"   - Muestra (AQL): {datos['muestra_aql'] or 'N/A'}",
-        f"   - Rechazos: {datos['rechazos'] or 'N/A'}",
-        "",
-        "3. RETRABAJO Y RESULTADOS",
-        f"   - Descripción del Retrabajo: {datos['descripcion_retrabajo'] or 'N/A'}",
-        f"   - Referencias: SIR={datos['sir'] or '---'} | R&R={datos['rr'] or '---'} | DEV#={datos['dev'] or '---'}",
-        f"   - Resultados: Buenas={datos['buenas'] or '0'} | Retrabajadas={datos['retrabajadas'] or '0'} | Malas={datos['malas'] or '0'}",
-        f"   - Horas Hombre: {hh_resumen}",
-        f"   - Fecha Cierre/Retrabajo: {datos['fecha_retrabajo'] or 'N/A'}",
-        f"   - Responsable: {datos['responsable'] or 'N/A'}",
-    ]
-
-    if mensaje_adicional:
-        lineas.extend([
-            "",
-            "4. NOTAS ADICIONALES PARA DEPARTAMENTOS",
-            f"   {mensaje_adicional}",
-        ])
-
-    lineas.extend([
-        "",
-        "Se adjunta el formato FIR-001 en archivo Excel (.xlsx).",
-    ])
-    return "\n".join(lineas)
-
-
-def construir_urls_redaccion_correo(destinatarios, asunto, cuerpo):
+def construir_urls_redaccion_correo(destinatarios, asunto, cuerpo='', authuser=''):
     """
     Construye las URLs nativas para abrir la ventana de redacción de correo
-    en Gmail Web, Outlook Web (Microsoft 365) y cliente predeterminado (mailto:).
+    en Gmail Web (vinculado a `authuser` si se especifica), Outlook Web y mailto:.
     """
+    cuerpo = str(cuerpo or '')
+    authuser = str(authuser or '').strip()
     to_str = ",".join(destinatarios or [])
-    gmail_url = "https://mail.google.com/mail/?" + urlencode({
+    gmail_params = {
         'view': 'cm',
         'fs': '1',
         'to': to_str,
         'su': asunto,
         'body': cuerpo,
-    })
+    }
+    if authuser:
+        gmail_params['authuser'] = authuser
+    gmail_url = "https://mail.google.com/mail/?" + urlencode(gmail_params, quote_via=quote)
     outlook_url = "https://outlook.office.com/mail/deeplink/compose?" + urlencode({
         'to': to_str,
         'subject': asunto,
         'body': cuerpo,
-    })
-    mailto_query = urlencode({'subject': asunto, 'body': cuerpo}, quote_via=quote)
-    mailto_url = f"mailto:{quote(to_str, safe=',@')}?{mailto_query}"
+    }, quote_via=quote)
+    mailto_prefix = f"mailto:{quote(to_str, safe=',@')}?"
+    mailto_body = cuerpo
+    mailto_url = mailto_prefix + urlencode({'subject': asunto, 'body': mailto_body}, quote_via=quote)
+    max_mailto_len = 1900
+    if len(mailto_url) > max_mailto_len:
+        nota_corte = "\n...\n[Ver detalle completo en el Excel adjunto]"
+        low, high = 0, len(mailto_body)
+        best_body = ""
+        while low <= high:
+            mid = (low + high) // 2
+            candidato = mailto_body[:mid].rstrip() + nota_corte
+            candidato_url = mailto_prefix + urlencode({'subject': asunto, 'body': candidato}, quote_via=quote)
+            if len(candidato_url) <= max_mailto_len:
+                best_body = candidato
+                low = mid + 1
+            else:
+                high = mid - 1
+        mailto_url = mailto_prefix + urlencode({'subject': asunto, 'body': best_body or nota_corte.strip()}, quote_via=quote)
 
     return {
         'gmail': gmail_url,

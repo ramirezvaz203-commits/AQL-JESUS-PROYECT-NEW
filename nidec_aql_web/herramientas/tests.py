@@ -51,11 +51,8 @@ class HerramientasPanelTests(TestCase):
         self.h2 = herramientas.objects.create(
             gage_nid='BA11.06202',
             descripcion='BALL GAGE',
-            estado_cal='Aprobado',
             ultima_cal=date(2026, 4, 18),
             proxima_cal=date(2026, 10, 18),
-            tipo_cal='Interno',
-            condicion='Calibrado',
             cantidad_disponible=1,
         )
 
@@ -69,16 +66,19 @@ class HerramientasPanelTests(TestCase):
         self.assertIn(f'#{self.h1.id_herramienta}', html)
         self.assertIn('BA11.06202', html)
         self.assertIn(f'id="input-desc-{self.h2.id_herramienta}"', html)
-        self.assertIn(f'id="input-estado-cal-{self.h2.id_herramienta}"', html)
         self.assertIn(f'id="input-ultima-cal-{self.h2.id_herramienta}"', html)
         self.assertIn('value="2026-04-18"', html)
         self.assertIn(f'id="input-proxima-cal-{self.h2.id_herramienta}"', html)
         self.assertIn('value="2026-10-18"', html)
-        self.assertIn(f'id="input-tipo-cal-{self.h2.id_herramienta}"', html)
-        self.assertIn(f'id="input-condicion-{self.h2.id_herramienta}"', html)
         # Gage NID no debe renderizarse como input en la tabla
         self.assertNotIn(f'id="input-gage-nid-{self.h2.id_herramienta}"', html)
-        # Las columnas de Cantidad y Estado en Área deben estar eliminadas
+        # Las columnas de Estado Cal., Tipo Cal, Condición, Cantidad y Estado en Área deben estar eliminadas
+        self.assertNotIn('class="th-estado-cal"', html)
+        self.assertNotIn('class="th-tipo-cal"', html)
+        self.assertNotIn('class="th-condicion"', html)
+        self.assertNotIn(f'id="input-estado-cal-{self.h2.id_herramienta}"', html)
+        self.assertNotIn(f'id="input-tipo-cal-{self.h2.id_herramienta}"', html)
+        self.assertNotIn(f'id="input-condicion-{self.h2.id_herramienta}"', html)
         self.assertNotIn('class="th-cantidad"', html)
         self.assertNotIn('class="th-estado"', html)
         self.assertNotIn(f'id="input-cant-{self.h2.id_herramienta}"', html)
@@ -99,11 +99,8 @@ class HerramientasPanelTests(TestCase):
             herramientas(
                 gage_nid=f'EX.{i:03d}',
                 descripcion=f'HERRAMIENTA EXTRA {i}',
-                estado_cal='Aprobado',
                 ultima_cal=date(2026, 4, 18),
                 proxima_cal=date(2026, 10, 18),
-                tipo_cal='Externo',
-                condicion='Calibrado',
                 cantidad_disponible=1,
             )
             for i in range(28)
@@ -127,15 +124,12 @@ class HerramientasPanelTests(TestCase):
         self.assertEqual(html_p2.count('id="fila-herramienta-'), 5)
         self.assertIn('Página 2 de 2', html_p2)
 
-        # Filtros por columna: Tipo Cal = Interno, Estado = Aprobado, Descripción = BALL
+        # Filtros por columna: Gage NID, Descripción, Última Cal., Próxima Cal.
         req_col = self.rf.get(reverse('herramientas:panel_herramientas'), {
             'f_gage_nid': 'BA11',
             'f_descripcion': 'BALL',
-            'f_estado_cal': 'Aprobado',
             'f_ultima_cal': '2026-04-18',
             'f_proxima_cal': '2026-10-18',
-            'f_tipo_cal': 'Interno',
-            'f_condicion': 'Calibrado',
         })
         req_col.user = self.user
         resp_col = panel_herramientas_view(req_col)
@@ -158,11 +152,8 @@ class HerramientasPanelTests(TestCase):
             data=json.dumps({
                 'id_herramienta': self.h1.id_herramienta,
                 'descripcion': 'BALL GAGE',
-                'estado_cal': 'Pendiente',
                 'ultima_cal': '2026-05-01',
                 'proxima_cal': '2026-11-01',
-                'tipo_cal': 'Externo',
-                'condicion': 'En revisión',
                 'cantidad_disponible': 3,
             }),
             content_type='application/json',
@@ -175,11 +166,8 @@ class HerramientasPanelTests(TestCase):
 
         self.h1.refresh_from_db()
         self.assertEqual(self.h1.descripcion, 'BALL GAGE')
-        self.assertEqual(self.h1.estado_cal, 'Pendiente')
         self.assertEqual(self.h1.ultima_cal, date(2026, 5, 1))
         self.assertEqual(self.h1.proxima_cal, date(2026, 11, 1))
-        self.assertEqual(self.h1.tipo_cal, 'Externo')
-        self.assertEqual(self.h1.condicion, 'En revisión')
         self.assertEqual(self.h1.cantidad_disponible, 3)
 
     def test_agregar_y_eliminar_herramienta(self):
@@ -201,11 +189,8 @@ class HerramientasPanelTests(TestCase):
             data=json.dumps({
                 'gage_nid': 'BA11.99999',
                 'descripcion': 'BALL GAGE',
-                'estado_cal': 'Aprobado',
                 'ultima_cal': '2026-06-01',
                 'proxima_cal': '2026-12-01',
-                'tipo_cal': 'Interno',
-                'condicion': 'Calibrado',
                 'cantidad_disponible': 2,
             }),
             content_type='application/json',

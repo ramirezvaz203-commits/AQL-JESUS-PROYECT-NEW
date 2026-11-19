@@ -3,9 +3,8 @@
 VISTAS: CATÁLOGO Y DISPONIBILIDAD DE HERRAMIENTAS - NIDEC AQL
 Módulo para visualizar herramientas e instrumentos de medición disponibles
 en el área de Inspección Recibos, basado en `class herramientas(models.Model)`.
-Permite visualizar y editar en línea todos los campos de calibración y
-disponibilidad (`gage_nid`, `descripcion`, `estado_cal`, `ultima_cal`,
-`proxima_cal`, `tipo_cal`, `condicion`, `cantidad_disponible`).
+Permite visualizar y editar en línea los campos de calibración y
+descripción (`gage_nid`, `descripcion`, `ultima_cal`, `proxima_cal`).
 =============================================================================
 """
 
@@ -72,11 +71,8 @@ def _serializar_herramienta(item):
         'id_herramienta': item.id_herramienta,
         'gage_nid': item.gage_nid or '',
         'descripcion': item.descripcion or '',
-        'estado_cal': item.estado_cal or '',
         'ultima_cal': item.ultima_cal.isoformat() if item.ultima_cal else '',
         'proxima_cal': item.proxima_cal.isoformat() if item.proxima_cal else '',
-        'tipo_cal': item.tipo_cal or '',
-        'condicion': item.condicion or '',
         'cantidad_disponible': item.cantidad_disponible if item.cantidad_disponible is not None else 0,
     }
 
@@ -104,28 +100,6 @@ def _leer_payload_json(request):
         return request.POST
 
 
-def _obtener_opciones_columna(campo):
-    """Obtiene valores distintos no vacíos de una columna de texto para filtros."""
-    valores = (
-        herramientas.objects
-        .exclude(**{f'{campo}__isnull': True})
-        .exclude(**{campo: ''})
-        .values_list(campo, flat=True)
-        .distinct()
-        .order_by(campo)
-    )
-    return list(valores)
-
-
-def _aplicar_filtro_select_columna(qs, campo, valor):
-    """Filtra por coincidencia exacta case-insensitive o por registros vacíos/nulos."""
-    if not valor:
-        return qs
-    if valor == '__VACIO__':
-        return qs.filter(Q(**{f'{campo}__isnull': True}) | Q(**{campo: ''}))
-    return qs.filter(**{f'{campo}__iexact': valor})
-
-
 @login_required(login_url='main:login')
 @permiso_modulo_requerido('acceso_herramientas')
 @ensure_csrf_cookie
@@ -140,11 +114,8 @@ def panel_herramientas_view(request):
     q = request.GET.get('q', '').strip()
     f_gage_nid = request.GET.get('f_gage_nid', '').strip()
     f_descripcion = request.GET.get('f_descripcion', '').strip()
-    f_estado_cal = request.GET.get('f_estado_cal', '').strip()
     f_ultima_cal = request.GET.get('f_ultima_cal', '').strip()
     f_proxima_cal = request.GET.get('f_proxima_cal', '').strip()
-    f_tipo_cal = request.GET.get('f_tipo_cal', '').strip()
-    f_condicion = request.GET.get('f_condicion', '').strip()
     per_page_param = request.GET.get('per_page', '25').strip().upper()
 
     kpis = _calcular_kpis()
@@ -154,9 +125,6 @@ def panel_herramientas_view(request):
         qs = qs.filter(
             Q(gage_nid__icontains=q)
             | Q(descripcion__icontains=q)
-            | Q(estado_cal__icontains=q)
-            | Q(tipo_cal__icontains=q)
-            | Q(condicion__icontains=q)
         )
 
     if f_gage_nid:
@@ -167,10 +135,6 @@ def panel_herramientas_view(request):
 
     if f_descripcion:
         qs = qs.filter(descripcion__icontains=f_descripcion)
-
-    qs = _aplicar_filtro_select_columna(qs, 'estado_cal', f_estado_cal)
-    qs = _aplicar_filtro_select_columna(qs, 'tipo_cal', f_tipo_cal)
-    qs = _aplicar_filtro_select_columna(qs, 'condicion', f_condicion)
 
     for campo_fecha, raw_fecha in (('ultima_cal', f_ultima_cal), ('proxima_cal', f_proxima_cal)):
         if raw_fecha:
@@ -199,8 +163,7 @@ def panel_herramientas_view(request):
     querystring_filtros = params_sin_page.urlencode()
 
     hay_filtros_activos = any([
-        q, f_gage_nid, f_descripcion, f_estado_cal,
-        f_ultima_cal, f_proxima_cal, f_tipo_cal, f_condicion,
+        q, f_gage_nid, f_descripcion, f_ultima_cal, f_proxima_cal,
     ])
 
     context = {
@@ -211,16 +174,10 @@ def panel_herramientas_view(request):
         'q': q,
         'f_gage_nid': f_gage_nid,
         'f_descripcion': f_descripcion,
-        'f_estado_cal': f_estado_cal,
         'f_ultima_cal': f_ultima_cal,
         'f_proxima_cal': f_proxima_cal,
-        'f_tipo_cal': f_tipo_cal,
-        'f_condicion': f_condicion,
         'per_page': per_page_param,
         'hay_filtros_activos': hay_filtros_activos,
-        'opciones_estado_cal': _obtener_opciones_columna('estado_cal'),
-        'opciones_tipo_cal': _obtener_opciones_columna('tipo_cal'),
-        'opciones_condicion': _obtener_opciones_columna('condicion'),
         'kpi_total_tipos': kpis['total_tipos'],
         'kpi_total_unidades': kpis['total_unidades'],
         'kpi_con_stock': kpis['con_stock'],
@@ -243,9 +200,6 @@ def agregar_herramienta_ajax(request):
 
     gage_nid = _texto_opcional(data.get('gage_nid'), 100)
     descripcion = str(data.get('descripcion', '')).strip().upper()
-    estado_cal = _texto_opcional(data.get('estado_cal'), 50)
-    tipo_cal = _texto_opcional(data.get('tipo_cal'), 50)
-    condicion = _texto_opcional(data.get('condicion'), 50)
     cantidad_raw = data.get('cantidad_disponible', 1)
 
     if not descripcion:
@@ -275,11 +229,8 @@ def agregar_herramienta_ajax(request):
         nueva = herramientas.objects.create(
             gage_nid=gage_nid,
             descripcion=descripcion[:150],
-            estado_cal=estado_cal,
             ultima_cal=ultima_cal,
             proxima_cal=proxima_cal,
-            tipo_cal=tipo_cal,
-            condicion=condicion,
             cantidad_disponible=cantidad,
         )
 
@@ -352,10 +303,6 @@ def actualizar_herramienta_ajax(request):
                 'message': 'La descripción de la herramienta no puede quedar vacía.'
             }, status=400)
         item.descripcion = desc_limpia[:150]
-
-    for campo, max_len in (('estado_cal', 50), ('tipo_cal', 50), ('condicion', 50)):
-        if campo in data:
-            setattr(item, campo, _texto_opcional(data.get(campo), max_len))
 
     for campo_fecha in ('ultima_cal', 'proxima_cal'):
         if campo_fecha in data:

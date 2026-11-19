@@ -1221,23 +1221,8 @@ document.addEventListener('DOMContentLoaded', function () {
             `;
         }
 
-        // 3. Configuración del Stepper de Cantidad de Etiquetas
+        // 3. Campo de Cantidad de Etiquetas
         const cantInput = document.getElementById('cant-etiquetas');
-        const btnRestar = document.getElementById('btn-restar-etiqueta');
-        const btnSumar = document.getElementById('btn-sumar-etiqueta');
-
-        if (btnRestar && cantInput) {
-            btnRestar.onclick = function () {
-                let val = parseInt(cantInput.value, 10) || 1;
-                if (val > 1) cantInput.value = val - 1;
-            };
-        }
-        if (btnSumar && cantInput) {
-            btnSumar.onclick = function () {
-                let val = parseInt(cantInput.value, 10) || 1;
-                if (val < 99) cantInput.value = val + 1;
-            };
-        }
 
         // 4. Impresión de Etiquetas Físicas Zebra
         const btnImprimir = document.getElementById('btn-imprimir-etiqueta');
@@ -1643,25 +1628,10 @@ document.addEventListener('DOMContentLoaded', function () {
         return false;
     }
 
-    // Configuración del Stepper y Botón de Impresión de Etiquetas en el Modal Skip-Lot
+    // Configuración del Botón de Impresión de Etiquetas en el Modal Skip-Lot
     const cantSkiplotInput = document.getElementById('cant-skiplot-etiquetas');
-    const btnRestarSkiplot = document.getElementById('btn-restar-skiplot-etiqueta');
-    const btnSumarSkiplot = document.getElementById('btn-sumar-skiplot-etiqueta');
     const btnImprimirSkiplot = document.getElementById('btn-imprimir-skiplot-etiqueta');
     const alertaImpresionSkiplot = document.getElementById('alerta-impresion-skiplot');
-
-    if (btnRestarSkiplot && cantSkiplotInput) {
-        btnRestarSkiplot.onclick = function () {
-            let val = parseInt(cantSkiplotInput.value, 10) || 1;
-            if (val > 1) cantSkiplotInput.value = val - 1;
-        };
-    }
-    if (btnSumarSkiplot && cantSkiplotInput) {
-        btnSumarSkiplot.onclick = function () {
-            let val = parseInt(cantSkiplotInput.value, 10) || 1;
-            if (val < 99) cantSkiplotInput.value = val + 1;
-        };
-    }
 
     if (btnImprimirSkiplot) {
         btnImprimirSkiplot.onclick = function () {

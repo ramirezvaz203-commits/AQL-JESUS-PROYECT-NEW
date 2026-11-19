@@ -24,8 +24,10 @@ function getReportesUrls() {
         urlModificarLote: config.urlModificarLote || '/reportes/api/modificar-lote/',
         urlDetallesCaracteristicas: config.urlDetallesCaracteristicas || '/reportes/api/detalles-caracteristicas/',
         urlExportarDetallesExcel: config.urlExportarDetallesExcel || '/reportes/exportar-detalles-excel/',
+        urlFolioFir001: config.urlFolioFir001 || '/reportes/api/fir001/folio/',
         urlGenerarExcelFir001: config.urlGenerarExcelFir001 || '/reportes/api/fir001/generar-excel/',
-        urlEnviarCorreoFir001: config.urlEnviarCorreoFir001 || '/reportes/api/fir001/enviar-correo/'
+        urlEnviarCorreoFir001: config.urlEnviarCorreoFir001 || '/reportes/api/fir001/enviar-correo/',
+        urlCalcularHorasHombreFir001: config.urlCalcularHorasHombreFir001 || '/reportes/api/fir001/calcular-horas-hombre/'
     };
 }
 
@@ -794,25 +796,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const modalConfirmLote = document.getElementById('modalConfirmarLote');
     const modalFir001 = document.getElementById('modalFir001');
 
-    // Botones stepper para modal de impresión
-    const btnRestarPrint = document.getElementById('btnRestarEtiquetaReporte');
-    const btnSumarPrint = document.getElementById('btnSumarEtiquetaReporte');
-    const printCantidadInput = document.getElementById('printCantidadEtiquetas');
-
-    if (btnRestarPrint && printCantidadInput) {
-        btnRestarPrint.onclick = function () {
-            let v = parseInt(printCantidadInput.value, 10) || 1;
-            if (v > 1) printCantidadInput.value = v - 1;
-        };
-    }
-
-    if (btnSumarPrint && printCantidadInput) {
-        btnSumarPrint.onclick = function () {
-            let v = parseInt(printCantidadInput.value, 10) || 1;
-            if (v < 99) printCantidadInput.value = v + 1;
-        };
-    }
-
     // Cerrar modal al hacer clic en el backdrop/overlay
     if (modal) {
         modal.addEventListener('click', function (e) {
@@ -1290,11 +1273,22 @@ function abrirModalFir001(btn) {
     _setValorCampoFir001('firHorasTotal', '');
     _setValorCampoFir001('firFechaRetrabajo', '');
     _setValorCampoFir001('firResponsable', '');
-    _setValorCampoFir001('firFolio', btn.getAttribute('data-folio') || id);
+    _setValorCampoFir001('firFolio', '');
+
+    const urls = getReportesUrls();
+    fetch(`${urls.urlFolioFir001}?id_registro=${encodeURIComponent(id)}`, {
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data && data.status === 'success' && data.folio !== undefined) {
+            _setValorCampoFir001('firFolio', String(data.folio));
+        }
+    })
+    .catch(() => {});
 
     correosDepartamentosFir001 = [];
-    _setValorCampoFir001('firCorreoInput', '');
-    _setValorCampoFir001('firMensajeCorreo', '');
+    cerrarCajaCorreoDepartamento();
     renderizarChipsCorreos();
     _mostrarAlertaFir001('', '');
 
@@ -1306,30 +1300,93 @@ function cerrarModalFir001() {
     if (modalFir) modalFir.classList.remove('active');
 }
 
+let timerHorasHombreFir001 = null;
+let seqHorasHombreFir001 = 0;
+
 function recalcularHorasHombreFir001() {
-    const perRaw = _getValorCampoFir001('firHorasPersonas').replace(',', '.');
-    const hrsRaw = _getValorCampoFir001('firHorasDuracion').replace(',', '.');
+    const perRaw = _getValorCampoFir001('firHorasPersonas');
+    const hrsRaw = _getValorCampoFir001('firHorasDuracion');
     const totalEl = document.getElementById('firHorasTotal');
     if (!totalEl) return;
 
-    const per = parseFloat(perRaw);
-    const hrs = parseFloat(hrsRaw);
-    if (!isNaN(per) && !isNaN(hrs) && per >= 0 && hrs >= 0) {
-        const prod = Math.round(per * hrs * 100) / 100;
-        totalEl.value = String(prod);
-    } else if (!perRaw && !hrsRaw) {
-        totalEl.value = '';
+    if (timerHorasHombreFir001) {
+        clearTimeout(timerHorasHombreFir001);
+        timerHorasHombreFir001 = null;
     }
+
+    const seqActual = ++seqHorasHombreFir001;
+    if (!perRaw || !hrsRaw) {
+        totalEl.value = '';
+        return;
+    }
+
+    timerHorasHombreFir001 = setTimeout(() => {
+        const urls = getReportesUrls();
+        const csrfToken = obtenerCsrfToken();
+        const fd = new FormData();
+        fd.append('horas_personas', perRaw);
+        fd.append('horas_duracion', hrsRaw);
+
+        fetch(urls.urlCalcularHorasHombreFir001, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrfToken,
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: fd
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (seqActual !== seqHorasHombreFir001) return;
+            if (data && data.status === 'success') {
+                totalEl.value = data.horas_total || '';
+            }
+        })
+        .catch(() => {
+            if (seqActual !== seqHorasHombreFir001) return;
+            const per = parseFloat(perRaw.replace(',', '.'));
+            const hrs = parseFloat(hrsRaw.replace(',', '.'));
+            totalEl.value = (!isNaN(per) && !isNaN(hrs) && per >= 0 && hrs >= 0)
+                ? String(Math.round(per * hrs * 100) / 100)
+                : '';
+        });
+    }, 100);
 }
 
 function validarFormatoCorreo(correo) {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo);
 }
 
+function correoEnDominioPermitido(correo) {
+    const dominios = ['nidec-motor.com', 'nidec-ga.com'];
+    const partes = String(correo || '').trim().toLowerCase().split('@');
+    if (partes.length !== 2) return false;
+    return dominios.includes(partes[1]);
+}
+
+function abrirCajaCorreoDepartamento() {
+    const row = document.getElementById('firCorreoInputRow');
+    const input = document.getElementById('firCorreoInput');
+    if (!row || !input) return;
+    row.style.display = 'flex';
+    input.focus();
+}
+
+function cerrarCajaCorreoDepartamento() {
+    const row = document.getElementById('firCorreoInputRow');
+    const input = document.getElementById('firCorreoInput');
+    if (input) input.value = '';
+    if (row) row.style.display = 'none';
+}
+
 function manejarTeclaCorreoFir001(event) {
     if (event.key === 'Enter' || event.key === ',' || event.key === ';') {
         event.preventDefault();
         agregarCorreoDepartamento();
+    } else if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        cerrarCajaCorreoDepartamento();
     }
 }
 
@@ -1344,7 +1401,7 @@ function agregarCorreoDepartamento() {
     const invalidos = [];
 
     candidatos.forEach(correo => {
-        if (!validarFormatoCorreo(correo)) {
+        if (!validarFormatoCorreo(correo) || !correoEnDominioPermitido(correo)) {
             invalidos.push(correo);
             return;
         }
@@ -1355,12 +1412,13 @@ function agregarCorreoDepartamento() {
     });
 
     if (invalidos.length) {
-        _mostrarAlertaFir001(`Correo(s) con formato inválido: ${invalidos.join(', ')}`, 'error');
-        mostrarToast(`Correo inválido: ${invalidos.join(', ')}`, 'error');
+        const msgInv = `Correo(s) inválidos o fuera de dominios permitidos (@nidec-motor.com, @nidec-ga.com): ${invalidos.join(', ')}`;
+        _mostrarAlertaFir001(msgInv, 'error');
+        mostrarToast(msgInv, 'error');
         return;
     }
 
-    input.value = '';
+    cerrarCajaCorreoDepartamento();
     _mostrarAlertaFir001('', '');
     renderizarChipsCorreos();
 }
@@ -1482,7 +1540,11 @@ function generarExcelFir001() {
         }
         const disposition = res.headers.get('Content-Disposition') || '';
         const match = disposition.match(/filename="?([^"]+)"?/i);
-        const filename = (match && match[1]) ? match[1] : 'FIR-001_Rechazo.xlsx';
+        const filename = (match && match[1]) ? match[1] : 'FIR-001 Rechazado.xlsx';
+        const folioAsignado = res.headers.get('X-FIR001-Folio');
+        if (folioAsignado) {
+            _setValorCampoFir001('firFolio', folioAsignado);
+        }
         const blob = await res.blob();
         return { blob, filename };
     })
@@ -1530,24 +1592,20 @@ function enviarCorreoFir001() {
         return;
     }
 
-    const proveedor = _getValorCampoFir001('firProveedorCorreo') || 'gmail';
-    // Abrir ventana de manera síncrona para evitar bloqueo de popups en navegador web
-    const ventanaCorreo = (proveedor === 'gmail' || proveedor === 'outlook')
-        ? window.open('about:blank', '_blank')
-        : null;
+    // Abrir ventana síncronamente para evitar bloqueo de popups al redirigir al correo corporativo
+    const ventanaCorreo = window.open('about:blank', '_blank');
 
     const btn = document.getElementById('btnEnviarCorreoFir001');
     const csrfToken = obtenerCsrfToken();
     const urls = getReportesUrls();
     const fd = recolectarFormDataFir001();
     fd.append('destinatarios', JSON.stringify(correosDepartamentosFir001));
-    fd.append('mensaje_correo', _getValorCampoFir001('firMensajeCorreo'));
 
     let textoOriginal = '';
     if (btn) {
         btn.disabled = true;
         textoOriginal = btn.innerHTML;
-        btn.innerHTML = '<span>⏳ Preparando correo y Excel...</span>';
+        btn.innerHTML = '<span>⏳ Abriendo correo...</span>';
     }
     _mostrarAlertaFir001('', '');
 
@@ -1563,27 +1621,21 @@ function enviarCorreoFir001() {
     .then(({ ok, data }) => {
         if (!ok || data.status !== 'success') {
             if (ventanaCorreo && !ventanaCorreo.closed) ventanaCorreo.close();
-            const errMsg = data.message || 'No se pudo preparar el correo para los departamentos.';
+            const errMsg = data.message || 'No se pudo abrir la redacción de correo para los departamentos.';
             _mostrarAlertaFir001(`✖ ${errMsg}`, 'error');
             mostrarToast(errMsg, 'error');
             return;
         }
 
-        if (data.excel_base64) {
-            const blob = _base64ToBlob(
-                data.excel_base64,
-                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-            );
-            _descargarBlobArchivo(blob, data.archivo || 'FIR-001_Rechazo.xlsx');
+        if (data.folio) {
+            _setValorCampoFir001('firFolio', String(data.folio));
         }
 
         const urlsCompose = data.urls_correo || {};
-        const composeUrl = urlsCompose[proveedor] || urlsCompose.gmail || urlsCompose.mailto || '';
+        const composeUrl = data.url_redaccion || urlsCompose[data.proveedor] || urlsCompose.outlook || '';
 
         if (composeUrl) {
-            if (proveedor === 'mailto') {
-                window.location.href = composeUrl;
-            } else if (ventanaCorreo && !ventanaCorreo.closed) {
+            if (ventanaCorreo && !ventanaCorreo.closed) {
                 ventanaCorreo.location.href = composeUrl;
             } else {
                 window.open(composeUrl, '_blank', 'noopener');
@@ -1600,7 +1652,7 @@ function enviarCorreoFir001() {
     })
     .catch(() => {
         if (ventanaCorreo && !ventanaCorreo.closed) ventanaCorreo.close();
-        const errMsg = 'Error de comunicación con el servidor al intentar preparar el correo.';
+        const errMsg = 'Error de comunicación con el servidor al intentar abrir el correo.';
         _mostrarAlertaFir001(`✖ ${errMsg}`, 'error');
         mostrarToast(errMsg, 'error');
     })

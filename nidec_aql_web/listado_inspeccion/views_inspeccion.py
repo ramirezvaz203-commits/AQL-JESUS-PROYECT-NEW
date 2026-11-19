@@ -44,6 +44,22 @@ from listado_inspeccion.utils import (
 from reportes.models import RegistroInspeccion, DetalleInspeccion
 
 
+def _obtener_nombre_auditor_responsable(user):
+    """
+    Retorna '<primer nombre> <primer apellido>' del usuario autenticado para
+    mostrarlo en el campo de Auditor Responsable; si no tiene nombre o apellido
+    registrado, usa su username.
+    """
+    if not user or not getattr(user, 'is_authenticated', False):
+        return 'Auditor'
+    first_parts = (getattr(user, 'first_name', '') or '').strip().split()
+    last_parts = (getattr(user, 'last_name', '') or '').strip().split()
+    primer_nombre = first_parts[0] if first_parts else ''
+    primer_apellido = last_parts[0] if last_parts else ''
+    nombre_completo = ' '.join(p for p in (primer_nombre, primer_apellido) if p)
+    return nombre_completo or user.username
+
+
 @login_required(login_url='main:login')
 @permiso_modulo_requerido('acceso_listado')
 def inspeccion_view(request, id_principal):
@@ -253,7 +269,7 @@ def inspeccion_view(request, id_principal):
     # 8. Preparar contexto para la plantilla
     context = {
         'id_principal': id_principal,
-        'auditor': request.user.username if request.user.is_authenticated else 'Auditor',
+        'auditor': _obtener_nombre_auditor_responsable(request.user),
         'num_parte': num_parte,
         'componente': componente,
         'descripcion': componente,

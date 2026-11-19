@@ -13,11 +13,8 @@ def asegurar_esquema_herramientas():
     """
     columnas_esperadas = [
         ("gage_nid", "VARCHAR(100) NULL"),
-        ("estado_cal", "VARCHAR(50) NULL"),
         ("ultima_cal", "DATE NULL"),
         ("proxima_cal", "DATE NULL"),
-        ("tipo_cal", "VARCHAR(50) NULL"),
-        ("condicion", "VARCHAR(50) NULL"),
         ("cantidad_disponible", "INT NOT NULL DEFAULT 1"),
     ]
     try:

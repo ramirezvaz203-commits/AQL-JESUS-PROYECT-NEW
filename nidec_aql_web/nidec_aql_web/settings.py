@@ -195,6 +195,12 @@ DEFAULT_FROM_EMAIL = os.getenv(
     _email_user or 'JesusAntonio.RamirezV@nidec-motor.com'
 )
 
+DOMINIOS_CORREO_PERMITIDOS = tuple(
+    d.strip().lower()
+    for d in os.getenv('EMAIL_ALLOWED_DOMAINS', 'nidec-motor.com,nidec-ga.com').split(',')
+    if d.strip()
+)
+
 # Servidor o carpeta de dibujos de ingeniería (planos PDF)
 RUTA_DIBUJOS = os.getenv(
     'RUTA_DIBUJOS',

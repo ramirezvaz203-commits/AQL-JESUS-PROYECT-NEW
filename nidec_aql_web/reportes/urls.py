@@ -31,7 +31,9 @@ urlpatterns = [
     # Exportación a Excel (.xlsx) de características inspeccionadas filtradas
     path('exportar-detalles-excel/', views.exportar_detalles_excel_view, name='exportar_detalles_excel'),
 
-    # Formato FIR-001 ("RECHAZADO NO USAR"): generación de Excel y envío por correo a departamentos
+    # Formato FIR-001 ("RECHAZADO NO USAR"): folio consecutivo, generación de Excel y envío por correo a departamentos
+    path('api/fir001/folio/', views.obtener_folio_fir001_ajax, name='obtener_folio_fir001'),
     path('api/fir001/generar-excel/', views.generar_excel_fir001_view, name='generar_excel_fir001'),
     path('api/fir001/enviar-correo/', views.enviar_correo_fir001_ajax, name='enviar_correo_fir001'),
+    path('api/fir001/calcular-horas-hombre/', views.calcular_horas_hombre_fir001_ajax, name='calcular_horas_hombre_fir001'),
 ]

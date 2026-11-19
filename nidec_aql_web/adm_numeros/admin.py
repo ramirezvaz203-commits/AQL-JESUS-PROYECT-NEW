@@ -62,12 +62,9 @@ class HerramientasAdmin(admin.ModelAdmin):
         'id_herramienta',
         'gage_nid',
         'descripcion',
-        'estado_cal',
         'ultima_cal',
         'proxima_cal',
-        'tipo_cal',
-        'condicion',
         'cantidad_disponible',
     )
-    search_fields = ('gage_nid', 'descripcion', 'estado_cal', 'tipo_cal', 'condicion')
+    search_fields = ('gage_nid', 'descripcion')
     ordering = ('id_herramienta',)
