@@ -2007,6 +2007,58 @@ body {
     color: #dc2626;
 }
 
+.fir001-sugerencias-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.fir001-sugerencias-label {
+    font-size: 12px;
+    font-weight: 800;
+    color: #475569;
+    margin-right: 2px;
+}
+
+.fir001-sugerencia-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px dashed #94a3b8;
+    background-color: #f8fafc;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.fir001-sugerencia-btn:hover {
+    background-color: #e0f2fe;
+    border-color: #0284c7;
+    color: #0369a1;
+}
+
+[data-theme="dark"] .fir001-sugerencias-label {
+    color: #94a3b8;
+}
+
+[data-theme="dark"] .fir001-sugerencia-btn {
+    background-color: #1e293b;
+    border-color: #475569;
+    color: #cbd5e1;
+}
+
+[data-theme="dark"] .fir001-sugerencia-btn:hover {
+    background-color: rgba(2, 132, 199, 0.2);
+    border-color: #38bdf8;
+    color: #7dd3fc;
+}
+
 .btn-modal-email {
     background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
     color: #ffffff;
@@ -2051,6 +2103,39 @@ body {
 .btn-modal-excel-fir:hover:not(:disabled) {
     background: linear-gradient(135deg, #15803d 0%, #166534 100%);
     transform: translateY(-1px);
+}
+
+.btn-modal-consecutivo {
+    margin-right: auto;
+    min-height: 48px;
+    padding: 12px 20px;
+    background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+    color: #ffffff;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 15px;
+    font-weight: 800;
+    text-decoration: none;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.15s ease;
+}
+
+.btn-modal-consecutivo:hover {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #ffffff;
+    transform: translateY(-1px);
+}
+
+[data-theme="dark"] .btn-modal-consecutivo {
+    background: linear-gradient(135deg, #334155 0%, #475569 100%);
+    color: #f8fafc;
+}
+
+[data-theme="dark"] .btn-modal-consecutivo:hover {
+    background: linear-gradient(135deg, #475569 0%, #64748b 100%);
 }
 
 .fir001-alerta-modal {

@@ -633,3 +633,98 @@ class ListadoInspeccionTestCase(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.context['auditor'], 'María González')
         self.assertContains(resp, 'value="María González"')
+
+    def test_13_no_abrir_modal_skiplot_si_inspeccion_iniciada_con_caracteristica_analizada(self):
+        """
+        Verifica que si un componente con Skip-Lot habilitado ya inició inspección
+        y tiene al menos una característica evaluada o con lecturas registradas y quedó
+        pendiente, al volver a entrar no se abra ni dispare el modal de Skip-Lot.
+        """
+        catalogo = tblrec_catalogonp.objects.create(num_parte='PARTE-REY-NORM-1')
+        tblrec_partprov.objects.create(
+            num_parte=catalogo,
+            proveedor='PROV1',
+            aql_actual_medible=1.0,
+            aql_actual_visual=1.0,
+            skip_lot_habilitado=True,
+            estado_skiplot='SKIP_LOT',
+            lotes_consecutivos_aprobados=1,
+        )
+        carac = tblrec_caracteristicas.objects.create(
+            num_parte=catalogo,
+            caracteristica='DIM-SKIPLOT',
+            categoria='MEDIBLE',
+            mas=0.1,
+            menos=0.1,
+            met_inspeccion='VERNIER'
+        )
+        ColaInspeccion.objects.create(
+            material_id_orig=self.mat_reynosa_normal_viejo.id,
+            material=self.mat_reynosa_normal_viejo,
+            num_parte='PARTE-REY-NORM-1',
+            estado='EN_PROCESO',
+            lote_capturado='LOTE-PEND-01',
+            uom_capturado='Piezas',
+            caracteristicas_evaluadas=[str(carac.id_caracteristica)],
+        )
+
+        # 1. Al reingresar en sesión limpia, resultado_skiplot debe forzar INSPECCIONAR (sin SALTAR)
+        resp_insp = self.client.get(
+            reverse('listado_inspeccion:inspeccion', args=[self.mat_reynosa_normal_viejo.id])
+        )
+        self.assertEqual(resp_insp.status_code, 200)
+        resultado_sk = resp_insp.context['resultado_skiplot']
+        self.assertIsNotNone(resultado_sk)
+        self.assertEqual(resultado_sk['decision'], 'INSPECCIONAR')
+        self.assertFalse(resultado_sk.get('recuperado', False))
+        self.assertNotIn(b'"decision": "SALTAR"', resp_insp.content)
+
+        # 2. Al evaluar Skip-Lot vía AJAX (por clic en característica o cambio de Lote/UOM), tampoco aplica salteo
+        resp_eval = self.client.post(
+            reverse('listado_inspeccion:evaluar_skiplot_lote'),
+            {
+                'id_principal': str(self.mat_reynosa_normal_viejo.id),
+                'lote': 'LOTE-PEND-01',
+                'uom': 'Piezas',
+            }
+        )
+        self.assertEqual(resp_eval.status_code, 200)
+        data_eval = resp_eval.json()
+        self.assertFalse(data_eval['es_skiplot'])
+        self.assertEqual(data_eval['decision'], 'INSPECCIONAR')
+
+        # 3. Al actualizar proveedor vía AJAX tampoco devuelve SALTAR
+        resp_prov = self.client.post(
+            reverse('listado_inspeccion:actualizar_proveedor_lote'),
+            {
+                'id_principal': str(self.mat_reynosa_normal_viejo.id),
+                'proveedor': 'PROV1',
+            }
+        )
+        self.assertEqual(resp_prov.status_code, 200)
+        data_prov = resp_prov.json()
+        self.assertEqual(data_prov['skiplot']['decision'], 'INSPECCIONAR')
+
+        # 4. Intentar aprobar por Skip-Lot debe ser rechazado mientras exista avance físico
+        resp_aprobar = self.client.post(
+            reverse('listado_inspeccion:aprobar_skiplot_lote'),
+            {
+                'id_principal': str(self.mat_reynosa_normal_viejo.id),
+                'lote': 'LOTE-PEND-01',
+                'uom': 'Piezas',
+            }
+        )
+        self.assertEqual(resp_aprobar.status_code, 400)
+
+        # 5. Si se reinicia la inspección a 0 desde el botón Reiniciar, vuelve a permitir Skip-Lot
+        resp_reset = self.client.post(
+            reverse('listado_inspeccion:reiniciar_inspeccion'),
+            {'id_principal': str(self.mat_reynosa_normal_viejo.id)}
+        )
+        self.assertEqual(resp_reset.status_code, 200)
+
+        resp_insp_post_reset = self.client.get(
+            reverse('listado_inspeccion:inspeccion', args=[self.mat_reynosa_normal_viejo.id])
+        )
+        self.assertEqual(resp_insp_post_reset.status_code, 200)
+        self.assertEqual(resp_insp_post_reset.context['resultado_skiplot']['decision'], 'SALTAR')

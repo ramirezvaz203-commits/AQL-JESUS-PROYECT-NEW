@@ -12,7 +12,6 @@ document.addEventListener('DOMContentLoaded', function () {
     inicializarEventos();
     inicializarCasillasCalidad();
     cargarListaNPs();
-    cargarListaHerramientas();
     toggleSkipLotCampos();
     
     // Si la tabla está vacía al inicio, agregar una fila vacía para facilidad de captura
@@ -266,7 +265,6 @@ function guardarConfiguracion(event) {
             mostrarNotificacion('¡Configuración guardada exitosamente!', 'success');
             // Actualizar lista de autocompletado y estado
             cargarListaNPs();
-            cargarListaHerramientas();
             cargarProveedoresPorNP(numParte);
             const lblEstado = document.getElementById('estado-edicion');
             if (lblEstado) {
@@ -529,32 +527,25 @@ function agregarFilaCaracteristica(item = null) {
     const menosVal = item ? (item.menos !== null && item.menos !== undefined ? item.menos : '') : '';
     const metVal = item ? (item.met_inspeccion || '') : '';
     const catVal = item ? (item.categoria || 'MEDIBLE') : 'MEDIBLE';
+    tr.dataset.categoria = catVal;
 
     tr.innerHTML = `
         <td class="col-indice" style="text-align: center; font-weight: bold; color: #64748b;">${numeroFila}</td>
         <td>
-            <input type="text" class="tabla-input inp-caract" value="${escapeHtml(caractVal)}" >
+            <input type="text" class="tabla-input inp-caract" value="${escapeHtml(caractVal)}" autocomplete="off">
         </td>
         <td>
-            <input type="text" class="tabla-input inp-mas" value="${escapeHtml(masVal)}" >
+            <input type="text" class="tabla-input inp-mas" value="${escapeHtml(masVal)}" autocomplete="off">
         </td>
         <td>
-            <input type="text" class="tabla-input inp-menos" value="${escapeHtml(menosVal)}" >
+            <input type="text" class="tabla-input inp-menos" value="${escapeHtml(menosVal)}" autocomplete="off">
         </td>
         <td>
             <input type="text" 
-                   list="dl_herramientas" 
                    class="tabla-input inp-met input-uppercase" 
                    value="${escapeHtml(metVal ? metVal.toUpperCase() : '')}" 
                    autocomplete="off"
                    oninput="this.value = this.value.toUpperCase()">
-        </td>
-        <td>
-            <select class="tabla-select inp-cat">
-                <option value="MEDIBLE" ${catVal === 'MEDIBLE' ? 'selected' : ''}>MEDIBLE</option>
-                <option value="VISUAL" ${catVal === 'VISUAL' ? 'selected' : ''}>VISUAL</option>
-                <option value="ESPECIFICACION" ${catVal === 'ESPECIFICACION' ? 'selected' : ''}>ESPECIFICACIÓN</option>
-            </select>
         </td>
         <td style="text-align: center;">
             <button type="button" class="btn-eliminar-fila" title="Eliminar fila" onclick="eliminarFilaCaracteristica(this)">
@@ -643,7 +634,6 @@ function recolectarDatosTablaCaracteristicas() {
         const inpMas = tr.querySelector('.inp-mas');
         const inpMenos = tr.querySelector('.inp-menos');
         const inpMet = tr.querySelector('.inp-met');
-        const inpCat = tr.querySelector('.inp-cat');
 
         if (inpCaract && inpCaract.value.trim() !== '') {
             caracteristicas.push({
@@ -651,7 +641,7 @@ function recolectarDatosTablaCaracteristicas() {
                 mas: inpMas ? inpMas.value.trim() : '',
                 menos: inpMenos ? inpMenos.value.trim() : '',
                 met_inspeccion: inpMet ? inpMet.value.trim().toUpperCase() : '',
-                categoria: inpCat ? inpCat.value : 'MEDIBLE'
+                categoria: tr.dataset.categoria || 'MEDIBLE'
             });
         }
     });
@@ -718,27 +708,6 @@ function cargarListaNPs() {
             }
         })
         .catch(err => console.error('Error al cargar lista de N.P. para autocompletado:', err));
-}
-
-/**
- * Carga la lista de herramientas de medición en el datalist para el método de inspección
- */
-function cargarListaHerramientas() {
-    fetch(`${API_BASE}herramientas/`)
-        .then(response => response.json())
-        .then(data => {
-            const dl = document.getElementById('dl_herramientas');
-            if (!dl || !data.herramientas || !Array.isArray(data.herramientas)) return;
-            dl.innerHTML = '';
-            data.herramientas.forEach(h => {
-                if (h) {
-                    const opt = document.createElement('option');
-                    opt.value = h.toUpperCase();
-                    dl.appendChild(opt);
-                }
-            });
-        })
-        .catch(err => console.error('Error al cargar lista de herramientas de medición:', err));
 }
 
 /**

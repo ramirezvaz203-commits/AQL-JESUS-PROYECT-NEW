@@ -1,0 +1,312 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Consecutivo de Rechazos FIR-001 &bull; Nidec AQL</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'reportes/css/reportes.css' %}?v={% now 'U' %}">
+    <link rel="stylesheet" href="{% static 'css/dark_mode.css' %}">
+    <script src="{% static 'js/dark_mode.js' %}"></script>
+    <style>
+        .main-container {
+            max-width: 99% !important;
+            width: 99% !important;
+            padding: 24px 18px 52px 18px !important;
+        }
+        .kpi-grid-consecutivo {
+            grid-template-columns: repeat(3, minmax(220px, 1fr));
+        }
+        @media (max-width: 900px) {
+            .kpi-grid-consecutivo {
+                grid-template-columns: 1fr;
+            }
+        }
+        .badge-folio-pk {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background-color: #fee2e2;
+            color: #991b1b;
+            font-weight: 800;
+            font-size: 14px;
+            border: 1px solid #fecaca;
+        }
+        [data-theme="dark"] .badge-folio-pk {
+            background-color: rgba(220, 38, 38, 0.2);
+            color: #fca5a5;
+            border-color: rgba(248, 113, 113, 0.35);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1. BARRA SUPERIOR CORPORATIVA NIDEC -->
+    <header class="nidec-topbar">
+        <div class="topbar-brand">
+            <div class="brand-logo-wrap" title="Nidec Motors">
+                <img src="{% static 'main/img/nidec_header_logo.png' %}" alt="Nidec" class="header-nidec-logo">
+            </div>
+            <div class="brand-divider"></div>
+            <div>
+                <h1 class="brand-title">MOTORES REYNOSA &bull; Control Calidad AQL</h1>
+                <p class="brand-subtitle">Bitácora de Folios Consecutivos de Rechazos (FIR-001)</p>
+            </div>
+        </div>
+
+        <div class="topbar-actions">
+            <a href="{% url 'reportes:listado' %}" class="btn-topbar btn-topbar-primary">
+                &larr; Volver a Reportes
+            </a>
+            <a href="{% url 'main:index' %}" class="btn-topbar">
+                Menú Principal
+            </a>
+        </div>
+    </header>
+
+    <!-- 2. CONTENEDOR PRINCIPAL -->
+    <main class="main-container">
+
+        <div class="page-header">
+            <div>
+                <h2 class="page-title">
+                    <span>Consecutivo de Rechazos</span>
+                </h2>
+                <p class="page-subtitle">
+                    Registro histórico y operativo de folios FIR-001 generados por rechazo de material.
+                </p>
+            </div>
+        </div>
+
+        <!-- 3. TARJETAS RESUMEN -->
+        <section class="kpi-grid kpi-grid-consecutivo">
+            <div class="kpi-card kpi-total">
+                <div class="kpi-info">
+                    <span class="kpi-label">Total Rechazos Registrados</span>
+                    <span class="kpi-value">{{ total_registros }}</span>
+                    <span class="kpi-desc">
+                        {% if hay_filtros_activos %}
+                            Filtrados: <strong>{{ total_filtrados }}</strong> registros
+                        {% else %}
+                            Historial completo en base de datos
+                        {% endif %}
+                    </span>
+                </div>
+                <div class="kpi-icon">📋</div>
+            </div>
+
+            <div class="kpi-card kpi-rechazados">
+                <div class="kpi-info">
+                    <span class="kpi-label">Último Folio Registrado</span>
+                    <span class="kpi-value">#{{ ultimo_folio }}</span>
+                    <span class="kpi-desc">ID consecutivo más reciente</span>
+                </div>
+                <div class="kpi-icon">🏷️</div>
+            </div>
+
+            <div class="kpi-card kpi-aceptados">
+                <div class="kpi-info">
+                    <span class="kpi-label">Siguiente Folio Disponible</span>
+                    <span class="kpi-value">#{{ siguiente_folio }}</span>
+                    <span class="kpi-desc">Sugerido por defecto en el siguiente FIR-001</span>
+                </div>
+                <div class="kpi-icon">⏭️</div>
+            </div>
+        </section>
+
+        <!-- 4. FILTROS DE BÚSQUEDA -->
+        <section class="filter-card">
+            <form method="GET" action="{% url 'reportes:consecutivo_rechazos' %}" id="formFiltrosConsecutivo">
+                <input type="hidden" name="per_page" value="{{ per_page }}">
+                <div class="filter-grid-avanzado" style="grid-template-columns: repeat(5, minmax(170px, 1fr));">
+                    <div class="filter-group">
+                        <label for="filtroFolio">Folio Consecutivo:</label>
+                        <input type="text" id="filtroFolio" name="folio" value="{{ f_folio }}" class="filter-control" placeholder="Ej. 15475">
+                    </div>
+
+                    <div class="filter-group">
+                        <label for="filtroNumeroParte">Número de Parte:</label>
+                        <input type="text" id="filtroNumeroParte" name="num_parte" value="{{ f_parte }}" class="filter-control" placeholder="Buscar parte...">
+                    </div>
+
+                    <div class="filter-group">
+                        <label for="filtroLoteCons">Lote:</label>
+                        <input type="text" id="filtroLoteCons" name="lote" value="{{ f_lote }}" class="filter-control" placeholder="Buscar lote...">
+                    </div>
+
+                    <div class="filter-group">
+                        <label for="filtroProveedorCons">Proveedor:</label>
+                        <input type="text" id="filtroProveedorCons" name="proveedor" value="{{ f_proveedor }}" class="filter-control" placeholder="Buscar proveedor...">
+                    </div>
+
+                    <div class="filter-group">
+                        <label for="filtroBusquedaGeneral">Búsqueda General:</label>
+                        <input type="text" id="filtroBusquedaGeneral" name="q" value="{{ f_q }}" class="filter-control" placeholder="Defecto, descripción, responsable...">
+                    </div>
+                </div>
+
+                <div class="filter-toolbar">
+                    <div class="filter-toolbar-left">
+                        {% if hay_filtros_activos %}
+                            <span class="badge-filtro-activo">
+                                <span>⚡ Filtros aplicados</span>
+                                <span class="badge-filtro-count">({{ total_filtrados }} resultados)</span>
+                            </span>
+                        {% endif %}
+                    </div>
+
+                    <div class="filter-toolbar-right">
+                        <button type="submit" class="btn-filter" title="Aplicar filtros">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+                            </svg>
+                            Filtrar
+                        </button>
+                        <a href="{% url 'reportes:consecutivo_rechazos' %}" class="btn-clear" title="Limpiar filtros">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="18"></line>
+                            </svg>
+                            Limpiar
+                        </a>
+
+                        <a href="{% url 'reportes:exportar_consecutivo_rechazos_excel' %}{% if querystring_export %}?{{ querystring_export }}{% endif %}"
+                           id="btnExportarConsecutivoExcel"
+                           class="btn-export-excel"
+                           title="Descargar rechazos consecutivos filtrados a formato Excel (.xlsx)"
+                           target="_blank">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                <polyline points="14 2 14 8 20 8"></polyline>
+                                <line x1="8" y1="13" x2="16" y2="13"></line>
+                                <line x1="8" y1="17" x2="16" y2="17"></line>
+                                <line x1="10" y1="9" x2="8" y2="9"></line>
+                            </svg>
+                            <span>Exportar a Excel</span>
+                        </a>
+                    </div>
+                </div>
+            </form>
+        </section>
+
+        <!-- 5. TABLA DE RECHAZOS CONSECUTIVOS -->
+        <section class="table-card">
+            <div class="table-header-bar">
+                <div class="table-header-title">
+                    <span>Rechazos Consecutivos</span>
+                    <span class="badge-total-filas">{{ total_filtrados }} registros</span>
+                </div>
+
+                <div class="per-page-selector-wrap">
+                    <label for="selectPerPageConsecutivo" class="per-page-label">Mostrar:</label>
+                    <select id="selectPerPageConsecutivo" class="per-page-select" onchange="cambiarRegistrosPorPaginaConsecutivo(this.value)">
+                        <option value="25" {% if per_page == 25 %}selected{% endif %}>25</option>
+                        <option value="50" {% if per_page == 50 %}selected{% endif %}>50</option>
+                        <option value="100" {% if per_page == 100 %}selected{% endif %}>100</option>
+                        <option value="200" {% if per_page == 200 %}selected{% endif %}>200</option>
+                    </select>
+                    <span class="per-page-label">por página</span>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="nidec-table" id="tablaConsecutivoRechazos">
+                    <thead>
+                        <tr>
+                            <th style="width: 115px; text-align: center;">CONSECUTIVO</th>
+                            <th style="min-width: 145px;">NO. DE PARTE</th>
+                            <th style="min-width: 140px;">DESCRIPCIÓN</th>
+                            <th style="width: 105px; text-align: center;">CANTIDAD</th>
+                            <th style="min-width: 115px; text-align: center;">LOTE</th>
+                            <th style="min-width: 170px;">PROVEEDOR</th>
+                            <th style="min-width: 145px;">FECHA DE RECHAZO</th>
+                            <th style="min-width: 240px;">DEFECTO</th>
+                            <th style="min-width: 140px;">RESPONSABLE</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for fila in registros %}
+                        <tr>
+                            <td style="text-align: center;">
+                                <span class="badge-folio-pk">#{{ fila.consecutivo }}</span>
+                            </td>
+                            <td class="td-parte">{{ fila.numero_parte|default:"---" }}</td>
+                            <td>{{ fila.descripcion|default:"---" }}</td>
+                            <td style="text-align: center; font-weight: 700;">{{ fila.cantidad|default:"---" }}</td>
+                            <td style="text-align: center;">
+                                <span class="badge-lote-estatico" style="font-weight: 800;">{{ fila.lote|default:"---" }}</span>
+                            </td>
+                            <td>{{ fila.proveedor|default:"---" }}</td>
+                            <td>{{ fila.fecha_rechazo|default:"---" }}</td>
+                            <td>{{ fila.defecto|default:"---" }}</td>
+                            <td>{{ fila.responsable|default:"---" }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="9" class="td-empty-state">
+                                <div class="empty-icon">🔍</div>
+                                <div class="empty-title">No se encontraron rechazos consecutivos</div>
+                                <div class="empty-subtitle">Intente ajustar los filtros de búsqueda o presione "Limpiar".</div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- PAGINACIÓN -->
+            <div class="pagination-wrap">
+                <div class="pagination-info">
+                    Mostrando del <strong>{{ registros.start_index|default:0 }}</strong> al <strong>{{ registros.end_index|default:0 }}</strong> de <strong>{{ total_filtrados }}</strong> rechazos
+                    {% if hay_filtros_activos %}
+                        <span style="font-size: 14.5px; font-weight: 800;">(total acumulado: {{ total_registros }})</span>
+                    {% endif %}
+                </div>
+
+                <div class="pagination-links">
+                    {% if registros.has_previous %}
+                        <a href="?page=1{% if querystring_sin_page %}&{{ querystring_sin_page }}{% endif %}" class="page-btn">&laquo; Primera</a>
+                        <a href="?page={{ registros.previous_page_number }}{% if querystring_sin_page %}&{{ querystring_sin_page }}{% endif %}" class="page-btn">&lsaquo; Anterior</a>
+                    {% else %}
+                        <span class="page-btn disabled" aria-disabled="true">&laquo; Primera</span>
+                        <span class="page-btn disabled" aria-disabled="true">&lsaquo; Anterior</span>
+                    {% endif %}
+
+                    {% for p in page_range %}
+                        {% if p == registros.number %}
+                            <span class="page-btn active">{{ p }}</span>
+                        {% elif p == '…' or p == '...' %}
+                            <span class="page-btn page-ellipsis">&hellip;</span>
+                        {% else %}
+                            <a href="?page={{ p }}{% if querystring_sin_page %}&{{ querystring_sin_page }}{% endif %}" class="page-btn">{{ p }}</a>
+                        {% endif %}
+                    {% endfor %}
+
+                    {% if registros.has_next %}
+                        <a href="?page={{ registros.next_page_number }}{% if querystring_sin_page %}&{{ querystring_sin_page }}{% endif %}" class="page-btn">Siguiente &rsaquo;</a>
+                        <a href="?page={{ registros.paginator.num_pages }}{% if querystring_sin_page %}&{{ querystring_sin_page }}{% endif %}" class="page-btn">Última &raquo;</a>
+                    {% else %}
+                        <span class="page-btn disabled" aria-disabled="true">Siguiente &rsaquo;</span>
+                        <span class="page-btn disabled" aria-disabled="true">Última &raquo;</span>
+                    {% endif %}
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        function cambiarRegistrosPorPaginaConsecutivo(perPage) {
+            const url = new URL(window.location.href);
+            url.searchParams.set('per_page', perPage);
+            url.searchParams.set('page', '1');
+            window.location.href = url.toString();
+        }
+    </script>
+</body>
+</html>

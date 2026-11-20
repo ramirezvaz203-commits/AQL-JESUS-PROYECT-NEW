@@ -178,6 +178,29 @@ body {
     gap: 26px;
 }
 
+.panel-superior-grid > .card-corporativa:first-child {
+    display: flex;
+    flex-direction: column;
+}
+
+.panel-superior-grid > .card-corporativa:first-child .card-body-corporativa {
+    display: flex;
+    flex: 1;
+}
+
+#form-upload-excel {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+}
+
+#form-upload-excel .upload-dropzone {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+}
+
 @media (max-width: 1024px) {
     .panel-superior-grid {
         grid-template-columns: 1fr;
@@ -803,6 +826,7 @@ body {
 .input-inline-editable:focus {
     background-color: #ffffff;
     border: 2px solid var(--nidec-green);
+    padding: 6px 8px;
     box-shadow: 0 0 0 3px rgba(0, 128, 0, 0.18);
     cursor: text;
     outline: none;
@@ -830,12 +854,30 @@ body {
 }
 
 .input-inline-qty {
-    text-align: right;
-    font-weight: 700;
+    text-align: center;
+    font-weight: 900;
+    padding: 7px 4px;
+}
+
+.input-inline-qty:focus {
+    padding: 6px 3px;
 }
 
 .input-inline-center {
     text-align: center;
+    padding: 7px 4px;
+}
+
+.input-inline-center:focus {
+    padding: 6px 3px;
+}
+
+.input-inline-supplier {
+    text-align: left;
+    font-size: 15px;
+    font-weight: 800;
+    margin-left: -10px;
+    width: calc(100% + 20px);
 }
 
 /* ==========================================================================
@@ -851,6 +893,7 @@ body {
     transition: all 0.2s ease;
     border: 1px solid transparent;
     text-align: center;
+    text-align-last: center;
 }
 
 .prioridad-urgente {
@@ -873,15 +916,19 @@ body {
    DROPDOWN DE TIPO / PLANTA (PILL INTERACTIVA)
    ========================================================================== */
 .select-tipo-inline {
+    width: 126px;
+    max-width: 100%;
+    box-sizing: border-box;
     border-radius: var(--radius-pill);
-    padding: 5px 12px;
-    font-size: 13.5px;
+    padding: 5px 6px;
+    font-size: 12.5px !important;
     font-weight: 800;
     cursor: pointer;
     outline: none;
     transition: all 0.2s ease;
     border: 1px solid transparent;
     text-align: center;
+    text-align-last: center;
 }
 
 .tipo-reynosa {

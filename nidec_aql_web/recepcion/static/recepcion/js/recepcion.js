@@ -129,7 +129,6 @@ function analizarArchivoExcel(archivo) {
     const contenedorPartes = document.getElementById('contenedor-analisis-partes');
     const tbodyPartes = document.getElementById('tbody-partes-detectadas');
     const tituloTexto = document.getElementById('analisis-titulo-texto');
-    const fallbackBox = document.getElementById('opciones-generales-fallback');
     const inputsDescartadasWrap = document.getElementById('inputs-filas-descartadas');
     const btnImportar = document.getElementById('btn-importar');
 
@@ -166,18 +165,13 @@ function analizarArchivoExcel(archivo) {
             renderizarFilasDetectadasExcel();
 
             contenedorPartes.style.display = 'block';
-            if (fallbackBox) {
-                fallbackBox.style.display = 'none';
-            }
             mostrarToast(`Excel analizado: ${data.total_partes} números de parte detectados con ${data.total_filas} filas.`, 'success');
         } else {
-            if (fallbackBox) fallbackBox.style.display = 'block';
             mostrarToast(data.mensaje || 'No se pudieron extraer los números de parte del archivo.', 'error');
         }
     })
     .catch(err => {
         loadingBox.style.display = 'none';
-        if (fallbackBox) fallbackBox.style.display = 'block';
         console.error('Error al analizar archivo:', err);
     });
 }
@@ -235,7 +229,7 @@ function renderizarFilasDetectadasExcel() {
                         <strong>${escaparHtml(fila.item)}</strong>
                     </div>
                 </td>
-                <td style="text-align: right; font-weight: 700; color: #0f172a;">
+                <td style="text-align: center; font-weight: 700; color: #0f172a;">
                     ${Number(fila.cantidad).toLocaleString('en-US')}
                 </td>
                 <td style="font-size: 13px; color: #475569;">
@@ -358,7 +352,6 @@ function descartarArchivoSeleccionado() {
     const infoContainer = document.getElementById('archivo-info');
     const contenedorPartes = document.getElementById('contenedor-analisis-partes');
     const tbodyPartes = document.getElementById('tbody-partes-detectadas');
-    const fallbackBox = document.getElementById('opciones-generales-fallback');
     const inputsDescartadasWrap = document.getElementById('inputs-filas-descartadas');
     const btnImportar = document.getElementById('btn-importar');
 
@@ -366,7 +359,6 @@ function descartarArchivoSeleccionado() {
     if (infoContainer) infoContainer.style.display = 'none';
     if (contenedorPartes) contenedorPartes.style.display = 'none';
     if (tbodyPartes) tbodyPartes.innerHTML = '';
-    if (fallbackBox) fallbackBox.style.display = 'block';
     if (inputsDescartadasWrap) inputsDescartadasWrap.innerHTML = '';
     if (btnImportar) btnImportar.disabled = false;
 

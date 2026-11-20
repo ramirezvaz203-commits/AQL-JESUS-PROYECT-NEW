@@ -60,6 +60,26 @@ def _obtener_nombre_auditor_responsable(user):
     return nombre_completo or user.username
 
 
+def _inspeccion_tiene_caracteristicas_analizadas(item_cola, datos_sesion=None):
+    """
+    Determina si la inspección del lote ya fue iniciada con al menos una característica
+    analizada (evaluada o con lecturas/defectos registrados) en BD o en sesión.
+    """
+    if item_cola:
+        if item_cola.caracteristicas_evaluadas or item_cola.lecturas_detalle:
+            return True
+        if (item_cola.malos_medibles or 0) > 0 or (item_cola.malos_visuales or 0) > 0:
+            return True
+
+    if isinstance(datos_sesion, dict):
+        if datos_sesion.get('caracteristicas_evaluadas') or datos_sesion.get('lecturas_detalle'):
+            return True
+        if (datos_sesion.get('malos_medibles') or 0) > 0 or (datos_sesion.get('malos_visuales') or 0) > 0:
+            return True
+
+    return False
+
+
 @login_required(login_url='main:login')
 @permiso_modulo_requerido('acceso_listado')
 def inspeccion_view(request, id_principal):
@@ -167,11 +187,20 @@ def inspeccion_view(request, id_principal):
         muestra_medible = 0
         muestra_visual = 0
 
+    inspeccion_iniciada_con_avance = _inspeccion_tiene_caracteristicas_analizadas(
+        item_cola,
+        datos_proceso_actual
+    )
+
     # 5.1 Evaluación de Skip-Lot (ISO 2859-3)
     resultado_skiplot = None
     if partprov and partprov.skip_lot_habilitado:
         from adm_numeros.services_skiplot import evaluar_lote_skiplot
-        resultado_skiplot = evaluar_lote_skiplot(partprov, cantidad_lote=cantidad_lote_confirmada)
+        resultado_skiplot = evaluar_lote_skiplot(
+            partprov,
+            cantidad_lote=cantidad_lote_confirmada,
+            inspeccion_iniciada=inspeccion_iniciada_con_avance
+        )
 
     # 6. Obtener características normalizadas del Número de Parte (tblrec_caracteristicas)
     caracteristicas_lista = tblrec_caracteristicas.objects.filter(num_parte=num_parte).order_by('id_caracteristica')
@@ -232,7 +261,8 @@ def inspeccion_view(request, id_principal):
         }
 
     # 7.1 Persistencia ante recarga (F5) para modal Skip-Lot solo si el auditor ya ingresó Lote y UOM
-    if resultado_skiplot and resultado_skiplot.get('decision') == 'SALTAR':
+    # y aún no ha iniciado el análisis de ninguna característica
+    if resultado_skiplot and resultado_skiplot.get('decision') == 'SALTAR' and not inspeccion_iniciada_con_avance:
         str_id = str(id_principal)
         inspecciones = request.session.get('inspecciones_proceso', {})
         datos_sesion_sk = inspecciones.get(str_id, {})
@@ -407,6 +437,8 @@ def evaluar_medicion_ajax(request):
         }
 
     request.session['inspecciones_proceso'][str_id]['lecturas_detalle'] = lecturas_actuales
+    request.session['inspecciones_proceso'][str_id]['skiplot_activo'] = False
+    request.session['inspecciones_proceso'][str_id]['skiplot_descartado'] = True
 
     if resultado == "rechazada":
         if es_medible:
@@ -649,6 +681,8 @@ def registrar_caracteristica_ajax(request):
             datos['lote'] = lote
         if uom:
             datos['uom'] = uom
+        datos['skiplot_activo'] = False
+        datos['skiplot_descartado'] = True
 
         session.modified = True
         if not evaluadas:
@@ -1210,12 +1244,19 @@ def actualizar_proveedor_lote_ajax(request):
     muestra_med = obtener_muestra_aql(cantidad_lote, aql_med)
     muestra_vis = obtener_muestra_aql(cantidad_lote, aql_vis)
 
+    session = getattr(request, 'session', None)
+    datos_sesion_prov = session.get('inspecciones_proceso', {}).get(str(id_principal), {}) if session is not None else {}
+    inspeccion_iniciada_con_avance = _inspeccion_tiene_caracteristicas_analizadas(item_cola, datos_sesion_prov)
+
     resultado_sk = None
     if partprov and partprov.skip_lot_habilitado:
         from adm_numeros.services_skiplot import evaluar_lote_skiplot
-        resultado_sk = evaluar_lote_skiplot(partprov, cantidad_lote=cantidad_lote)
+        resultado_sk = evaluar_lote_skiplot(
+            partprov,
+            cantidad_lote=cantidad_lote,
+            inspeccion_iniciada=inspeccion_iniciada_con_avance
+        )
 
-    session = getattr(request, 'session', None)
     if session is not None:
         inspecciones = session.setdefault('inspecciones_proceso', {})
         str_id = str(id_principal)
@@ -1354,8 +1395,15 @@ def evaluar_skiplot_lote_ajax(request):
             'motivo': 'Skip-Lot deshabilitado o no configurado para este material.'
         })
 
+    datos_sesion_sk = session.get('inspecciones_proceso', {}).get(str(id_principal), {}) if session is not None else {}
+    inspeccion_iniciada_con_avance = _inspeccion_tiene_caracteristicas_analizadas(item_cola, datos_sesion_sk)
+
     from adm_numeros.services_skiplot import evaluar_lote_skiplot
-    resultado = evaluar_lote_skiplot(partprov, cantidad_lote=cantidad_lote)
+    resultado = evaluar_lote_skiplot(
+        partprov,
+        cantidad_lote=cantidad_lote,
+        inspeccion_iniciada=inspeccion_iniciada_con_avance
+    )
 
     # Persistir en sesión para recuperación ante recargas accidentales (F5)
     if session is not None:
@@ -1366,7 +1414,10 @@ def evaluar_skiplot_lote_ajax(request):
             datos_lote['lote'] = lote
         if uom:
             datos_lote['uom'] = uom
-        if resultado.get('decision') == 'SALTAR':
+        if inspeccion_iniciada_con_avance:
+            datos_lote['skiplot_activo'] = False
+            datos_lote['skiplot_descartado'] = True
+        elif resultado.get('decision') == 'SALTAR':
             datos_lote['skiplot_activo'] = True
             datos_lote['skiplot_descartado'] = False
             datos_lote['skiplot_aviso_recuperacion_mostrado'] = False
@@ -1452,6 +1503,14 @@ def aprobar_skiplot_lote_ajax(request):
 
     if not partprov:
         return JsonResponse({'status': 'error', 'message': 'No se encontró relación parte-proveedor.'}, status=404)
+
+    session = getattr(request, 'session', None)
+    datos_sesion_ap = session.get('inspecciones_proceso', {}).get(str(id_principal), {}) if session is not None else {}
+    if _inspeccion_tiene_caracteristicas_analizadas(item_cola, datos_sesion_ap):
+        return JsonResponse({
+            'status': 'error',
+            'message': 'Este lote ya inició inspección física con al menos una característica evaluada. Debe concluir la auditoría manual.'
+        }, status=400)
 
     from adm_numeros.services_skiplot import procesar_salteo_automatico
     inspector_nombre = request.user.username if request.user.is_authenticated else 'Sistema Skip-Lot (ISO 2859-3)'

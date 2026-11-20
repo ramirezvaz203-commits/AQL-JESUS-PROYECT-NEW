@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- Estilos CSS del módulo de recepción -->
-    <link rel="stylesheet" href="{% static 'recepcion/css/recepcion.css' %}">
+    <link rel="stylesheet" href="{% static 'recepcion/css/recepcion.css' %}?v=2">
     <!-- Modo Oscuro Global -->
     <link rel="stylesheet" href="{% static 'css/dark_mode.css' %}">
     <script src="{% static 'js/dark_mode.js' %}"></script>
@@ -82,7 +82,7 @@
                             <line x1="12" y1="18" x2="12" y2="12"></line>
                             <line x1="9" y1="15" x2="15" y2="15"></line>
                         </svg>
-                        1. Importar Archivo de Recepción de Almacén
+                        Importar Archivo de Recepción de Almacén
                     </h3>
                     <span style="font-size: 12px; color: var(--text-secondary);">Formatos soportados: .xlsx, .xls</span>
                 </div>
@@ -151,7 +151,7 @@
                                         <tr>
                                             <th style="text-align: center;">FILA</th>
                                             <th>ITEM (NÚMERO DE PARTE)</th>
-                                            <th style="text-align: right;">CANTIDAD</th>
+                                            <th style="text-align: center;">CANTIDAD</th>
                                             <th>PROVEEDOR</th>
                                             <th style="width: 140px; text-align: center;">PRIORIDAD</th>
                                             <th style="width: 155px; text-align: center;">TIPO / PLANTA</th>
@@ -162,40 +162,6 @@
                                         <!-- Generado dinámicamente vía AJAX -->
                                     </tbody>
                                 </table>
-                            </div>
-                        </div>
-
-                        <!-- Parámetros Generales de Respaldo (Fallback si no hay previsualización) -->
-                        <div class="opciones-carga-container" id="opciones-generales-fallback">
-                            <div class="opciones-carga-header">
-                                <span class="opciones-carga-title">
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <circle cx="12" cy="12" r="3"></circle>
-                                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-                                    </svg>
-                                    Parámetros Predeterminados para el Lote
-                                </span>
-                                <span class="opciones-carga-hint">Se asignarán a los materiales no especificados individualmente</span>
-                            </div>
-                            <div class="opciones-carga-grid">
-                                <div class="opcion-carga-item">
-                                    <label for="select-prioridad-carga" class="opcion-carga-label">
-                                        Prioridad Predeterminada:
-                                    </label>
-                                    <select name="prioridad_carga" id="select-prioridad-carga" class="select-opcion-carga">
-                                        <option value="2" selected>NORMAL (Estándar)</option>
-                                        <option value="1">&#128293; URGENTE (Prioridad alta)</option>
-                                    </select>
-                                </div>
-                                <div class="opcion-carga-item">
-                                    <label for="select-tipo-carga" class="opcion-carga-label">
-                                        Planta Predeterminada:
-                                    </label>
-                                    <select name="tipo_carga" id="select-tipo-carga" class="select-opcion-carga">
-                                        <option value="10" {% if planta_usuario == 10 or not planta_usuario %}selected{% endif %}>10 &bull; Nidec Reynosa</option>
-                                        <option value="20" {% if planta_usuario == 20 %}selected{% endif %}>20 &bull; Embraco Monterrey</option>
-                                    </select>
-                                </div>
                             </div>
                         </div>
 
@@ -278,10 +244,10 @@
                             <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
                             <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
                         </svg>
-                        2. Lotes Recibidos, Prioridades y Trazabilidad de Estado
+                        Lotes Recibidos, Prioridades y Estado
                     </h3>
                     <p style="margin: 4px 0 0 0; font-size: 13.5px; color: var(--text-secondary);">
-                        Muestra los lotes recibidos en almacén. Cuando un lote está en la cola operativa se indica como <strong>Cargado para inspección</strong>. Al concluir su evaluación física en la estación, el sistema refleja automáticamente su dictamen como <strong>Inspeccionado Aprobado</strong> o <strong>Inspeccionado Rechazado</strong>.
+                        Edite en tiempo real los campos de cada lote, aplique filtros avanzados y exporte el listado a Excel.
                     </p>
                 </div>
             </div>
@@ -470,7 +436,7 @@
                             <th style="width: 145px;">ITEM (NÚMERO DE PARTE)</th>
                             <th style="width: 130px; text-align: center;">TIPO / PLANTA</th>
                             <th style="width: 95px; text-align: center;">TRANSACTION</th>
-                            <th style="width: 80px; text-align: right;">CANTIDAD</th>
+                            <th style="width: 80px; text-align: center;">CANTIDAD</th>
                             <th style="width: 65px; text-align: center;">UOM</th>
                             <th style="min-width: 140px;">PROVEEDOR</th>
                             <th style="width: 115px; text-align: center;">PRIORIDAD</th>
@@ -534,12 +500,12 @@
                             </td>
 
                             <!-- CANTIDAD -->
-                            <td style="text-align: right;">
+                            <td style="text-align: center;">
                                 {% if reg.es_inspeccionado %}
                                     <strong style="font-size: 15.5px; font-weight: 900; color: #000000;">{{ reg.qty }}</strong>
                                 {% else %}
                                     <input type="number"
-                                           class="input-inline-editable input-inline-qty"
+                                           class="input-inline-editable input-inline-qty input-inline-center"
                                            data-id="{{ reg.mat_id|default:reg.id }}"
                                            data-campo="qty"
                                            value="{{ reg.qty|default:0 }}"
@@ -558,7 +524,7 @@
                                     <span style="font-size: 15px; color: #000000; font-weight: 800;" title="{{ reg.Supplier }}">{{ reg.Supplier|default:'N/A' }}</span>
                                 {% else %}
                                     <input type="text"
-                                           class="input-inline-editable"
+                                           class="input-inline-editable input-inline-supplier"
                                            data-id="{{ reg.mat_id|default:reg.id }}"
                                            data-campo="Supplier"
                                            value="{{ reg.Supplier|default:'' }}"

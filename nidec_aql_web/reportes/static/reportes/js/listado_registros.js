@@ -1219,6 +1219,54 @@ function cargarDetallesCaracteristicas(page = 1) {
 // FORMATO FIR-001 (RECHAZADO NO USAR): MODAL, EXCEL Y ENVÍO A DEPARTAMENTOS
 // =============================================================================
 let correosDepartamentosFir001 = [];
+let correosPredeterminadosFir001 = [];
+let correosSugerenciasFir001 = [];
+let correosSesionInicializadosFir001 = false;
+
+function _inicializarCorreosSesionFir001() {
+    if (correosSesionInicializadosFir001) return;
+    const cfg = window.REPORTES_CONFIG || {};
+    correosPredeterminadosFir001 = Array.isArray(cfg.correosPredeterminadosFir001)
+        ? [...cfg.correosPredeterminadosFir001]
+        : [];
+    correosSugerenciasFir001 = Array.isArray(cfg.correosSugerenciasFir001)
+        ? [...cfg.correosSugerenciasFir001]
+        : [];
+    correosSesionInicializadosFir001 = true;
+}
+
+function _sincronizarCorreosSesionFir001() {
+    const urls = getReportesUrls();
+    if (!urls.urlGuardarCorreosSesionFir001) return;
+
+    correosPredeterminadosFir001 = [...correosDepartamentosFir001];
+    const cfg = window.REPORTES_CONFIG || {};
+    cfg.correosPredeterminadosFir001 = [...correosPredeterminadosFir001];
+    cfg.correosSugerenciasFir001 = [...correosSugerenciasFir001];
+
+    const fd = new FormData();
+    fd.append('destinatarios', JSON.stringify(correosDepartamentosFir001));
+    fd.append('sugerencias', JSON.stringify(correosSugerenciasFir001));
+
+    fetch(urls.urlGuardarCorreosSesionFir001, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': obtenerCsrfToken(),
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: fd
+    })
+    .then(res => res.ok ? res.json() : null)
+    .then(data => {
+        if (data && data.status === 'success') {
+            if (Array.isArray(data.sugerencias)) {
+                correosSugerenciasFir001 = [...data.sugerencias];
+                renderizarSugerenciasCorreos();
+            }
+        }
+    })
+    .catch(() => {});
+}
 
 function _setValorCampoFir001(idEl, valor) {
     const el = document.getElementById(idEl);
@@ -1260,10 +1308,8 @@ function abrirModalFir001(btn) {
     _setValorCampoFir001('firLote', btn.getAttribute('data-lote') || '');
     _setValorCampoFir001('firDefecto', btn.getAttribute('data-defecto') || '');
     _setValorCampoFir001('firMuestraAql', btn.getAttribute('data-muestra') || '');
-    _setValorCampoFir001('firRechazos', '');
-    _setValorCampoFir001('firDescripcionRetrabajo', '');
-    _setValorCampoFir001('firSir', btn.getAttribute('data-sir') || '');
-    _setValorCampoFir001('firRr', '');
+    const rechazosVal = btn.getAttribute('data-rechazos');
+    _setValorCampoFir001('firRechazos', rechazosVal !== null ? rechazosVal : '');
     _setValorCampoFir001('firDev', btn.getAttribute('data-dev') || '');
     _setValorCampoFir001('firBuenas', '');
     _setValorCampoFir001('firRetrabajadas', '');
@@ -1287,9 +1333,11 @@ function abrirModalFir001(btn) {
     })
     .catch(() => {});
 
-    correosDepartamentosFir001 = [];
+    _inicializarCorreosSesionFir001();
+    correosDepartamentosFir001 = [...correosPredeterminadosFir001];
     cerrarCajaCorreoDepartamento();
     renderizarChipsCorreos();
+    renderizarSugerenciasCorreos();
     _mostrarAlertaFir001('', '');
 
     modalFir.classList.add('active');
@@ -1409,6 +1457,10 @@ function agregarCorreoDepartamento() {
         if (!existe) {
             correosDepartamentosFir001.push(correo);
         }
+        const existeSug = correosSugerenciasFir001.some(c => c.toLowerCase() === correo.toLowerCase());
+        if (!existeSug) {
+            correosSugerenciasFir001.push(correo);
+        }
     });
 
     if (invalidos.length) {
@@ -1421,12 +1473,65 @@ function agregarCorreoDepartamento() {
     cerrarCajaCorreoDepartamento();
     _mostrarAlertaFir001('', '');
     renderizarChipsCorreos();
+    renderizarSugerenciasCorreos();
+    _sincronizarCorreosSesionFir001();
+}
+
+function agregarCorreoSugeridoFir001(btn) {
+    const correo = (btn && btn.getAttribute('data-correo') || '').trim();
+    if (!correo) return;
+    const existe = correosDepartamentosFir001.some(c => c.toLowerCase() === correo.toLowerCase());
+    if (!existe) {
+        correosDepartamentosFir001.push(correo);
+    }
+    _mostrarAlertaFir001('', '');
+    renderizarChipsCorreos();
+    renderizarSugerenciasCorreos();
+    _sincronizarCorreosSesionFir001();
 }
 
 function eliminarCorreoDepartamento(index) {
     if (index < 0 || index >= correosDepartamentosFir001.length) return;
-    correosDepartamentosFir001.splice(index, 1);
+    const [eliminado] = correosDepartamentosFir001.splice(index, 1);
+    if (eliminado && !correosSugerenciasFir001.some(c => c.toLowerCase() === eliminado.toLowerCase())) {
+        correosSugerenciasFir001.push(eliminado);
+    }
     renderizarChipsCorreos();
+    renderizarSugerenciasCorreos();
+    _sincronizarCorreosSesionFir001();
+}
+
+function renderizarSugerenciasCorreos() {
+    const contenedor = document.getElementById('firCorreosSugerencias');
+    const datalist = document.getElementById('firCorreosSugerenciasList');
+
+    const activosLower = new Set(correosDepartamentosFir001.map(c => c.toLowerCase()));
+    const disponibles = correosSugerenciasFir001.filter(c => !activosLower.has(c.toLowerCase()));
+
+    if (datalist) {
+        datalist.innerHTML = disponibles.map(correo => `<option value="${escapeHtmlReporte(correo)}"></option>`).join('');
+    }
+
+    if (!contenedor) return;
+    if (!disponibles.length) {
+        contenedor.style.display = 'none';
+        contenedor.innerHTML = '';
+        return;
+    }
+
+    contenedor.style.display = 'flex';
+    contenedor.innerHTML = `
+        <span class="fir001-sugerencias-label">Sugerencias:</span>
+        ${disponibles.map(correo => `
+            <button type="button"
+                    class="fir001-sugerencia-btn"
+                    data-correo="${escapeHtmlReporte(correo)}"
+                    title="Agregar ${escapeHtmlReporte(correo)} por defecto a esta sesión"
+                    onclick="agregarCorreoSugeridoFir001(this)">
+                + ${escapeHtmlReporte(correo)}
+            </button>
+        `).join('')}
+    `;
 }
 
 function renderizarChipsCorreos() {
@@ -1460,9 +1565,6 @@ function recolectarFormDataFir001() {
         defecto: 'firDefecto',
         muestra_aql: 'firMuestraAql',
         rechazos: 'firRechazos',
-        descripcion_retrabajo: 'firDescripcionRetrabajo',
-        sir: 'firSir',
-        rr: 'firRr',
         dev: 'firDev',
         buenas: 'firBuenas',
         retrabajadas: 'firRetrabajadas',

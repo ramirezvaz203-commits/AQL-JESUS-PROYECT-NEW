@@ -1051,19 +1051,6 @@ fieldset.card-seccion {
     text-transform: uppercase;
 }
 
-/* Indicador visual de lista desplegable (datalist) en navegadores basados en Chromium */
-.inp-met::-webkit-calendar-picker-indicator {
-    opacity: 0.6;
-    cursor: pointer;
-    filter: invert(32%) sepia(85%) saturate(1450%) hue-rotate(95deg) brightness(92%) contrast(101%);
-    transition: var(--transicion);
-}
-
-.inp-met::-webkit-calendar-picker-indicator:hover {
-    opacity: 1;
-    transform: scale(1.1);
-}
-
 .tabla-select {
     width: 100%;
     padding: 8px 10px;

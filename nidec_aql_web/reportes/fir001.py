@@ -381,13 +381,11 @@ def _renderizar_tarjeta_fir001(ws, col_offset, datos):
         retrabajo_cell.font = font_val_md
         retrabajo_cell.alignment = Alignment(horizontal="left", vertical="top", wrap_text=True)
 
-    sir_val = datos['sir'] or '________'
-    rr_val = datos['rr'] or '_________'
     dev_val = datos['dev'] or '_________'
-    if datos['sir'] or datos['rr'] or datos['dev']:
-        linea_refs = f" SIR: {sir_val}       R&R: {rr_val}      DEV#: {dev_val}"
+    if datos['dev']:
+        linea_refs = f"DEV#: {dev_val}"
     else:
-        linea_refs = " SIR________       R&R _________      DEV# _________"
+        linea_refs = "DEV# _________"
     ws.cell(row=18, column=c1, value=linea_refs).font = font_label
 
     ws.cell(row=19, column=c1).border = _border(bottom='thick', left='thick')

@@ -442,6 +442,11 @@ class FormatoFir001ExcelYCorreoTests(TestCase):
         self.assertNotIn('id="firProveedorCorreo"', html_ok)
         self.assertIn('id="firCorreoInputRow"', html_ok)
         self.assertNotIn('id="firMensajeCorreo"', html_ok)
+        self.assertNotIn('id="firDescripcionRetrabajo"', html_ok)
+        self.assertNotIn('id="firSir"', html_ok)
+        self.assertNotIn('id="firRr"', html_ok)
+        self.assertIn('id="firDev"', html_ok)
+        self.assertIn('DESVIACIÓN (DEV#):', html_ok)
 
         self.client.login(username='AUDITOR_SIN_EMAIL', password='password123')
         resp_no = self.client.get(self.url_listado)
@@ -505,9 +510,10 @@ class FormatoFir001ExcelYCorreoTests(TestCase):
         self.assertEqual(ws['D13'].value, '10')
         self.assertEqual(ws['F13'].value, '1')
         self.assertEqual(ws['C16'].value, 'Sorteo al 100% e identificación')
-        self.assertIn('402', ws['C18'].value)
-        self.assertIn('RR-08', ws['C18'].value)
-        self.assertIn('301', ws['C18'].value)
+        self.assertNotIn('SIR', ws['C18'].value)
+        self.assertNotIn('R&R', ws['C18'].value)
+        self.assertEqual(ws['C18'].value, 'DEV#: 301')
+        self.assertEqual(ws['K18'].value, 'DEV#: 301')
         self.assertEqual(ws['C22'].value, 'BUENAS: 195')
         self.assertEqual(ws['C23'].value, 'RETRABAJADAS: 3')
         self.assertEqual(ws['C24'].value, 'MALAS: 1')
@@ -770,4 +776,257 @@ class ColumnaNombreAuditorReportesTest(TestCase):
         resp_neg = self.client.post(url_hh, {'horas_personas': '-1', 'horas_duracion': '4'})
         self.assertEqual(resp_neg.status_code, 200)
         self.assertEqual(resp_neg.json()['horas_total'], '')
+
+    @patch('reportes.views.enriquecer_registros_con_histrecibos', side_effect=lambda regs: regs)
+    def test_boton_fir001_precarga_nombre_auditor_y_conteo_rechazos(self, _mock_hist):
+        grupo_auditor, _ = Group.objects.get_or_create(name='Auditor')
+        user = User.objects.create_user(
+            username='ADM_TEST',
+            password='password123',
+            first_name='Administrador Calidad',
+            last_name='01 Torres',
+        )
+        user.groups.add(grupo_auditor)
+
+        reg_con_detalles = RegistroInspeccion.objects.create(
+            fecha='2026-11-19',
+            hora_inspeccion='08:30:00',
+            lote='LOTE-FIR-CNT1',
+            num_parte='NP-FIR-CNT1',
+            estado='RECHAZADO',
+            inspector='ADM_TEST',
+            muestra_medible=3,
+        )
+        DetalleInspeccion.objects.create(id_registro=reg_con_detalles.id_registro, estado='Aceptado')
+        DetalleInspeccion.objects.create(id_registro=reg_con_detalles.id_registro, estado='BUENO')
+        DetalleInspeccion.objects.create(id_registro=reg_con_detalles.id_registro, estado='Rechazado')
+        DetalleInspeccion.objects.create(id_registro=reg_con_detalles.id_registro, estado='Rechazado')
+        DetalleInspeccion.objects.create(id_registro=reg_con_detalles.id_registro, estado='MALO')
+
+        reg_sin_detalles = RegistroInspeccion.objects.create(
+            fecha='2026-11-19',
+            hora_inspeccion='09:00:00',
+            lote='LOTE-FIR-CNT2',
+            num_parte='NP-FIR-CNT2',
+            estado='RECHAZADO',
+            inspector='LEGACY_AUD',
+        )
+
+        self.client.login(username='ADM_TEST', password='password123')
+        resp1 = self.client.get(reverse('reportes:listado'), {'lote': 'LOTE-FIR-CNT1'})
+        self.assertEqual(resp1.status_code, 200)
+        html1 = resp1.content.decode('utf-8')
+        self.assertIn('data-inspector="Administrador 01"', html1)
+        self.assertIn('data-rechazos="3"', html1)
+        self.assertIn('listado_registros.js?v=', html1)
+
+        resp2 = self.client.get(reverse('reportes:listado'), {'lote': 'LOTE-FIR-CNT2'})
+        self.assertEqual(resp2.status_code, 200)
+        html2 = resp2.content.decode('utf-8')
+        self.assertIn('data-inspector="LEGACY_AUD"', html2)
+        self.assertIn('data-rechazos="0"', html2)
+
+    @patch('reportes.views.enriquecer_registros_con_histrecibos', side_effect=lambda regs: regs)
+    def test_boton_pie_modal_y_pagina_consecutivo_rechazos(self, _mock_hist):
+        grupo_auditor, _ = Group.objects.get_or_create(name='Auditor')
+        user = User.objects.create_user(username='AUD_CONS', password='password123')
+        user.groups.add(grupo_auditor)
+
+        url_consecutivo = reverse('reportes:consecutivo_rechazos')
+
+        # Requiere autenticación
+        resp_anon = self.client.get(url_consecutivo)
+        self.assertEqual(resp_anon.status_code, 302)
+
+        ConsecutivoRechazo.objects.create(
+            consecutivo=15475,
+            numero_parte='NP-CONS-01',
+            descripcion='ROTOR',
+            cantidad='199',
+            lote='LOTE-C1',
+            proveedor='PROV-A',
+            fecha_rechazo='20/11/2026',
+            defecto='OXIDO',
+            responsable='Juan Pérez',
+        )
+        ConsecutivoRechazo.objects.create(
+            consecutivo=15476,
+            numero_parte='NP-CONS-02',
+            descripcion='FLECHA',
+            cantidad='50',
+            lote='LOTE-C2',
+            proveedor='PROV-B',
+            fecha_rechazo='20/11/2026',
+            defecto='FUERA DE TOLERANCIA',
+            responsable='Ana López',
+        )
+
+        self.client.login(username='AUD_CONS', password='password123')
+
+        # El pie del modal FIR-001 contiene el enlace en nueva pestaña hacia consecutivo_rechazos
+        resp_listado = self.client.get(reverse('reportes:listado'))
+        self.assertEqual(resp_listado.status_code, 200)
+        html_listado = resp_listado.content.decode('utf-8')
+        self.assertIn(f'href="{url_consecutivo}"', html_listado)
+        self.assertIn('id="btnVerConsecutivoRechazos"', html_listado)
+        self.assertIn('target="_blank"', html_listado)
+
+        # La página de consecutivo muestra ambos registros ordenados descendentemente
+        resp_cons = self.client.get(url_consecutivo)
+        self.assertEqual(resp_cons.status_code, 200)
+        html_cons = resp_cons.content.decode('utf-8')
+        self.assertIn('id="tablaConsecutivoRechazos"', html_cons)
+        self.assertIn('Consecutivo de Rechazos', html_cons)
+        self.assertIn('#15476', html_cons)
+        self.assertIn('#15475', html_cons)
+        self.assertIn('FUERA DE TOLERANCIA', html_cons)
+        self.assertLess(html_cons.index('#15476'), html_cons.index('#15475'))
+
+        # Filtro por folio específico
+        resp_folio = self.client.get(url_consecutivo, {'folio': '15475'})
+        self.assertEqual(resp_folio.status_code, 200)
+        html_folio = resp_folio.content.decode('utf-8')
+        self.assertIn('NP-CONS-01', html_folio)
+        self.assertNotIn('NP-CONS-02', html_folio)
+
+        # Filtro por búsqueda general
+        resp_q = self.client.get(url_consecutivo, {'q': 'Ana López'})
+        self.assertEqual(resp_q.status_code, 200)
+        html_q = resp_q.content.decode('utf-8')
+        self.assertIn('NP-CONS-02', html_q)
+        self.assertNotIn('NP-CONS-01', html_q)
+
+        # Botón Exportar a Excel presente en la página conservando filtros activos
+        url_export = reverse('reportes:exportar_consecutivo_rechazos_excel')
+        self.assertIn('id="btnExportarConsecutivoExcel"', html_q)
+        self.assertIn(f'{url_export}?q=Ana+L%C3%B3pez', html_q)
+
+        # Descarga Excel filtrada
+        from io import BytesIO
+        import openpyxl
+
+        resp_xlsx = self.client.get(url_export, {'q': 'Ana López'})
+        self.assertEqual(resp_xlsx.status_code, 200)
+        self.assertEqual(
+            resp_xlsx['Content-Type'],
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        self.assertIn('Consecutivo_Rechazos_Nidec_', resp_xlsx['Content-Disposition'])
+
+        wb = openpyxl.load_workbook(BytesIO(resp_xlsx.content))
+        ws = wb.active
+        headers = [ws.cell(row=4, column=c).value for c in range(1, 10)]
+        self.assertEqual(headers, [
+            'Consecutivo',
+            'Número de Parte',
+            'Descripción',
+            'Cantidad',
+            'Lote',
+            'Proveedor',
+            'Fecha de Rechazo',
+            'Defecto',
+            'Responsable',
+        ])
+        self.assertEqual(ws.max_row, 5)
+        self.assertEqual(ws.cell(row=5, column=1).value, 15476)
+        self.assertEqual(ws.cell(row=5, column=2).value, 'NP-CONS-02')
+        self.assertEqual(ws.cell(row=5, column=8).value, 'FUERA DE TOLERANCIA')
+        self.assertEqual(ws.cell(row=5, column=9).value, 'Ana López')
+
+    @patch('reportes.views.enriquecer_registros_con_histrecibos', side_effect=lambda regs: regs)
+    def test_correos_predeterminados_y_sugerencias_por_sesion(self, _mock_hist):
+        import json
+        import re
+
+        grupo_auditor, _ = Group.objects.get_or_create(name='Auditor')
+        user_a = User.objects.create_user(
+            username='AUD_SES_A',
+            password='password123',
+            email='auditor.a@nidec-motor.com',
+        )
+        user_a.groups.add(grupo_auditor)
+
+        user_b = User.objects.create_user(
+            username='AUD_SES_B',
+            password='password123',
+            email='auditor.b@nidec-motor.com',
+        )
+        user_b.groups.add(grupo_auditor)
+
+        user_sin = User.objects.create_user(
+            username='AUD_SES_SIN',
+            password='password123',
+            email='',
+        )
+        user_sin.groups.add(grupo_auditor)
+
+        url_guardar = reverse('reportes:guardar_correos_sesion_fir001')
+        url_listado = reverse('reportes:listado')
+
+        # Usuario sin correo válido no puede guardar
+        self.client.login(username='AUD_SES_SIN', password='password123')
+        resp_sin = self.client.post(url_guardar, {'destinatarios': '["calidad@nidec-motor.com"]'})
+        self.assertEqual(resp_sin.status_code, 403)
+
+        # Usuario A guarda destinatarios en su sesión
+        self.client.login(username='AUD_SES_A', password='password123')
+        resp_inv = self.client.post(url_guardar, {'destinatarios': '["externo@gmail.com"]'})
+        self.assertEqual(resp_inv.status_code, 400)
+
+        resp_ok = self.client.post(
+            url_guardar,
+            {'destinatarios': '["calidad@nidec-motor.com", "ingenieria@nidec-ga.com"]'},
+        )
+        self.assertEqual(resp_ok.status_code, 200)
+        self.assertEqual(
+            resp_ok.json()['correos'],
+            ['calidad@nidec-motor.com', 'ingenieria@nidec-ga.com'],
+        )
+
+        # Al recargar el listado en la sesión del Usuario A aparecen precargados por defecto
+        resp_list_a = self.client.get(url_listado)
+        html_a = resp_list_a.content.decode('utf-8')
+        m_pred = re.search(
+            r'<script id="fir001CorreosPredeterminadosData" type="application/json">(.*?)</script>',
+            html_a,
+        )
+        m_sug = re.search(
+            r'<script id="fir001CorreosSugerenciasData" type="application/json">(.*?)</script>',
+            html_a,
+        )
+        self.assertIsNotNone(m_pred)
+        self.assertIsNotNone(m_sug)
+        self.assertEqual(
+            json.loads(m_pred.group(1)),
+            ['calidad@nidec-motor.com', 'ingenieria@nidec-ga.com'],
+        )
+        self.assertEqual(
+            json.loads(m_sug.group(1)),
+            ['calidad@nidec-motor.com', 'ingenieria@nidec-ga.com'],
+        )
+
+        # Si Usuario A quita uno de los activos, conserva ambos como sugerencias
+        resp_upd = self.client.post(
+            url_guardar,
+            {
+                'destinatarios': '["calidad@nidec-motor.com"]',
+                'sugerencias': '["calidad@nidec-motor.com", "ingenieria@nidec-ga.com"]',
+            },
+        )
+        self.assertEqual(resp_upd.status_code, 200)
+        self.assertEqual(resp_upd.json()['correos'], ['calidad@nidec-motor.com'])
+        self.assertEqual(
+            resp_upd.json()['sugerencias'],
+            ['calidad@nidec-motor.com', 'ingenieria@nidec-ga.com'],
+        )
+
+        # La sesión del Usuario B inicia limpia (no hereda correos de Usuario A)
+        self.client.login(username='AUD_SES_B', password='password123')
+        resp_list_b = self.client.get(url_listado)
+        html_b = resp_list_b.content.decode('utf-8')
+        m_pred_b = re.search(
+            r'<script id="fir001CorreosPredeterminadosData" type="application/json">(.*?)</script>',
+            html_b,
+        )
+        self.assertEqual(json.loads(m_pred_b.group(1)), [])
 

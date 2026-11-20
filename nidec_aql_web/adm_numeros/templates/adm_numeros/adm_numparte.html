@@ -203,23 +203,23 @@
                                 <div class="grid-subvista-nominal">
                                     <div class="grupo-campo">
                                         <label for="inp-nom-valor">NOMINAL</label>
-                                        <input type="number" step="any" id="inp-nom-valor" class="form-control">
+                                        <input type="number" step="any" id="inp-nom-valor" class="form-control" autocomplete="off">
                                     </div>
                                     <span class="signo-operador">+</span>
                                     <div class="grupo-campo">
                                         <label for="inp-nom-mas">TOLERANCIA (+)</label>
-                                        <input type="number" step="any" id="inp-nom-mas" class="form-control">
+                                        <input type="number" step="any" id="inp-nom-mas" class="form-control" autocomplete="off">
                                     </div>
                                     <span class="signo-operador">-</span>
                                     <div class="grupo-campo">
                                         <label for="inp-nom-menos">TOLERANCIA (-)</label>
-                                        <input type="number" step="any" id="inp-nom-menos" class="form-control">
+                                        <input type="number" step="any" id="inp-nom-menos" class="form-control" autocomplete="off">
                                     </div>
                                 </div>
                                 <div class="fila-metodo-accion">
                                     <div class="grupo-campo campo-metodo">
                                         <label for="inp-nom-metodo">Metodo de Inspeccion</label>
-                                        <input type="text" id="inp-nom-metodo" list="dl_herramientas" class="form-control input-uppercase">
+                                        <input type="text" id="inp-nom-metodo" class="form-control input-uppercase" autocomplete="off">
                                     </div>
                                     <button type="button" class="btn-agregar-captura" onclick="agregarCaracteristicaCapturada('NOMINAL')">
                                         Agregar
@@ -233,18 +233,18 @@
                                 <div class="grid-subvista-maxmin">
                                     <div class="grupo-campo">
                                         <label for="inp-mm-min">Inferior</label>
-                                        <input type="number" step="any" id="inp-mm-min" class="form-control" >
+                                        <input type="number" step="any" id="inp-mm-min" class="form-control" autocomplete="off">
                                     </div>
                                     <span class="signo-operador">-</span>
                                     <div class="grupo-campo">
                                         <label for="inp-mm-max">Superior</label>
-                                        <input type="number" step="any" id="inp-mm-max" class="form-control">
+                                        <input type="number" step="any" id="inp-mm-max" class="form-control" autocomplete="off">
                                     </div>
                                 </div>
                                 <div class="fila-metodo-accion">
                                     <div class="grupo-campo campo-metodo">
                                         <label for="inp-mm-metodo">Metodo de Inspeccion</label>
-                                        <input type="text" id="inp-mm-metodo" list="dl_herramientas" class="form-control input-uppercase">
+                                        <input type="text" id="inp-mm-metodo" class="form-control input-uppercase" autocomplete="off">
                                     </div>
                                     <button type="button" class="btn-agregar-captura" onclick="agregarCaracteristicaCapturada('MAX_MIN')">
                                         Agregar
@@ -258,13 +258,13 @@
                                 <div class="grid-subvista-visual">
                                     <div class="grupo-campo full-width">
                                         <label for="inp-vis-desc">Descripcion / Caracteristica</label>
-                                        <input type="text" id="inp-vis-desc" class="form-control">
+                                        <input type="text" id="inp-vis-desc" class="form-control" autocomplete="off">
                                     </div>
                                 </div>
                                 <div class="fila-metodo-accion">
                                     <div class="grupo-campo campo-metodo">
                                         <label for="inp-vis-metodo">Metodo de Inspeccion</label>
-                                        <input type="text" id="inp-vis-metodo" list="dl_herramientas" class="form-control input-uppercase" value="VISUAL">
+                                        <input type="text" id="inp-vis-metodo" class="form-control input-uppercase" value="VISUAL" autocomplete="off">
                                     </div>
                                     <button type="button" class="btn-agregar-captura" onclick="agregarCaracteristicaCapturada('VISUAL')">
                                         Agregar
@@ -279,11 +279,10 @@
                                 <thead>
                                     <tr>
                                         <th style="width: 5%;">#</th>
-                                        <th style="width: 30%;">Característica / Dimensión</th>
-                                        <th style="width: 12%;">Tolerancia (+)</th>
-                                        <th style="width: 12%;">Tolerancia (-)</th>
-                                        <th style="width: 21%;">Método de Inspección</th>
-                                        <th style="width: 13%;">Categoría</th>
+                                        <th style="width: 36%;">Característica / Dimensión</th>
+                                        <th style="width: 14%;">Tolerancia (+)</th>
+                                        <th style="width: 14%;">Tolerancia (-)</th>
+                                        <th style="width: 24%;">Método de Inspección</th>
                                         <th style="width: 7%; text-align: center;">Acción</th>
                                     </tr>
                                 </thead>
@@ -292,13 +291,6 @@
                                 </tbody>
                             </table>
                         </div>
-
-                        <!-- Lista desplegable (Datalist) de Herramientas de Medición del modelo herramientas -->
-                        <datalist id="dl_herramientas">
-                            {% for h in herramientas %}
-                                <option value="{{ h }}">{{ h }}</option>
-                            {% endfor %}
-                        </datalist>
                     </fieldset>
 
                 </form>

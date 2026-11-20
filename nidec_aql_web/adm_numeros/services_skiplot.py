@@ -54,11 +54,14 @@ def evaluar_lote_skiplot(
     partprov: tblrec_partprov,
     cantidad_lote: int,
     nivel_aql: Optional[float] = None,
-    rand_val: Optional[float] = None
+    rand_val: Optional[float] = None,
+    inspeccion_iniciada: bool = False
 ) -> Dict[str, Any]:
     """
     Evalúa si un lote debe ser INSPECCIONADO o SALTADO (Skip-Lot):
     - Si skip_lot_habilitado es False: Fuerza inspección normal C=0.
+    - Si inspeccion_iniciada es True (al menos una característica evaluada): Fuerza
+      INSPECCIONAR para evitar que una inspección pendiente vuelva a abrir Skip-Lot.
     - Si skip_lot_habilitado es True:
       - Los primeros 9 lotes son SALTAR (Skip-Lot directo a inventario).
       - El 10° lote es INSPECCIONAR (auditoría de control C=0).
@@ -100,6 +103,28 @@ def evaluar_lote_skiplot(
     # CASO 2: Skip-Lot habilitado (9 salteos seguidos y 1 inspección de control)
     # -------------------------------------------------------------------------
     racha_salteos = partprov.lotes_consecutivos_aprobados or 0
+
+    # Si la inspección física ya fue iniciada (al menos una característica evaluada),
+    # no permitir salteo Skip-Lot al reingresar a la inspección pendiente.
+    if inspeccion_iniciada:
+        return {
+            'decision': DECISION_INSPECCIONAR,
+            'tamano_muestra': muestra_c0,
+            'auditoria_sorpresa': False,
+            'estado_skiplot': partprov.estado_skiplot or ESTADO_SKIP_LOT,
+            'motivo': (
+                f"Inspección física ya iniciada con al menos una característica evaluada "
+                f"para {partprov.num_parte_id} ({partprov.proveedor}). Se continúa auditoría C=0."
+            ),
+            'skip_lot_habilitado': True,
+            'inspeccion_iniciada': True,
+            'rand_generado': None,
+            'frecuencia_limite': 0.10,
+            'nivel_aql': nivel_aql,
+            'cantidad_lote': cantidad_lote,
+            'racha_actual': racha_salteos,
+            'meta_lotes': MAX_SALTEOS_CONSECUTIVOS,
+        }
 
     # Soporte para inyección aleatoria en tests o auditorías sorpresa probabilísticas
     if rand_val is not None and float(rand_val) <= 0.10:

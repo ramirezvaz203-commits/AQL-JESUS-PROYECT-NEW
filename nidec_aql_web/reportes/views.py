@@ -16,7 +16,7 @@ from django.http import JsonResponse, HttpResponse
 from django.views.decorators.http import require_POST, require_GET
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.core.cache import cache
-from django.db.models import Q, Count
+from django.db.models import Q, Count, Max
 from django.db.models.functions import ExtractYear
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
@@ -31,6 +31,7 @@ from main.decorators import permiso_modulo_requerido, es_gerente_o_supervisor, r
 from reportes.models import (
     RegistroInspeccion,
     DetalleInspeccion,
+    ConsecutivoRechazo,
     FolioDuplicadoError,
     obtener_siguiente_consecutivo_rechazo,
     registrar_consecutivo_rechazo,
@@ -185,6 +186,44 @@ def enriquecer_registros_con_nombre_auditor(registros_lista):
                 or nombres_por_username_lower.get(insp.lower())
                 or ''
             )
+
+    return registros_lista
+
+
+def enriquecer_registros_con_conteo_rechazos(registros_lista):
+    """
+    Enriquece una lista o slice de RegistroInspeccion con `total_rechazos`
+    contabilizando las lecturas rechazadas en `tblrec_inspecciones`
+    (`Rechazado`, `Rechazada`, `MALO`, `MALA`) mediante una sola consulta SQL.
+    """
+    if not registros_lista:
+        return registros_lista
+
+    ids_registro = [
+        r.id_registro
+        for r in registros_lista
+        if getattr(r, 'id_registro', None) is not None
+    ]
+    if not ids_registro:
+        for r in registros_lista:
+            r.total_rechazos = 0
+        return registros_lista
+
+    conteos = dict(
+        DetalleInspeccion.objects.filter(id_registro__in=ids_registro)
+        .filter(
+            Q(estado__iexact='Rechazado')
+            | Q(estado__iexact='Rechazada')
+            | Q(estado__iexact='MALO')
+            | Q(estado__iexact='MALA')
+        )
+        .values('id_registro')
+        .annotate(total=Count('id_inspeccion'))
+        .values_list('id_registro', 'total')
+    )
+
+    for r in registros_lista:
+        r.total_rechazos = int(conteos.get(r.id_registro, 0) or 0)
 
     return registros_lista
 
@@ -356,9 +395,10 @@ def listado_registros_view(request):
     except EmptyPage:
         registros_paginados = paginator.page(paginator.num_pages)
 
-    # Enriquecer únicamente los registros visibles de la página actual con datos de HistRecibos y nombre del auditor
+    # Enriquecer únicamente los registros visibles de la página actual con datos de HistRecibos, nombre del auditor y rechazos
     enriquecer_registros_con_histrecibos(registros_paginados.object_list)
     enriquecer_registros_con_nombre_auditor(registros_paginados.object_list)
+    enriquecer_registros_con_conteo_rechazos(registros_paginados.object_list)
 
     # Rango de páginas con elipses amigables (ej: 1, 2, ..., 5, 6, 7, ..., 20)
     try:
@@ -383,6 +423,10 @@ def listado_registros_view(request):
     puede_modificar = es_gerente_o_supervisor(request)
     usuario_tiene_email, usuario_email = usuario_tiene_correo_valido(request.user)
     usuario_proveedor_correo = obtener_proveedor_correo_por_dominio(usuario_email)
+    if usuario_tiene_email:
+        fir001_correos_predeterminados, fir001_correos_sugerencias = _obtener_correos_sesion_fir001(request.session)
+    else:
+        fir001_correos_predeterminados, fir001_correos_sugerencias = [], []
 
     hay_filtros_activos = bool(
         f_lote or f_parte or f_proveedor or f_inspector or f_estado or
@@ -420,6 +464,8 @@ def listado_registros_view(request):
         'usuario_tiene_email': usuario_tiene_email,
         'usuario_email': usuario_email,
         'usuario_proveedor_correo': usuario_proveedor_correo,
+        'fir001_correos_predeterminados': fir001_correos_predeterminados,
+        'fir001_correos_sugerencias': fir001_correos_sugerencias,
     }
 
     return render(request, 'reportes/listado_registros.html', context)
@@ -1325,6 +1371,48 @@ def generar_excel_fir001_view(request):
     return response
 
 
+FIR001_SESSION_CORREOS_KEY = 'fir001_correos_destinatarios'
+FIR001_SESSION_SUGERENCIAS_KEY = 'fir001_correos_sugerencias'
+
+
+def _obtener_correos_sesion_fir001(session):
+    """Retorna `(activos, sugerencias)` validados desde la sesión del usuario."""
+    if session is None:
+        return [], []
+    activos, _ = parsear_correos_destinatarios(session.get(FIR001_SESSION_CORREOS_KEY, []))
+    sugerencias, _ = parsear_correos_destinatarios(session.get(FIR001_SESSION_SUGERENCIAS_KEY, []))
+    vistos = {c.lower() for c in sugerencias}
+    for c in activos:
+        if c.lower() not in vistos:
+            sugerencias.append(c)
+            vistos.add(c.lower())
+    return activos, sugerencias[:15]
+
+
+def _guardar_correos_sesion_fir001(session, activos, sugerencias_extra=None):
+    """Guarda en la sesión los destinatarios predeterminados y el historial de sugerencias."""
+    if session is None:
+        return [], []
+    activos_validos, _ = parsear_correos_destinatarios(activos)
+    _, prev_sugerencias = _obtener_correos_sesion_fir001(session)
+    extras_validos, _ = parsear_correos_destinatarios(sugerencias_extra or [])
+
+    sugerencias = []
+    vistos = set()
+    for correo in activos_validos + prev_sugerencias + extras_validos:
+        clave = correo.lower()
+        if clave not in vistos:
+            vistos.add(clave)
+            sugerencias.append(correo)
+    sugerencias = sugerencias[:15]
+
+    session[FIR001_SESSION_CORREOS_KEY] = activos_validos
+    session[FIR001_SESSION_SUGERENCIAS_KEY] = sugerencias
+    if hasattr(session, 'modified'):
+        session.modified = True
+    return activos_validos, sugerencias
+
+
 @login_required(login_url='main:login')
 @permiso_modulo_requerido('acceso_reportes')
 @require_POST
@@ -1357,6 +1445,8 @@ def enviar_correo_fir001_ajax(request):
             'status': 'error',
             'message': 'Debe agregar al menos un correo electrónico válido de departamento.'
         }, status=400)
+
+    _guardar_correos_sesion_fir001(request.session, correos_validos)
 
     datos = extraer_datos_fir001(request.POST)
     folio_raw = (datos.get('folio') or '').strip()
@@ -1399,6 +1489,43 @@ def enviar_correo_fir001_ajax(request):
 @login_required(login_url='main:login')
 @permiso_modulo_requerido('acceso_reportes')
 @require_POST
+def guardar_correos_sesion_fir001_ajax(request):
+    """
+    Persiste en la sesión del usuario los correos destinatarios predeterminados
+    y sugerencias recientes para el modal FIR-001.
+    """
+    es_valido, _ = usuario_tiene_correo_valido(request.user)
+    if not es_valido:
+        return JsonResponse({
+            'status': 'error',
+            'message': 'Su cuenta no tiene un correo registrado y válido en el sistema.'
+        }, status=403)
+
+    dest_raw = request.POST.get('destinatarios', '[]')
+    sug_raw = request.POST.get('sugerencias', '[]')
+    correos_validos, correos_invalidos = parsear_correos_destinatarios(dest_raw)
+    if correos_invalidos:
+        return JsonResponse({
+            'status': 'error',
+            'message': f'Correos inválidos o fuera de dominio permitido: {", ".join(correos_invalidos)}'
+        }, status=400)
+
+    sugerencias_validas, _ = parsear_correos_destinatarios(sug_raw)
+    activos, sugerencias = _guardar_correos_sesion_fir001(
+        request.session,
+        correos_validos,
+        sugerencias_extra=sugerencias_validas,
+    )
+    return JsonResponse({
+        'status': 'success',
+        'correos': activos,
+        'sugerencias': sugerencias,
+    })
+
+
+@login_required(login_url='main:login')
+@permiso_modulo_requerido('acceso_reportes')
+@require_POST
 def calcular_horas_hombre_fir001_ajax(request):
     """
     Calcula en el backend el total de horas hombre (`personas * horas`)
@@ -1414,3 +1541,229 @@ def calcular_horas_hombre_fir001_ajax(request):
         'horas_duracion': duracion,
         'horas_total': total,
     })
+
+
+def _filtrar_consecutivo_rechazos(params):
+    """
+    Aplica los filtros de búsqueda (`folio`, `num_parte`, `lote`, `proveedor`, `q`)
+    sobre `ConsecutivoRechazo` y retorna `(queryset, filtros_dict)`.
+    """
+    f_folio = (params.get('folio') or '').strip()
+    f_parte = (params.get('num_parte') or '').strip()
+    f_lote = (params.get('lote') or '').strip()
+    f_proveedor = (params.get('proveedor') or '').strip()
+    f_q = (params.get('q') or '').strip()
+
+    queryset = ConsecutivoRechazo.objects.all().order_by('-consecutivo')
+
+    if f_folio:
+        if f_folio.isdigit():
+            queryset = queryset.filter(consecutivo=int(f_folio))
+        else:
+            queryset = queryset.none()
+    if f_parte:
+        queryset = queryset.filter(numero_parte__icontains=f_parte)
+    if f_lote:
+        queryset = queryset.filter(lote__icontains=f_lote)
+    if f_proveedor:
+        queryset = queryset.filter(proveedor__icontains=f_proveedor)
+    if f_q:
+        condicion_q = (
+            Q(numero_parte__icontains=f_q)
+            | Q(descripcion__icontains=f_q)
+            | Q(lote__icontains=f_q)
+            | Q(proveedor__icontains=f_q)
+            | Q(fecha_rechazo__icontains=f_q)
+            | Q(defecto__icontains=f_q)
+            | Q(responsable__icontains=f_q)
+        )
+        if f_q.isdigit():
+            condicion_q = condicion_q | Q(consecutivo=int(f_q))
+        queryset = queryset.filter(condicion_q)
+
+    return queryset, {
+        'f_folio': f_folio,
+        'f_parte': f_parte,
+        'f_lote': f_lote,
+        'f_proveedor': f_proveedor,
+        'f_q': f_q,
+    }
+
+
+@login_required(login_url='main:login')
+@permiso_modulo_requerido('acceso_reportes')
+def consecutivo_rechazos_view(request):
+    """
+    Vista paginada y filtrable de la tabla `tblrec_consecutivo_rechazos`,
+    abierta en una pestaña dedicada desde el modal FIR-001.
+    """
+    queryset, filtros = _filtrar_consecutivo_rechazos(request.GET)
+
+    try:
+        per_page = int(request.GET.get('per_page', 50))
+        if per_page not in (25, 50, 100, 200):
+            per_page = 50
+    except (ValueError, TypeError):
+        per_page = 50
+
+    paginator = Paginator(queryset, per_page)
+    total_filtrados = paginator.count
+    page_number = request.GET.get('page', 1)
+    try:
+        registros_paginados = paginator.page(page_number)
+    except PageNotAnInteger:
+        registros_paginados = paginator.page(1)
+    except EmptyPage:
+        registros_paginados = paginator.page(paginator.num_pages)
+
+    try:
+        page_range = paginator.get_elided_page_range(
+            number=registros_paginados.number,
+            on_each_side=2,
+            on_ends=1,
+        )
+    except Exception:
+        page_range = paginator.page_range
+
+    query_params = request.GET.copy()
+    query_params.pop('page', None)
+    querystring_sin_page = query_params.urlencode()
+
+    export_params = query_params.copy()
+    export_params.pop('per_page', None)
+    querystring_export = export_params.urlencode()
+
+    total_registros = ConsecutivoRechazo.objects.count()
+    ultimo_folio = ConsecutivoRechazo.objects.aggregate(max_f=Max('consecutivo')).get('max_f') or ConsecutivoRechazo.FOLIO_BASE_HISTORICO
+    siguiente_folio = obtener_siguiente_consecutivo_rechazo()
+    hay_filtros_activos = any(filtros.values())
+
+    return render(request, 'reportes/consecutivo_rechazos.html', {
+        'registros': registros_paginados,
+        'page_range': page_range,
+        'per_page': per_page,
+        'total_registros': total_registros,
+        'total_filtrados': total_filtrados,
+        'ultimo_folio': ultimo_folio,
+        'siguiente_folio': siguiente_folio,
+        'hay_filtros_activos': hay_filtros_activos,
+        'querystring_sin_page': querystring_sin_page,
+        'querystring_export': querystring_export,
+        **filtros,
+    })
+
+
+@login_required(login_url='main:login')
+@permiso_modulo_requerido('acceso_reportes')
+def exportar_consecutivo_rechazos_excel_view(request):
+    """
+    Exporta a Excel (.xlsx) los registros filtrados de `tblrec_consecutivo_rechazos`.
+    """
+    queryset, _ = _filtrar_consecutivo_rechazos(request.GET)
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Consecutivo Rechazos"
+    ws.freeze_panes = "A5"
+
+    color_rojo_fir = "DC2626"
+    color_gris_borde = "CBD5E1"
+    font_titulo = Font(name="Calibri", size=14, bold=True, color=color_rojo_fir)
+    font_subtitulo = Font(name="Calibri", size=10, italic=True, color="475569")
+    font_header = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
+    font_data = Font(name="Calibri", size=10, color="0F172A")
+    font_folio = Font(name="Calibri", size=10, bold=True, color="991B1B")
+
+    fill_header = PatternFill(start_color=color_rojo_fir, end_color=color_rojo_fir, fill_type="solid")
+    fill_zebra = PatternFill(start_color="F8FAFC", end_color="F8FAFC", fill_type="solid")
+    borde_fino = Border(
+        left=Side(style='thin', color=color_gris_borde),
+        right=Side(style='thin', color=color_gris_borde),
+        top=Side(style='thin', color=color_gris_borde),
+        bottom=Side(style='thin', color=color_gris_borde),
+    )
+
+    align_center = Alignment(horizontal="center", vertical="center")
+    align_left = Alignment(horizontal="left", vertical="center")
+    align_left_wrap = Alignment(horizontal="left", vertical="center", wrap_text=True)
+
+    ws.merge_cells("A1:I1")
+    ws["A1"] = "NIDEC MOTORES REYNOSA • CONSECUTIVO DE RECHAZOS (FIR-001)"
+    ws["A1"].font = font_titulo
+    ws["A1"].alignment = align_left
+
+    registros_lista = list(queryset[:20000])
+    ws.merge_cells("A2:I2")
+    fecha_reporte = datetime.now().strftime("%d/%m/%Y %H:%M")
+    usuario_rep = obtener_usuario_actual(request)
+    ws["A2"] = (
+        f"Bitácora tblrec_consecutivo_rechazos | Generado el {fecha_reporte} por {usuario_rep} | "
+        f"Registros exportados: {len(registros_lista)}"
+    )
+    ws["A2"].font = font_subtitulo
+    ws["A2"].alignment = align_left
+
+    encabezados = [
+        "Consecutivo",
+        "Número de Parte",
+        "Descripción",
+        "Cantidad",
+        "Lote",
+        "Proveedor",
+        "Fecha de Rechazo",
+        "Defecto",
+        "Responsable",
+    ]
+    ws.row_dimensions[4].height = 26
+    for col_idx, nombre_col in enumerate(encabezados, start=1):
+        cell = ws.cell(row=4, column=col_idx, value=nombre_col)
+        cell.font = font_header
+        cell.fill = fill_header
+        cell.alignment = align_center
+        cell.border = borde_fino
+
+    for idx_fila, reg in enumerate(registros_lista, start=5):
+        ws.row_dimensions[idx_fila].height = 20
+        valores = [
+            reg.consecutivo,
+            reg.numero_parte or "",
+            reg.descripcion or "",
+            reg.cantidad or "",
+            reg.lote or "",
+            reg.proveedor or "",
+            reg.fecha_rechazo or "",
+            reg.defecto or "",
+            reg.responsable or "",
+        ]
+        es_par = (idx_fila % 2 == 0)
+        for col_idx, val in enumerate(valores, start=1):
+            cell = ws.cell(row=idx_fila, column=col_idx, value=val)
+            cell.font = font_folio if col_idx == 1 else font_data
+            cell.border = borde_fino
+            if es_par:
+                cell.fill = fill_zebra
+            if col_idx in (1, 4, 5, 7):
+                cell.alignment = align_center
+            elif col_idx == 8:
+                cell.alignment = align_left_wrap
+            else:
+                cell.alignment = align_left
+
+    for col in ws.columns:
+        max_len = 0
+        col_letter = get_column_letter(col[0].column)
+        for cell in col:
+            if cell.row in (1, 2):
+                continue
+            largo = len(str(cell.value or ""))
+            if largo > max_len:
+                max_len = largo
+        ws.column_dimensions[col_letter].width = min(max(max_len + 3, 12), 55)
+
+    nombre_archivo = f"Consecutivo_Rechazos_Nidec_{datetime.now().strftime('%Y%m%d_%H%M')}.xlsx"
+    response = HttpResponse(
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
+    response['Content-Disposition'] = f'attachment; filename="{nombre_archivo}"'
+    wb.save(response)
+    return response

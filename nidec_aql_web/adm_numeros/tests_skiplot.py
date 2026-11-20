@@ -250,3 +250,23 @@ class ControlSkipLotNueveSalteosTests(TestCase):
 
         self.np_test.refresh_from_db()
         self.assertFalse(self.np_test.alerta_calidad)
+
+    def test_09_inspeccion_iniciada_omite_skiplot(self):
+        """
+        Si la inspección ya fue iniciada (al menos una característica evaluada),
+        evaluar_lote_skiplot debe forzar INSPECCIONAR y omitir el salteo Skip-Lot.
+        """
+        self.partprov.skip_lot_habilitado = True
+        self.partprov.lotes_consecutivos_aprobados = 2
+        self.partprov.save()
+
+        decision = evaluar_lote_skiplot(
+            self.partprov,
+            cantidad_lote=200,
+            rand_val=0.05,
+            inspeccion_iniciada=True
+        )
+        self.assertEqual(decision['decision'], DECISION_INSPECCIONAR)
+        self.assertFalse(decision['auditoria_sorpresa'])
+        self.assertTrue(decision['inspeccion_iniciada'])
+        self.assertEqual(decision['tamano_muestra'], 20)
