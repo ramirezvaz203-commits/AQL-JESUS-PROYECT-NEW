@@ -17,16 +17,17 @@ y proveedor:
 
 import random
 from datetime import datetime
-from decimal import Decimal
 from typing import Optional, Dict, Any
 
 from django.db import transaction
 from django.db.models import Q
 from django.contrib.admin.models import LogEntry, ADDITION
 from django.contrib.contenttypes.models import ContentType
+from django.utils import timezone
 
 from adm_numeros.models import tblrec_partprov, tblrec_catalogonp
 from listado_inspeccion.utils import obtener_muestra_aql
+from nidec_aql_web.timezone_utils import ahora_local
 
 
 # =============================================================================
@@ -295,12 +296,37 @@ def procesar_salteo_automatico(
     uom_lote = str((uom_str or '').strip() or getattr(material_inspec, 'uom_capturado', None) or getattr(material_inspec, 'UOm', None) or 'Each')
     aql_med = str(getattr(partprov, 'aql_actual_medible', None) or getattr(partprov, 'aql_orig_medible', None) or '1.0')
     aql_vis = str(getattr(partprov, 'aql_actual_visual', None) or getattr(partprov, 'aql_orig_visual', None) or '1.0')
-    f_manuf = getattr(material_inspec, 'DateT', None) or getattr(material_inspec, 'Fecha', None) or datetime.now()
+    # Garantizar fecha de manufactura timezone-aware para evitar RuntimeWarning con USE_TZ=True
+    f_manuf = getattr(material_inspec, 'DateT', None) or getattr(material_inspec, 'Fecha', None) or timezone.now()
+    if isinstance(f_manuf, datetime) and timezone.is_naive(f_manuf):
+        f_manuf = timezone.make_aware(f_manuf)
+
+    # Resolver planta del lote (10 = Reynosa, 20 = Embraco Monterrey) y fallback al perfil del auditor
+    planta_lote = getattr(material_inspec, 'tipo', None)
+    if planta_lote not in (10, 20):
+        from listado_inspeccion.utils import obtener_planta_usuario
+        planta_lote = obtener_planta_usuario(usuario_django)
+
+    # Preservar el Sub-ID de 6 dígitos generado en ColaInspeccion o asignar uno nuevo
+    sub_id_lote = getattr(material_inspec, 'id_subitem', None)
+    if not sub_id_lote and id_mat:
+        cola_obj = ColaInspeccion.objects.filter(
+            Q(material_id=id_mat) | Q(material_id_orig=id_mat)
+        ).first()
+        if cola_obj and cola_obj.id_subitem:
+            sub_id_lote = cola_obj.id_subitem
+    try:
+        sub_id_int = int(sub_id_lote) if sub_id_lote is not None else None
+    except (ValueError, TypeError):
+        sub_id_int = None
+    if not sub_id_int or not (100000 <= sub_id_int <= 999999):
+        sub_id_int = random.randint(100000, 999999)
 
     with transaction.atomic():
+        momento_salteo = ahora_local()
         nuevo_registro = RegistroInspeccion.objects.create(
-            fecha=datetime.now().strftime('%Y-%m-%d'),
-            hora_inspeccion=datetime.now().strftime('%H:%M:%S'),
+            fecha=momento_salteo.strftime('%Y-%m-%d'),
+            hora_inspeccion=momento_salteo.strftime('%H:%M:%S'),
             fecha_manufactura=f_manuf,
             num_or=None,
             num_desviacion=None,
@@ -320,6 +346,8 @@ def procesar_salteo_automatico(
             muestra_visual=0,
             ppms_medibles="0.00 PPM",
             ppms_totales="0.00 PPM",
+            planta=planta_lote,
+            sub_id=sub_id_int,
         )
 
         # Incrementar contador de salteos consecutivos

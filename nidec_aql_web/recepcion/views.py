@@ -837,7 +837,7 @@ def exportar_excel_recepcion_view(request):
 
     # 1. Título corporativo
     ws.merge_cells("A1:L1")
-    ws["A1"] = "NIDEC MOTORES REYNOSA &bull; RECEPCIÓN E IMPORTACIONES DE ALMACÉN"
+    ws["A1"] = "NIDEC MOTORES REYNOSA • RECEPCIÓN E IMPORTACIONES DE ALMACÉN"
     ws["A1"].font = font_titulo
     ws["A1"].alignment = align_left
 
@@ -965,7 +965,7 @@ def api_actualizar_material(request):
     SEGURIDAD: El campo 'Item' (Número de Parte) está estrictamente protegido contra modificación.
     """
     try:
-        if request.content_type == 'application/json':
+        if str(request.content_type or '').startswith('application/json'):
             datos = json.loads(request.body.decode('utf-8'))
         else:
             datos = request.POST
@@ -1084,8 +1084,12 @@ def api_actualizar_material(request):
         if filas_afectadas == 0:
             hist_rec = HistRecibos.objects.filter(pk=material_id).first()
             if hist_rec:
-                # Sincronizar en MaterialInspec asociado
-                mat_asoc = MaterialInspec.objects.filter(Item=hist_rec.item, qty=int(hist_rec.quantity or 0)).first()
+                # Sincronizar en MaterialInspec asociado (comparación insensible a mayúsculas/espacios)
+                item_limpio = (hist_rec.item or '').strip()
+                mat_asoc = MaterialInspec.objects.filter(
+                    Item__iexact=item_limpio,
+                    qty=int(hist_rec.quantity or 0)
+                ).first()
                 if mat_asoc:
                     filas_afectadas = MaterialInspec.objects.filter(pk=mat_asoc.id).update(
                         **{nombre_campo_modelo: valor_limpio}
@@ -1141,7 +1145,7 @@ def api_eliminar_material(request):
     y de la cola activa (ColaInspeccion / tblrec_colainspeccion) si existiera.
     """
     try:
-        if request.content_type == 'application/json':
+        if str(request.content_type or '').startswith('application/json'):
             datos = json.loads(request.body.decode('utf-8'))
         else:
             datos = request.POST

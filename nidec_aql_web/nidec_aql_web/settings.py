@@ -133,7 +133,10 @@ AUTH_PASSWORD_VALIDATORS = [
 # 9. INTERNACIONALIZACIÓN Y HORARIOS
 # ---------------------------------------------------------------------------
 LANGUAGE_CODE = 'en-us'
+# Se mantiene TIME_ZONE='UTC' para compatibilidad con consultas SQL de MariaDB sin tablas tz cargadas;
+# la hora operativa mostrada al usuario se convierte explícitamente a LOCAL_TIME_ZONE.
 TIME_ZONE = 'UTC'
+LOCAL_TIME_ZONE = 'America/Monterrey'
 USE_I18N = True
 USE_TZ = True
 

@@ -728,3 +728,100 @@ class ListadoInspeccionTestCase(TestCase):
         )
         self.assertEqual(resp_insp_post_reset.status_code, 200)
         self.assertEqual(resp_insp_post_reset.context['resultado_skiplot']['decision'], 'SALTAR')
+
+    def test_14_usuario_planta_20_ve_y_confirma_lotes_embraco_monterrey(self):
+        """
+        Verifica que una cuenta asignada a planta 20 (Embraco Monterrey) vea en el
+        listado únicamente los lotes con tipo=20, pueda confirmarlos a ColaInspeccion
+        y los vea aislados en la cola de prioridades sin mezclarse con planta 10.
+        """
+        user_mty = User.objects.create_user(username='auditor_mty', password='password123')
+        perm_listado = Permission.objects.filter(codename='acceso_listado').first()
+        perm_activar = Permission.objects.filter(codename='acceso_activar').first()
+        if perm_listado:
+            user_mty.user_permissions.add(perm_listado)
+        if perm_activar:
+            user_mty.user_permissions.add(perm_activar)
+        user_mty.perfil.planta = 20
+        user_mty.perfil.save()
+
+        client_mty = Client()
+        client_mty.force_login(user_mty)
+
+        # 1. En el listado solo debe ver el material tipo=20 (PARTE-EMBRACO)
+        resp_listado = client_mty.get(reverse('listado_inspeccion:listado'))
+        self.assertEqual(resp_listado.status_code, 200)
+        items_mty = [r.Item for r in resp_listado.context['registros']]
+        self.assertEqual(items_mty, ['PARTE-EMBRACO'])
+
+        # 2. Confirmar el lote de Embraco (id=104, tipo=20)
+        resp_post = client_mty.post(
+            reverse('listado_inspeccion:listado'),
+            {
+                'item_id': str(self.mat_embraco.id),
+                'fecha_auditor': '112326',
+                'cantidad_auditor': '200',
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(resp_post.status_code, 200)
+        self.assertEqual(resp_post.json()['status'], 'success')
+        self.assertTrue(ColaInspeccion.objects.filter(material_id=self.mat_embraco.id).exists())
+
+        # 3. Tras confirmar, desaparece del listado de planta 20
+        resp_listado_post = client_mty.get(reverse('listado_inspeccion:listado'))
+        self.assertEqual(list(resp_listado_post.context['registros']), [])
+
+        # 4. En prioridades de planta 20 aparece PARTE-EMBRACO, y en planta 10 NO aparece
+        resp_prio_mty = client_mty.get(reverse('listado_inspeccion:prioridades'))
+        self.assertEqual(resp_prio_mty.status_code, 200)
+        self.assertEqual(
+            [p['Item'] for p in resp_prio_mty.context['inspecciones_pendientes']],
+            ['PARTE-EMBRACO']
+        )
+
+        resp_prio_rey = self.client.get(reverse('listado_inspeccion:prioridades'))
+        self.assertEqual(resp_prio_rey.status_code, 200)
+        self.assertNotIn(
+            'PARTE-EMBRACO',
+            [p['Item'] for p in resp_prio_rey.context['inspecciones_pendientes']]
+        )
+
+        # 5. Al concluir la inspección en planta 20, RegistroInspeccion guarda planta=20
+        resp_cierre = client_mty.post(
+            reverse('listado_inspeccion:guardar_cierre'),
+            {
+                'id_principal': str(self.mat_embraco.id),
+                'lote': 'LOTE-MTY-20',
+                'estado': 'ACEPTADO',
+                'comentarios': 'Cierre Embraco Mty',
+            }
+        )
+        self.assertEqual(resp_cierre.status_code, 200)
+        reg_mty = RegistroInspeccion.objects.filter(lote='LOTE-MTY-20').first()
+        self.assertIsNotNone(reg_mty)
+        self.assertEqual(reg_mty.planta, 20)
+        self.assertIsNotNone(reg_mty.sub_id)
+        self.assertGreaterEqual(reg_mty.sub_id, 100000)
+        self.assertLessEqual(reg_mty.sub_id, 999999)
+
+    def test_15_calculo_ppm_y_metricas_rechazo(self):
+        """Valida las fórmulas estadísticas de PPM y porcentajes de rechazo C=0."""
+        from listado_inspeccion.utils import calcular_ppm_y_porcentaje, calcular_metricas_rechazo
+
+        ppm, porcentaje = calcular_ppm_y_porcentaje(1, 22, decimales=2)
+        self.assertEqual(ppm, 45454.55)
+        self.assertEqual(porcentaje, 4.55)
+        self.assertEqual(calcular_ppm_y_porcentaje(5, 0), (0.0, 0.0))
+
+        res = calcular_metricas_rechazo(
+            malos_medibles=1,
+            muestra_medible=22,
+            malos_visuales=2,
+            muestra_visual=40,
+            decimales=2
+        )
+        self.assertEqual(res['ppm_medible'], 45454.55)
+        self.assertEqual(res['ppm_visual'], 50000.0)
+        self.assertEqual(res['ppm_total'], 48387.1)
+        self.assertEqual(res['total_defectos'], 3)

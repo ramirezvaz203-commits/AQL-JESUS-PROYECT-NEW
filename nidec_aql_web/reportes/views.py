@@ -6,7 +6,6 @@ Consulta histórica de lotes inspeccionados, modificación de dictámenes
 =============================================================================
 """
 
-import base64
 import json
 import re
 from datetime import datetime
@@ -44,10 +43,10 @@ from reportes.fir001 import (
     obtener_proveedor_correo_por_dominio,
     parsear_correos_destinatarios,
     usuario_tiene_correo_valido,
-    workbook_to_bytes,
 )
 from recepcion.models import HistRecibos
 from listado_inspeccion.views_impresion import imprimir_etiqueta_ajax as imprimir_etiqueta_servicio
+from nidec_aql_web.timezone_utils import ahora_local, convertir_a_hora_local
 
 
 def parse_int_or_none(val):
@@ -228,6 +227,44 @@ def enriquecer_registros_con_conteo_rechazos(registros_lista):
     return registros_lista
 
 
+def _obtener_inspectores_planta_20():
+    """Retorna los usernames de usuarios asignados a Planta 20 (Embraco Monterrey)."""
+    return list(
+        User.objects.filter(perfil__planta=20)
+        .exclude(username__isnull=True)
+        .exclude(username='')
+        .values_list('username', flat=True)
+    )
+
+
+def enriquecer_registros_con_planta(registros_lista):
+    """
+    Asigna `planta_codigo` (10 o 20) y `planta_nombre` legible a cada registro
+    usando el campo `planta` almacenado o, en registros históricos sin dato,
+    la planta asignada al auditor.
+    """
+    if not registros_lista:
+        return registros_lista
+
+    necesita_lookup = any(getattr(r, 'planta', None) not in (10, 20) for r in registros_lista)
+    inspectores_mty_lower = (
+        {u.strip().lower() for u in _obtener_inspectores_planta_20() if u and u.strip()}
+        if necesita_lookup else set()
+    )
+
+    for r in registros_lista:
+        planta_val = getattr(r, 'planta', None)
+        if planta_val in (10, 20):
+            codigo = planta_val
+        else:
+            insp = str(getattr(r, 'inspector', '') or '').strip().lower()
+            codigo = 20 if insp and insp in inspectores_mty_lower else 10
+        r.planta_codigo = codigo
+        r.planta_nombre = '20 - Embraco Mty' if codigo == 20 else '10 - Reynosa'
+
+    return registros_lista
+
+
 def aplicar_filtros_registros(queryset, params):
     """
     Aplica los filtros de búsqueda a la queryset de RegistroInspeccion
@@ -243,6 +280,15 @@ def aplicar_filtros_registros(queryset, params):
     f_fecha_hasta = params.get('fecha_hasta', '').strip()
     f_packing_slip = params.get('packing_slip', '').strip()
     f_bill_of_lading = params.get('bill_of_lading', '').strip()
+    f_planta = params.get('planta', '').strip()
+    f_sub_id = params.get('sub_id', '').strip()
+
+    # Filtro por Sub-ID aleatorio de 6 dígitos (solo acepta dígitos para evitar consultas vacías inválidas)
+    if f_sub_id:
+        if f_sub_id.isdigit():
+            queryset = queryset.filter(sub_id__icontains=f_sub_id)
+        else:
+            queryset = queryset.none()
 
     if f_lote:
         queryset = queryset.filter(lote__icontains=f_lote)
@@ -296,6 +342,26 @@ def aplicar_filtros_registros(queryset, params):
             queryset = queryset.filter(fecha__lte=d_hasta)
         except (ValueError, TypeError):
             pass
+
+    # Segmentación por planta:
+    # - 20 (Embraco Monterrey): registros con planta=20 o históricos NULL cuyo auditor pertenezca a planta 20.
+    # - 10 (Reynosa): registros con planta=10 o históricos NULL cuyo auditor no pertenezca a planta 20.
+    if f_planta == '20':
+        inspectores_mty = _obtener_inspectores_planta_20()
+        if inspectores_mty:
+            queryset = queryset.filter(
+                Q(planta=20) | (Q(planta__isnull=True) & Q(inspector__in=inspectores_mty))
+            )
+        else:
+            queryset = queryset.filter(planta=20)
+    elif f_planta == '10':
+        inspectores_mty = _obtener_inspectores_planta_20()
+        if inspectores_mty:
+            queryset = queryset.filter(
+                Q(planta=10) | (Q(planta__isnull=True) & ~Q(inspector__in=inspectores_mty))
+            )
+        else:
+            queryset = queryset.filter(Q(planta=10) | Q(planta__isnull=True))
 
     return queryset
 
@@ -373,6 +439,8 @@ def listado_registros_view(request):
     f_fecha_hasta = request.GET.get('fecha_hasta', '').strip()
     f_packing_slip = request.GET.get('packing_slip', '').strip()
     f_bill_of_lading = request.GET.get('bill_of_lading', '').strip()
+    f_planta = request.GET.get('planta', '').strip()
+    f_sub_id = request.GET.get('sub_id', '').strip()
 
     # Tamaño de página seleccionable (10, 25, 50, 100)
     per_page_str = request.GET.get('per_page', '25').strip()
@@ -395,10 +463,11 @@ def listado_registros_view(request):
     except EmptyPage:
         registros_paginados = paginator.page(paginator.num_pages)
 
-    # Enriquecer únicamente los registros visibles de la página actual con datos de HistRecibos, nombre del auditor y rechazos
+    # Enriquecer únicamente los registros visibles de la página actual con datos de HistRecibos, nombre del auditor, planta y rechazos
     enriquecer_registros_con_histrecibos(registros_paginados.object_list)
     enriquecer_registros_con_nombre_auditor(registros_paginados.object_list)
     enriquecer_registros_con_conteo_rechazos(registros_paginados.object_list)
+    enriquecer_registros_con_planta(registros_paginados.object_list)
 
     # Rango de páginas con elipses amigables (ej: 1, 2, ..., 5, 6, 7, ..., 20)
     try:
@@ -431,7 +500,7 @@ def listado_registros_view(request):
     hay_filtros_activos = bool(
         f_lote or f_parte or f_proveedor or f_inspector or f_estado or
         f_desviacion or f_fecha_desde or f_fecha_hasta or
-        f_packing_slip or f_bill_of_lading
+        f_packing_slip or f_bill_of_lading or f_planta or f_sub_id
     )
 
     context = {
@@ -456,6 +525,8 @@ def listado_registros_view(request):
         'f_fecha_hasta': f_fecha_hasta,
         'f_packing_slip': f_packing_slip,
         'f_bill_of_lading': f_bill_of_lading,
+        'f_planta': f_planta,
+        'f_sub_id': f_sub_id,
         'hay_filtros_activos': hay_filtros_activos,
         'querystring_sin_page': querystring_sin_page,
         'querystring_export': querystring_export,
@@ -520,13 +591,13 @@ def exportar_excel_view(request):
     align_right = Alignment(horizontal="right", vertical="center")
 
     # 1. Título corporativo
-    ws.merge_cells("A1:Y1")
-    ws["A1"] = "NIDEC MOTORES REYNOSA &bull; SISTEMA DE CONTROL DE CALIDAD AQL"
+    ws.merge_cells("A1:AA1")
+    ws["A1"] = "NIDEC MOTORES REYNOSA • SISTEMA DE CONTROL DE CALIDAD AQL"
     ws["A1"].font = font_titulo
     ws["A1"].alignment = align_left
 
-    ws.merge_cells("A2:Y2")
-    fecha_reporte = datetime.now().strftime("%d/%m/%Y %H:%M")
+    ws.merge_cells("A2:AA2")
+    fecha_reporte = ahora_local().strftime("%d/%m/%Y %H:%M")
     usuario_rep = obtener_usuario_actual(request)
     ws["A2"] = f"Reporte de Historial y Trazabilidad de Inspecciones | Generado el {fecha_reporte} por {usuario_rep} | Total registros: {registros.count()}"
     ws["A2"].font = font_subtitulo
@@ -558,7 +629,9 @@ def exportar_excel_view(request):
         "PPMS MEDIBLES",
         "PPMS TOTALES",
         "FECHA MANUFACTURA",
-        "TRAZABILIDAD / NOTAS"
+        "TRAZABILIDAD / NOTAS",
+        "PLANTA",
+        "SUB-ID"
     ]
 
     fila_header = 4
@@ -576,14 +649,19 @@ def exportar_excel_view(request):
     registros_export = list(registros[:10000])
     enriquecer_registros_con_histrecibos(registros_export)
     enriquecer_registros_con_nombre_auditor(registros_export)
+    enriquecer_registros_con_planta(registros_export)
 
     for r in registros_export:
         ws.row_dimensions[fila_actual].height = 20
 
-        # Formatear fechas y horas
+        # Formatear fechas y horas en hora local operativa (America/Monterrey)
         f_reg_str = r.fecha.strftime("%d/%m/%Y") if hasattr(r.fecha, 'strftime') else str(r.fecha or '')
         h_ins_str = r.hora_inspeccion.strftime("%H:%M") if hasattr(r.hora_inspeccion, 'strftime') else str(r.hora_inspeccion or '')
-        f_man_str = r.fecha_manufactura.strftime("%d/%m/%Y %H:%M") if hasattr(r.fecha_manufactura, 'strftime') and r.fecha_manufactura else ""
+        if hasattr(r.fecha_manufactura, 'strftime') and r.fecha_manufactura:
+            f_man_local = convertir_a_hora_local(r.fecha_manufactura)
+            f_man_str = f_man_local.strftime("%d/%m/%Y %H:%M")
+        else:
+            f_man_str = ""
 
         # Comentario limpio
         comentario_limpio = r.descripcion_legible or (r.descripcion or "")
@@ -613,7 +691,9 @@ def exportar_excel_view(request):
             str(r.ppms_medibles or ""),
             str(r.ppms_totales or ""),
             f_man_str,
-            comentario_limpio
+            comentario_limpio,
+            str(getattr(r, 'planta_nombre', '10 - Reynosa')),
+            r.sub_id if getattr(r, 'sub_id', None) else "---"
         ]
 
         es_par = (fila_actual % 2 == 0)
@@ -628,7 +708,7 @@ def exportar_excel_view(request):
                 cell.fill = fill_zebra
 
             # Alineación específica por columna
-            if col_idx in [1, 2, 3, 4, 7, 8, 12, 13, 14, 15, 17, 18, 19, 24]:
+            if col_idx in [1, 2, 3, 4, 7, 8, 12, 13, 14, 15, 17, 18, 19, 24, 26, 27]:
                 cell.alignment = align_center
             elif col_idx in [16, 20, 21, 22, 23]:
                 cell.alignment = align_right
@@ -662,7 +742,7 @@ def exportar_excel_view(request):
         ws.column_dimensions[col_letter].width = max(max_len + 3, 11)
 
     # 5. Generar respuesta HTTP con archivo Excel
-    nombre_archivo = f"Reporte_Inspecciones_Nidec_{datetime.now().strftime('%Y%m%d_%H%M')}.xlsx"
+    nombre_archivo = f"Reporte_Inspecciones_Nidec_{ahora_local().strftime('%Y%m%d_%H%M')}.xlsx"
     response = HttpResponse(
         content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     )
@@ -999,7 +1079,8 @@ def _serializar_detalles_caracteristicas(items):
 
         fecha_fmt = ''
         if det.fecha_registro:
-            fecha_fmt = det.fecha_registro.strftime('%Y-%m-%d %H:%M')
+            # Convertir timestamp UTC almacenado en tblrec_inspecciones a hora local de planta
+            fecha_fmt = convertir_a_hora_local(det.fecha_registro).strftime('%Y-%m-%d %H:%M')
 
         detalles.append({
             'id_inspeccion': det.id_inspeccion,
@@ -1085,7 +1166,7 @@ def detalles_caracteristicas_ajax(request):
     if anio_int is not None:
         anios_set.add(anio_int)
     if not anios_set:
-        anios_set.add(datetime.now().year)
+        anios_set.add(ahora_local().year)
 
     return JsonResponse({
         'status': 'success',
@@ -1166,7 +1247,7 @@ def exportar_detalles_excel_view(request):
     parte_label = filtros['num_parte'] or "Todos"
     mes_label = filtros['mes'] or "Todos"
     anio_label = filtros['anio'] or "Todos"
-    fecha_reporte = datetime.now().strftime("%d/%m/%Y %H:%M")
+    fecha_reporte = ahora_local().strftime("%d/%m/%Y %H:%M")
     usuario_rep = obtener_usuario_actual(request)
 
     ws.merge_cells("A2:P2")
@@ -1265,7 +1346,7 @@ def exportar_detalles_excel_view(request):
         ws.column_dimensions[col_letter].width = max(max_len + 3, 12)
 
     parte_slug = re.sub(r'[^A-Za-z0-9_-]+', '_', filtros['num_parte']) if filtros['num_parte'] else 'Todos'
-    nombre_archivo = f"Reporte_Caracteristicas_{parte_slug}_{datetime.now().strftime('%Y%m%d_%H%M')}.xlsx"
+    nombre_archivo = f"Reporte_Caracteristicas_{parte_slug}_{ahora_local().strftime('%Y%m%d_%H%M')}.xlsx"
     response = HttpResponse(
         content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     )
@@ -1694,7 +1775,7 @@ def exportar_consecutivo_rechazos_excel_view(request):
 
     registros_lista = list(queryset[:20000])
     ws.merge_cells("A2:I2")
-    fecha_reporte = datetime.now().strftime("%d/%m/%Y %H:%M")
+    fecha_reporte = ahora_local().strftime("%d/%m/%Y %H:%M")
     usuario_rep = obtener_usuario_actual(request)
     ws["A2"] = (
         f"Bitácora tblrec_consecutivo_rechazos | Generado el {fecha_reporte} por {usuario_rep} | "
@@ -1760,7 +1841,7 @@ def exportar_consecutivo_rechazos_excel_view(request):
                 max_len = largo
         ws.column_dimensions[col_letter].width = min(max(max_len + 3, 12), 55)
 
-    nombre_archivo = f"Consecutivo_Rechazos_Nidec_{datetime.now().strftime('%Y%m%d_%H%M')}.xlsx"
+    nombre_archivo = f"Consecutivo_Rechazos_Nidec_{ahora_local().strftime('%Y%m%d_%H%M')}.xlsx"
     response = HttpResponse(
         content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     )

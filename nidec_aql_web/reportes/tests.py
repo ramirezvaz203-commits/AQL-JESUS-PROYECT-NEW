@@ -318,6 +318,8 @@ class DetallesCaracteristicasReportesTest(TestCase):
         self.assertEqual(data_nov['total'], 1)
         self.assertEqual(data_nov['detalles'][0]['id_inspeccion'], self.det_nov.id_inspeccion)
         self.assertEqual(data_nov['detalles'][0]['proveedor'], 'PROVEEDOR BETA SA')
+        # 2026-11-12 14:30 UTC corresponde a 2026-11-12 08:30 en America/Monterrey (-06:00)
+        self.assertEqual(data_nov['detalles'][0]['fecha_registro'], '2026-11-12 08:30')
 
     def test_validacion_mes_y_anio_invalidos(self):
         self.client.login(username='AUDITOR_DET', password='password123')
@@ -1029,4 +1031,109 @@ class ColumnaNombreAuditorReportesTest(TestCase):
             html_b,
         )
         self.assertEqual(json.loads(m_pred_b.group(1)), [])
+
+
+class FiltroPlantaReportesTest(TestCase):
+    def setUp(self):
+        asegurar_roles_y_permisos()
+        self.client = Client()
+        self.grupo_auditor, _ = Group.objects.get_or_create(name='Auditor')
+
+        self.auditor_rey = User.objects.create_user(username='AUD_REY', password='password123')
+        self.auditor_rey.groups.add(self.grupo_auditor)
+        self.auditor_rey.perfil.planta = 10
+        self.auditor_rey.perfil.save()
+
+        self.auditor_mty = User.objects.create_user(username='AUD_MTY', password='password123')
+        self.auditor_mty.groups.add(self.grupo_auditor)
+        self.auditor_mty.perfil.planta = 20
+        self.auditor_mty.perfil.save()
+
+        self.reg_reynosa = RegistroInspeccion.objects.create(
+            fecha='2026-11-23',
+            hora_inspeccion='08:00:00',
+            lote='LOTE-REY-10',
+            num_parte='NP-REY-10',
+            proveedor='PROV-R',
+            estado='ACEPTADO',
+            inspector='AUD_REY',
+            planta=10,
+        )
+        self.reg_embraco = RegistroInspeccion.objects.create(
+            fecha='2026-11-23',
+            hora_inspeccion='08:15:00',
+            lote='LOTE-EMB-20',
+            num_parte='NP-EMB-20',
+            proveedor='PROV-E',
+            estado='ACEPTADO',
+            inspector='AUD_MTY',
+            planta=20,
+        )
+        self.reg_legacy = RegistroInspeccion.objects.create(
+            fecha='2026-11-20',
+            hora_inspeccion='09:00:00',
+            lote='LOTE-LEG-01',
+            num_parte='NP-LEG-01',
+            proveedor='PROV-L',
+            estado='ACEPTADO',
+            inspector='AUD_REY',
+            planta=None,
+        )
+
+    @patch('reportes.views.enriquecer_registros_con_histrecibos', side_effect=lambda regs: regs)
+    def test_filtrar_reportes_por_planta_todas_reynosa_y_embraco(self, _mock_hist):
+        self.client.login(username='AUD_MTY', password='password123')
+        url = reverse('reportes:listado')
+
+        # 1. Sin filtro (Todas): muestra los 3 registros
+        resp_todas = self.client.get(url)
+        self.assertEqual(resp_todas.status_code, 200)
+        lotes_todas = {r.lote for r in resp_todas.context['registros']}
+        self.assertEqual(lotes_todas, {'LOTE-REY-10', 'LOTE-EMB-20', 'LOTE-LEG-01'})
+
+        # 2. Solo Embraco Monterrey (planta=20)
+        resp_mty = self.client.get(url, {'planta': '20'})
+        self.assertEqual(resp_mty.status_code, 200)
+        lotes_mty = {r.lote for r in resp_mty.context['registros']}
+        self.assertEqual(lotes_mty, {'LOTE-EMB-20'})
+
+        # 3. Solo Planta Reynosa (planta=10): incluye explícitos 10 e históricos NULL de Reynosa
+        resp_rey = self.client.get(url, {'planta': '10'})
+        self.assertEqual(resp_rey.status_code, 200)
+        lotes_rey = {r.lote for r in resp_rey.context['registros']}
+        self.assertEqual(lotes_rey, {'LOTE-REY-10', 'LOTE-LEG-01'})
+
+    @patch('reportes.views.enriquecer_registros_con_histrecibos', side_effect=lambda regs: regs)
+    def test_exportar_excel_respeta_filtro_planta_e_incluye_columna_planta(self, _mock_hist):
+        import io
+        import openpyxl
+
+        self.client.login(username='AUD_MTY', password='password123')
+        resp = self.client.get(reverse('reportes:exportar_excel'), {'planta': '20'})
+        self.assertEqual(resp.status_code, 200)
+
+        wb = openpyxl.load_workbook(io.BytesIO(resp.content))
+        ws = wb.active
+        self.assertEqual(ws.cell(row=4, column=26).value, 'PLANTA')
+        self.assertEqual(ws.cell(row=4, column=27).value, 'SUB-ID')
+        lotes_exportados = [ws.cell(row=r, column=4).value for r in range(5, ws.max_row + 1)]
+        self.assertEqual(lotes_exportados, ['LOTE-EMB-20'])
+        self.assertEqual(ws.cell(row=5, column=26).value, '20 - Embraco Mty')
+        sub_id_exportado = ws.cell(row=5, column=27).value
+        self.assertIsInstance(sub_id_exportado, int)
+        self.assertGreaterEqual(sub_id_exportado, 100000)
+        self.assertLessEqual(sub_id_exportado, 999999)
+
+    @patch('reportes.views.enriquecer_registros_con_histrecibos', side_effect=lambda regs: regs)
+    def test_sub_id_aleatorio_seis_digitos_y_filtro(self, _mock_hist):
+        for reg in (self.reg_reynosa, self.reg_embraco, self.reg_legacy):
+            self.assertIsNotNone(reg.sub_id)
+            self.assertGreaterEqual(reg.sub_id, 100000)
+            self.assertLessEqual(reg.sub_id, 999999)
+
+        self.client.login(username='AUD_MTY', password='password123')
+        resp = self.client.get(reverse('reportes:listado'), {'sub_id': str(self.reg_embraco.sub_id)})
+        self.assertEqual(resp.status_code, 200)
+        lotes = [r.lote for r in resp.context['registros']]
+        self.assertEqual(lotes, ['LOTE-EMB-20'])
 

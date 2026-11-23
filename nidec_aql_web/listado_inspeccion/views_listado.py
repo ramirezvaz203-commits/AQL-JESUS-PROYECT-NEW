@@ -2,10 +2,11 @@
 =============================================================================
 VISTAS: LISTADO OPERATIVO DE MATERIALES EN ALMACÉN - NIDEC AQL
 =============================================================================
-Presenta los lotes recibidos para planta Reynosa (tipo = 10) que aún no han
-sido tomados por ningún auditor, ordenados por prioridad (Urgente = 1) y
-antigüedad (DateT FIFO). Al confirmar un lote (POST), lo registra en la tabla
-compartida `ColaInspeccion` para ocultarlo inmediatamente en todas las terminales.
+Presenta los lotes recibidos correspondientes a la planta asignada al usuario
+(tipo = 10 Reynosa o tipo = 20 Embraco Monterrey) que aún no han sido tomados
+por ningún auditor, ordenados por prioridad (Urgente = 1) y antigüedad (DateT FIFO).
+Al confirmar un lote (POST), lo registra en la tabla compartida `ColaInspeccion`
+para ocultarlo inmediatamente en todas las terminales.
 =============================================================================
 """
 
@@ -18,6 +19,7 @@ from django.views.decorators.cache import never_cache
 from django.db.models import Case, When, Value, IntegerField, Q, Exists, OuterRef
 from main.decorators import permiso_modulo_requerido
 from listado_inspeccion.models import MaterialInspec, ColaInspeccion
+from listado_inspeccion.utils import obtener_planta_usuario
 
 
 @login_required(login_url='main:login')
@@ -25,10 +27,13 @@ from listado_inspeccion.models import MaterialInspec, ColaInspeccion
 @never_cache
 def listado_view(request):
     """
-    Listado operativo de recepción Reynosa (tipo = 10).
+    Listado operativo de recepción filtrado por la planta asignada al usuario
+    (10 = Reynosa, 20 = Embraco Monterrey).
     Los materiales confirmados por cualquier auditor se registran centralizadamente
     en ColaInspeccion (BD), quedando ocultos del listado para TODOS los usuarios y sesiones.
     """
+    planta_usuario = obtener_planta_usuario(request.user)
+
     if request.method == 'POST':
         item_id = request.POST.get('item_id')
         fecha_m = request.POST.get('fecha_auditor')
@@ -36,7 +41,7 @@ def listado_view(request):
 
         if item_id is not None and str(item_id).strip().isdigit():
             int_id = int(str(item_id).strip())
-            material_obj = MaterialInspec.objects.filter(pk=int_id, tipo=10).first()
+            material_obj = MaterialInspec.objects.filter(pk=int_id, tipo=planta_usuario).first()
 
             if material_obj:
                 try:
@@ -91,8 +96,8 @@ def listado_view(request):
         estado__in=['PENDIENTE', 'EN_PROCESO']
     )
 
-    # Solo números de parte de Reynosa (tipo = 10) no asignados aún a la cola
-    registros = MaterialInspec.objects.filter(tipo=10).exclude(
+    # Solo números de parte de la planta asignada al usuario no asignados aún a la cola
+    registros = MaterialInspec.objects.filter(tipo=planta_usuario).exclude(
         Exists(en_cola_subquery)
     ).annotate(
         es_urgente=Case(
@@ -108,5 +113,9 @@ def listado_view(request):
     if item_seleccionado is not None and str(item_seleccionado).strip().isdigit():
         detalle = registros.filter(pk=int(item_seleccionado)).first()
 
-    context = {'registros': registros, 'detalle': detalle}
+    context = {
+        'registros': registros,
+        'detalle': detalle,
+        'planta_usuario': planta_usuario,
+    }
     return render(request, 'listado_inspeccion/listado.html', context)

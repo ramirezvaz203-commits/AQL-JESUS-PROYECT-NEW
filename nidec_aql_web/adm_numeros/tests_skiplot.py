@@ -79,7 +79,9 @@ class ControlSkipLotNueveSalteosTests(TestCase):
                     Aql_visual VARCHAR(53),
                     PPMS_Medibles VARCHAR(50),
                     PPMS_Totales VARCHAR(50),
-                    fecha_manufactura DATETIME
+                    fecha_manufactura DATETIME,
+                    Planta INT NULL DEFAULT NULL,
+                    Sub_Id INT NULL DEFAULT NULL
                 );
             """)
 

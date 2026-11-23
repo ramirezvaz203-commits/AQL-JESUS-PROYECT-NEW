@@ -18,6 +18,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
 from main.models import ModuloPermisos, PerfilUsuario
+from nidec_aql_web.timezone_utils import convertir_a_hora_local
 
 
 # -----------------------------------------------------------------------------
@@ -497,6 +498,11 @@ def gestion_cuentas_view(request):
         logs_paginados = log_paginator.page(1)
     except EmptyPage:
         logs_paginados = log_paginator.page(log_paginator.num_pages)
+
+    # Convertir action_time (almacenado en UTC) a hora local de planta (America/Monterrey)
+    for log_entry in logs_paginados.object_list:
+        if log_entry.action_time:
+            log_entry.action_time = convertir_a_hora_local(log_entry.action_time)
 
     try:
         log_page_range = log_paginator.get_elided_page_range(

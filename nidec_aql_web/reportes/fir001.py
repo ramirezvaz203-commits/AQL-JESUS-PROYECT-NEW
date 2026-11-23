@@ -8,7 +8,6 @@ Utilidades para el formato FIR-001 ("RECHAZADO NO USAR"):
 import io
 import json
 import re
-from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from urllib.parse import quote, urlencode
 
@@ -18,7 +17,6 @@ from django.core.validators import validate_email
 
 import openpyxl
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
-from openpyxl.utils import get_column_letter
 
 
 def obtener_dominios_correo_permitidos():

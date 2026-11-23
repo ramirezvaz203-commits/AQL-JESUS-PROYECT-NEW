@@ -284,4 +284,30 @@ class SecurityAndRBACTestCase(TestCase):
         self.assertIn('page-btn active', content_p2)
         self.assertIn('registro-auditoria', content_p2)
 
+    def test_12_auditoria_convierte_action_time_utc_a_hora_local_monterrey(self):
+        """Verifica que la bitácora convierta action_time (UTC) a hora local America/Monterrey (-06:00)."""
+        from datetime import datetime, timezone as dt_timezone
+        from django.contrib.contenttypes.models import ContentType
+
+        ct = ContentType.objects.get_for_model(User)
+        log = LogEntry.objects.create(
+            user=self.admin,
+            content_type=ct,
+            object_id=str(self.admin.id),
+            object_repr='ADMIN01',
+            action_flag=2,
+            change_message='Prueba de zona horaria local'
+        )
+        LogEntry.objects.filter(pk=log.pk).update(
+            action_time=datetime(2026, 11, 23, 18, 15, 30, tzinfo=dt_timezone.utc)
+        )
+
+        request = self.rf.get(reverse('main:gestion_cuentas'))
+        request = self._prepare_request(request, user=self.admin)
+        resp = gestion_cuentas_view(request)
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode('utf-8')
+        self.assertIn('23/11/2026 12:15:30', html)
+        self.assertNotIn('23/11/2026 18:15:30', html)
+
 

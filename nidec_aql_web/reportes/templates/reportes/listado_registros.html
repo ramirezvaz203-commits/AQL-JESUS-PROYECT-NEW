@@ -22,7 +22,7 @@
         }
         @media (min-width: 1350px) {
             .filter-grid-avanzado {
-                grid-template-columns: repeat(5, 1fr) !important;
+                grid-template-columns: repeat(6, 1fr) !important;
             }
         }
     </style>
@@ -219,6 +219,22 @@
                         <label for="filtroFechaHasta">Fecha Hasta:</label>
                         <input type="date" id="filtroFechaHasta" name="fecha_hasta" value="{{ f_fecha_hasta }}" class="filter-control">
                     </div>
+
+                    <!-- 11. Planta -->
+                    <div class="filter-group">
+                        <label for="filtroPlanta">Planta:</label>
+                        <select id="filtroPlanta" name="planta" class="filter-control select-filtro">
+                            <option value="">-- Todas las Plantas --</option>
+                            <option value="10" {% if f_planta == '10' %}selected{% endif %}>10 - Planta Reynosa</option>
+                            <option value="20" {% if f_planta == '20' %}selected{% endif %}>20 - Embraco Monterrey</option>
+                        </select>
+                    </div>
+
+                    <!-- 12. Sub-ID -->
+                    <div class="filter-group">
+                        <label for="filtroSubId">Sub-ID:</label>
+                        <input type="text" id="filtroSubId" name="sub_id" value="{{ f_sub_id }}" class="filter-control" placeholder="Buscar sub-id..." maxlength="6">
+                    </div>
                 </div>
 
                 <!-- Botonera de Acciones de Filtrado y Exportación -->
@@ -411,12 +427,14 @@
                     <thead>
                         <tr>
                             <th style="width: 60px;">ID</th>
+                            <th style="width: 100px; text-align: center;">SUB-ID</th>
                             <th style="min-width: 120px;">FECHA / HORA</th>
                             <th style="min-width: 145px;">LOTE</th>
                             <th style="min-width: 140px;">NUM. PARTE</th>
                             <th style="min-width: 150px;">PROVEEDOR</th>
-                            <th style="min-width: 125px; text-align: center;">PACKING SLIP</th>
+                            <th style="min-width: 120px; text-align: center;">PACKING SLIP</th>
                             <th style="min-width: 120px; text-align: center;">BILL OF LADING</th>
+                            <th style="min-width: 130px; text-align: center;">PLANTA</th>
                             <th style="min-width: 110px;">AUDITOR</th>
                             <th style="min-width: 150px;">NOMBRE</th>
                             <th style="min-width: 120px; text-align: center;">ESTADO</th>
@@ -443,6 +461,9 @@
                             data-muestra="{{ fila.muestra_medible|default:fila.muestra_visual|default:'' }}"
                             title="Clic para seleccionar y habilitar Ver detalles">
                             <td class="td-id">#{{ fila.id_registro }}</td>
+                            <td class="td-subid" style="text-align: center;">
+                                <span style="display: inline-block; padding: 3px 9px; border-radius: 6px; background: #f1f5f9; color: #0f172a; font-weight: 800; font-family: monospace; font-size: 13.5px;">{{ fila.sub_id|default:"---" }}</span>
+                            </td>
                             <td>
                                 <div style="font-weight: 800; color: #000000;">{{ fila.fecha|date:"d/m/Y"|default:fila.fecha }}</div>
                                 <div style="font-size: 14px; font-weight: 700; color: #000000;">{{ fila.hora_inspeccion|time:"H:i"|default:fila.hora_inspeccion }}</div>
@@ -482,6 +503,13 @@
                             </td>
                             <td class="td-bol" style="text-align: center; font-weight: 800; color: #000000;">
                                 {{ fila.bill_of_lading|default:"---" }}
+                            </td>
+                            <td class="td-planta" style="text-align: center; font-weight: 800;">
+                                {% if fila.planta_codigo == 20 %}
+                                    <span style="display: inline-block; padding: 3px 10px; border-radius: 9999px; background: #e0f2fe; color: #0369a1; font-size: 12.5px;">20 - Embraco Mty</span>
+                                {% else %}
+                                    <span style="display: inline-block; padding: 3px 10px; border-radius: 9999px; background: #dcfce7; color: #166534; font-size: 12.5px;">10 - Reynosa</span>
+                                {% endif %}
                             </td>
                             <td>{{ fila.inspector|default:"N/A" }}</td>
                             <td>{{ fila.nombre_auditor|default:"---" }}</td>
@@ -614,7 +642,7 @@
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="15" class="td-empty-state">
+                            <td colspan="17" class="td-empty-state">
                                 <div class="empty-icon">🔍</div>
                                 <div class="empty-title">No se encontraron registros de inspección</div>
                                 <div class="empty-subtitle">Intente ajustar los filtros de búsqueda o presione "Limpiar".</div>

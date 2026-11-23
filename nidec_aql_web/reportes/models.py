@@ -9,9 +9,15 @@ y autorizaciones de ajuste de dictamen.
 =============================================================================
 """
 
+import random
 import re
 from django.db import models, transaction
 from django.db.models import Max
+
+
+def generar_sub_id():
+    """Genera un identificador aleatorio de 6 dígitos (100000-999999) para cada inspección."""
+    return random.randint(100000, 999999)
 
 
 class RegistroInspeccion(models.Model):
@@ -41,12 +47,19 @@ class RegistroInspeccion(models.Model):
     ppms_medibles = models.CharField(max_length=50, db_column='PPMS_Medibles', null=True, blank=True)
     ppms_totales = models.CharField(max_length=50, db_column='PPMS_Totales', null=True, blank=True)
     fecha_manufactura = models.DateTimeField(db_column='fecha_manufactura', null=True, blank=True)
+    planta = models.IntegerField(db_column='Planta', null=True, blank=True)
+    sub_id = models.IntegerField(db_column='Sub_Id', null=True, blank=True, default=generar_sub_id)
 
     class Meta:
         managed = False
         db_table = 'tblrec_registros'
         verbose_name = 'Registro de Inspección'
         verbose_name_plural = 'Registros de Inspección'
+
+    def save(self, *args, **kwargs):
+        if not self.sub_id:
+            self.sub_id = generar_sub_id()
+        super().save(*args, **kwargs)
 
     @property
     def descripcion_legible(self):

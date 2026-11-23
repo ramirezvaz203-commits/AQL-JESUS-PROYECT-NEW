@@ -48,8 +48,8 @@ def dibujar_texto_extendido(im, xy, text, font, escala_x=1.25, fill=0, anchor='m
     """
     dummy = ImageDraw.Draw(Image.new('L', (1, 1), 255))
     bbox = dummy.textbbox((0, 0), text, font=font)
-    w = bbox[2] - bbox[0]
-    h = bbox[3] - bbox[1]
+    w = max(1, bbox[2] - bbox[0])
+    h = max(1, bbox[3] - bbox[1])
 
     txt_im = Image.new('L', (w, h), 255)
     d_txt = ImageDraw.Draw(txt_im)
@@ -183,8 +183,7 @@ def enviar_etiqueta_zebra(ip, zpl_codigo, puerto=9100):
     except ConnectionRefusedError:
         return False, "Conexión rechazada por la impresora. Verifique la conexión de red."
     except Exception as e:
-        import logging
-        logging.getLogger(__name__).error(f"Error al conectar con la impresora: {e}")
+        logger.error(f"Error al conectar con la impresora: {e}")
         return False, "Error al conectar con la impresora. Verifique que esté encendida y conectada a la red."
 
 
@@ -215,8 +214,6 @@ def imprimir_etiqueta_ajax(request):
 
     ahora = datetime.now()
     fecha_formateada = f"{ahora.month}/{ahora.day}/{ahora.year}"
-    prov_text = f"{fecha_formateada} / {lote}"
-    ancho_sub_prov = max(250, int(len(prov_text) * 14.2) + 8)
 
     # Generar etiquetas individuales con conteo "n  de n"
     zpl_etiquetas = []
@@ -279,6 +276,8 @@ def imprimir_etiqueta_ajax(request):
             except Exception as e:
                 # Fallback nativo ZPL en caso de excepción en renderizado gráfico
                 logger.warning(f"Fallback a ZPL nativo para etiqueta: {e}")
+                prov_text = f"{fecha_formateada} / {lote}"
+                ancho_sub_prov = max(250, int(len(prov_text) * 14.2) + 8)
                 zpl_individual = f"""^XA
 ^PW900
 ^LL592

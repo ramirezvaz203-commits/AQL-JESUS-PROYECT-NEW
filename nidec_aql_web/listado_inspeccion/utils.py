@@ -235,3 +235,19 @@ def calcular_metricas_rechazo(malos_medibles, muestra_medible, malos_visuales, m
         'muestra_medible': med_mue,
         'muestra_visual': vis_mue,
     }
+
+
+def obtener_planta_usuario(user):
+    """
+    Retorna el código numérico de la planta asignada al usuario autenticado
+    (10 = Reynosa, 20 = Embraco Monterrey). Si el usuario no tiene perfil
+    configurado o tiene un valor distinto, retorna 10 por defecto.
+    """
+    if user and getattr(user, 'is_authenticated', False):
+        try:
+            perfil = user.perfil
+        except Exception:
+            perfil = None
+        if perfil and getattr(perfil, 'planta', None) in (10, 20):
+            return perfil.planta
+    return 10

@@ -13,6 +13,7 @@ from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
 from main.decorators import permiso_modulo_requerido
 from listado_inspeccion.models import MaterialInspec, ColaInspeccion
+from listado_inspeccion.utils import obtener_planta_usuario
 
 
 @login_required(login_url='main:login')
@@ -20,9 +21,12 @@ from listado_inspeccion.models import MaterialInspec, ColaInspeccion
 def prioridades_asignadas_view(request):
     """
     Renderiza la cola de inspección y prioridades asignadas.
-    Consulta directamente la Base de Datos (ColaInspeccion) para que sea 100%
-    independiente de la sesión y visible para cualquier usuario autenticado.
+    Consulta directamente la Base de Datos (ColaInspeccion) filtrando por la
+    planta asignada al usuario (10 = Reynosa, 20 = Embraco Monterrey) para que
+    sea 100% independiente de la sesión y visible para cualquier terminal de esa planta.
     """
+    planta_usuario = obtener_planta_usuario(request.user)
+
     # 1. Consultar ítems activos en la cola desde la Base de Datos compartida
     items_cola = ColaInspeccion.objects.filter(
         estado__in=['PENDIENTE', 'EN_PROCESO']
@@ -34,9 +38,15 @@ def prioridades_asignadas_view(request):
 
     for item in items_cola:
         original = item.material
+        if not original and item.material_id_orig:
+            original = MaterialInspec.objects.filter(pk=item.material_id_orig).first()
+
         id_principal = original.id if original else item.material_id_orig
 
         if not id_principal:
+            continue
+
+        if original and original.tipo is not None and original.tipo != planta_usuario:
             continue
 
         ids_procesados.add(str(id_principal))
@@ -65,7 +75,7 @@ def prioridades_asignadas_view(request):
     for id_sesion, datos_sesion in items_sesion.items():
         if str(id_sesion) in ids_procesados or not str(id_sesion).isdigit():
             continue
-        original = MaterialInspec.objects.filter(pk=int(id_sesion), tipo=10).first()
+        original = MaterialInspec.objects.filter(pk=int(id_sesion), tipo=planta_usuario).first()
         if original:
             evaluadas_sesion = inspecciones_proceso.get(str(original.id), {}).get('caracteristicas_evaluadas', []) or []
             inspecciones_pendientes.append({

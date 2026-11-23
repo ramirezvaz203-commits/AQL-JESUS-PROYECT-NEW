@@ -12,9 +12,13 @@ Controla el flujo integral de la estación de auditoría física:
 """
 
 import json
+import logging
 import os
+import random
 import uuid
 from datetime import datetime
+
+logger = logging.getLogger(__name__)
 
 from django.conf import settings
 from django.contrib import messages
@@ -29,6 +33,7 @@ from django.urls import reverse
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 
 from django.db.models import Q
+from nidec_aql_web.timezone_utils import ahora_local
 from listado_inspeccion.models import (
     MaterialInspec,
     ColaInspeccion,
@@ -40,6 +45,7 @@ from listado_inspeccion.utils import (
     obtener_muestra_aql,
     buscar_archivo_dibujo,
     calcular_metricas_rechazo,
+    obtener_planta_usuario,
 )
 from reportes.models import RegistroInspeccion, DetalleInspeccion
 
@@ -296,15 +302,30 @@ def inspeccion_view(request, id_principal):
     lote_rechazado_previo = None
     total_rechazos_pendientes = 1 if tiene_rechazo_previo else 0
 
-    # 8. Preparar contexto para la plantilla
+    # 8. Preparar contexto para la plantilla (incluye Sub-ID de 6 dígitos trazable de extremo a extremo)
+    sub_id_actual = item_cola.id_subitem if (item_cola and item_cola.id_subitem) else None
+    if not sub_id_actual:
+        sub_id_ses = request.session.get('items_auditados', {}).get(str(id_principal), {}).get('IdSubItem')
+        try:
+            sub_id_actual = int(sub_id_ses) if sub_id_ses else None
+        except (ValueError, TypeError):
+            sub_id_actual = None
+    # Si el lote ingresó sin Sub-ID previo o fuera de rango, generar uno aleatorio de 6 dígitos y persistirlo
+    if not sub_id_actual or not (100000 <= int(sub_id_actual) <= 999999):
+        sub_id_actual = random.randint(100000, 999999)
+        if item_cola:
+            item_cola.id_subitem = sub_id_actual
+            item_cola.save(update_fields=['id_subitem'])
+
     context = {
         'id_principal': id_principal,
+        'sub_id': sub_id_actual,
         'auditor': _obtener_nombre_auditor_responsable(request.user),
         'num_parte': num_parte,
         'componente': componente,
         'descripcion': componente,
         'cantidad_lote': cantidad_lote_confirmada,
-        'fecha_inspeccion': datetime.now().strftime("%m/%d/%Y"),
+        'fecha_inspeccion': ahora_local().strftime("%m/%d/%Y"),
         'proveedor': partprov.proveedor if partprov else 'Proveedor no identificado',
         'proveedor_original': proveedor_actual,
         'proveedor_identificado': proveedor_identificado,
@@ -993,19 +1014,39 @@ def guardar_cierre_lote_ajax(request):
     else:
         ppm_med = '0.00 PPM'
         ppm_tot = '0.00 PPM'
-    f_manuf = getattr(registro_base, 'DateT', None) or getattr(registro_base, 'Fecha', None) or datetime.now()
+    # Garantizar fecha de manufactura timezone-aware para evitar RuntimeWarning con USE_TZ=True
+    f_manuf = getattr(registro_base, 'DateT', None) or getattr(registro_base, 'Fecha', None) or timezone.now()
+    if isinstance(f_manuf, datetime) and timezone.is_naive(f_manuf):
+        f_manuf = timezone.make_aware(f_manuf)
 
     # Sanitizar número de lote preservando caracteres alfanuméricos completos
     lote_capturado = (str(lote).strip() if lote is not None else '')
     if not lote_capturado and item_cola and item_cola.lote_capturado:
         lote_capturado = str(item_cola.lote_capturado).strip()
     lote_final = (lote_capturado[:100] if lote_capturado else '0')
+    # Heredar planta del lote en MaterialInspec (10/20) o del perfil del usuario como respaldo
+    planta_lote = (
+        registro_base.tipo
+        if (registro_base and getattr(registro_base, 'tipo', None) in (10, 20))
+        else obtener_planta_usuario(user)
+    )
+    # Conservar el Sub-ID de 6 dígitos de ColaInspeccion/sesión o generar uno nuevo al cerrar
+    sub_id_raw = item_cola.id_subitem if (item_cola and item_cola.id_subitem) else None
+    if not sub_id_raw and session and hasattr(session, 'get'):
+        sub_id_raw = session.get('items_auditados', {}).get(str_id, {}).get('IdSubItem')
+    try:
+        sub_id_final = int(sub_id_raw) if sub_id_raw is not None else None
+    except (ValueError, TypeError):
+        sub_id_final = None
+    if not sub_id_final or not (100000 <= sub_id_final <= 999999):
+        sub_id_final = random.randint(100000, 999999)
 
     # Insertar en tblrec_registros con campos numéricos sanitizados e información acumulada completa
     try:
+        momento_cierre = ahora_local()
         nuevo_registro = RegistroInspeccion.objects.create(
-            fecha=datetime.now().strftime('%Y-%m-%d'),
-            hora_inspeccion=datetime.now().strftime('%H:%M:%S'),
+            fecha=momento_cierre.strftime('%Y-%m-%d'),
+            hora_inspeccion=momento_cierre.strftime('%H:%M:%S'),
             fecha_manufactura=f_manuf,
             num_or=parse_int_or_none(num_or),
             num_desviacion=parse_int_or_none(num_desviacion),
@@ -1025,6 +1066,8 @@ def guardar_cierre_lote_ajax(request):
             muestra_visual=m_vis,
             ppms_medibles=ppm_med[:50],
             ppms_totales=ppm_tot[:50],
+            planta=planta_lote,
+            sub_id=sub_id_final,
         )
 
         # Persistir lecturas por característica en tblrec_inspecciones
@@ -1121,6 +1164,8 @@ def obtener_siguiente_lote_cola(request, excluir_id=None):
     2. Orden FIFO por DateT (fecha de recepción).
     Si ya no hay más lotes pendientes, retorna hay_siguiente=False y la URL de prioridades.
     """
+    planta_usuario = obtener_planta_usuario(getattr(request, 'user', None))
+
     qs_cola = ColaInspeccion.objects.filter(
         estado__in=['PENDIENTE', 'EN_PROCESO']
     ).select_related('material')
@@ -1139,6 +1184,8 @@ def obtener_siguiente_lote_cola(request, excluir_id=None):
             orig = MaterialInspec.objects.filter(pk=id_cand).first()
             if not orig:
                 continue
+        if orig.tipo is not None and orig.tipo != planta_usuario:
+            continue
         ids_vistos.add(str(id_cand))
         candidatos.append({
             'id_principal': id_cand,
@@ -1155,7 +1202,7 @@ def obtener_siguiente_lote_cola(request, excluir_id=None):
         for id_ses, datos_ses in items_sesion.items():
             if str(id_ses) in ids_vistos or not str(id_ses).isdigit():
                 continue
-            orig = MaterialInspec.objects.filter(pk=int(id_ses), tipo=10).first()
+            orig = MaterialInspec.objects.filter(pk=int(id_ses), tipo=planta_usuario).first()
             if orig:
                 ids_vistos.add(str(id_ses))
                 candidatos.append({
@@ -1317,8 +1364,13 @@ def ver_dibujo_pdf_view(request):
     ruta_absoluta = os.path.abspath(os.path.join(ruta_dibujos, rel_archivo))
     ruta_base_abs = os.path.abspath(ruta_dibujos)
 
-    # Protección contra Directory Traversal
-    if not ruta_absoluta.startswith(ruta_base_abs) or not os.path.exists(ruta_absoluta):
+    # Protección estricta contra Directory Traversal usando commonpath
+    try:
+        dentro_de_ruta = os.path.commonpath([ruta_base_abs, ruta_absoluta]) == ruta_base_abs
+    except ValueError:
+        dentro_de_ruta = False
+
+    if not dentro_de_ruta or not os.path.isfile(ruta_absoluta):
         raise Http404("Archivo de dibujo no encontrado")
 
     try:
@@ -1526,8 +1578,7 @@ def aprobar_skiplot_lote_ajax(request):
             uom_str=uom
         )
     except Exception as e:
-        import traceback
-        traceback.print_exc()
+        logger.exception("Error al registrar salteo Skip-Lot en base de datos")
         return JsonResponse({
             'status': 'error',
             'message': f'Error al registrar en base de datos: {str(e)}'
