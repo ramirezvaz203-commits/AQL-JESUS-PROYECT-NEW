@@ -4,28 +4,27 @@
 # Instalación: pip install -r requirements.txt
 # =============================================================================
 
-# --- Framework Web Core (Django 4.2 LTS) ---
-Django>=4.2.0,<5.0.0
-asgiref>=3.8.0
-sqlparse>=0.5.0
-typing_extensions>=4.10.0
+# --- Framework Web Core (Django 6.1) ---
+Django==6.1.1
+asgiref==3.12.1
+sqlparse==0.6.0
 
-# --- Conectores y Motores de Base de Datos (MySQL / SQL Server) ---
-mysqlclient>=2.2.0
-pyodbc>=5.0.0
-mssql-django>=1.8.0
+# --- Conectores y Motores de Base de Datos (MySQL / MariaDB / SQL Server) ---
+mysqlclient==2.3.0
+pyodbc==5.3.0
+mssql-django==1.8.0
 
-# --- Procesamiento, Análisis y Exportación de Archivos (Excel / Word / XML) ---
-pandas>=2.2.0
-numpy>=2.0.0
-openpyxl>=3.1.0
-xlrd>=2.0.0
-et-xmlfile>=1.1.0
-lxml>=5.0.0
-python-docx>=1.1.0
+# --- Procesamiento, Análisis y Exportación de Archivos (Excel) ---
+pandas==3.0.6
+numpy==2.5.3
+openpyxl==3.1.5
+et_xmlfile==2.0.0
+
+# --- Generación Gráfica de Etiquetas Zebra (ZPL / FIR-004) ---
+pillow==13.0.0
 
 # --- Fechas, Zonas Horarias y Utilidades del Sistema ---
-python-dateutil>=2.9.0
-pytz>=2024.1
-tzdata>=2024.1
-six>=1.16.0
+python-dateutil==2.9.0.post0
+pytz==2026.3.post1
+tzdata==2026.3
+six==1.17.0
