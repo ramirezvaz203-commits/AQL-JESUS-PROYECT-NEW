@@ -31,6 +31,7 @@ from main.decorators import permiso_modulo_requerido
 from recepcion.models import HistRecibos
 from listado_inspeccion.models import MaterialInspec, ColaInspeccion
 from reportes.models import RegistroInspeccion
+from nidec_aql_web.timezone_utils import ahora_local
 
 
 # -----------------------------------------------------------------------------
@@ -842,7 +843,7 @@ def exportar_excel_recepcion_view(request):
     ws["A1"].alignment = align_left
 
     ws.merge_cells("A2:L2")
-    fecha_reporte = datetime.now().strftime("%d/%m/%Y %H:%M")
+    fecha_reporte = ahora_local().strftime("%d/%m/%Y %H:%M")
     usuario_rep = getattr(request.user, 'username', 'Almacén de Calidad')
     ws["A2"] = f"Reporte de Lotes en Recepción | Generado el {fecha_reporte} por {usuario_rep} | Total registros: {len(decorados)}"
     ws["A2"].font = font_subtitulo
@@ -942,7 +943,7 @@ def exportar_excel_recepcion_view(request):
                 max_len = len(v)
         ws.column_dimensions[col_letter].width = max(max_len + 3, 11)
 
-    nombre_archivo = f"Recepcion_Materiales_Nidec_{datetime.now().strftime('%Y%m%d_%H%M')}.xlsx"
+    nombre_archivo = f"Recepcion_Materiales_Nidec_{ahora_local().strftime('%Y%m%d_%H%M')}.xlsx"
     response = HttpResponse(
         content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     )

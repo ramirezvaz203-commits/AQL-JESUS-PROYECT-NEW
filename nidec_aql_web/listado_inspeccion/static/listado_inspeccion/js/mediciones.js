@@ -4,10 +4,10 @@
  * NIDEC MOTORES REYNOSA - SISTEMA DE CALIDAD AQL C=0
  * =============================================================================
  * Gestiona la captura pieza por pieza de características dimensionales
- * (Medibles), validando en cliente y servidor los límites de tolerancia
- * (mínimo y máximo), aplicando un candado preventivo anti-error de captura
- * antes de rechazar una lectura y sincronizando los contadores de la estación
- * principal (`window.parent.actualizarContadores`).
+ * (Medibles), enviando cada lectura directamente al servidor para validar los
+ * límites de tolerancia (mínimo y máximo), sincronizando los contadores de la
+ * estación principal (`window.parent.actualizarContadores`) y registrando cada
+ * pieza en la tabla en vivo con acción de corrección sin interrumpir el flujo.
  * =============================================================================
  */
 
@@ -43,35 +43,15 @@ document.addEventListener('DOMContentLoaded', function () {
     let conteo = conteoPrevio;
 
     /**
-     * Evalúa la lectura dimensional ingresada contra las cotas mínima y máxima,
-     * solicita confirmación en caso de estar fuera de especificación y envía
-     * el resultado al backend (`evaluar_medicion_ajax`).
+     * Envía la lectura dimensional ingresada al backend (`evaluar_medicion_ajax`)
+     * para validar contra las cotas mínima y máxima y registrarla en la tabla
+     * en vivo sin interrumpir el flujo con alertas nativas.
      */
     function procesarLectura() {
         const lectura = parseFloat(inputLectura.value);
         if (isNaN(lectura)) {
             alert("Ingrese un valor numérico.");
             return;
-        }
-
-        let esMalo = false;
-        if (!isNaN(minVal) && lectura < (minVal - 1e-9)) esMalo = true;
-        if (!isNaN(maxVal) && lectura > (maxVal + 1e-9)) esMalo = true;
-
-        // Candado preventivo anti-error de dedo cuando la lectura cae fuera de tolerancia
-        if (esMalo) {
-            const confirmacion = confirm(
-                `⚠️ ADVERTENCIA: La lectura ${lectura} está fuera de la conformidad.\n\n` +
-                `¿Confirmas esta medida?\n\n` +
-                `- Clic en Aceptar para registrar el defecto y rechazar el lote.\n` +
-                `- Clic en Cancelar para borrar y volver a medir.`
-            );
-
-            if (!confirmacion) {
-                inputLectura.value = '';
-                inputLectura.focus();
-                return;
-            }
         }
 
         btnContinuar.disabled = true; // Bloquea el botón para evitar doble envío
@@ -96,10 +76,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 btnContinuar.disabled = false;
 
                 if (data.status === 'success') {
-                    if (data.resultado === 'rechazada') {
-                        alert("Lectura rechazada: Fuera de tolerancia.");
-                    }
-
                     if (window.parent) {
                         if (typeof window.parent.actualizarContadores === 'function') {
                             window.parent.actualizarContadores(data.malos_medibles, data.malos_visuales);

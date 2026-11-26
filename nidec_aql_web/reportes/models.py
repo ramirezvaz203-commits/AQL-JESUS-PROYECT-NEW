@@ -145,50 +145,6 @@ class FolioFir001(models.Model):
         return f"FIR-001 Folio #{self.folio}"
 
 
-def obtener_o_previsualizar_folio_fir001(id_registro=None):
-    """
-    Si el registro ya tiene un folio FIR-001 asignado, retorna `(folio, True)`.
-    En caso contrario, previsualiza el siguiente folio consecutivo `(max_actual + 1, False)`
-    tomando como base `FolioFir001.FOLIO_BASE_HISTORICO` (15474).
-    """
-    if id_registro is not None:
-        existente = FolioFir001.objects.filter(id_registro=id_registro).first()
-        if existente:
-            return existente.folio, True
-
-    max_folio = FolioFir001.objects.aggregate(max_f=Max('folio')).get('max_f') or 0
-    siguiente = max(FolioFir001.FOLIO_BASE_HISTORICO, max_folio) + 1
-    return siguiente, False
-
-
-def asignar_folio_consecutivo_fir001(id_registro=None, num_parte='', lote='', usuario=''):
-    """
-    Asigna y persiste de forma atómica el folio consecutivo FIR-001 para un registro.
-    Si `id_registro` ya cuenta con un folio asignado, lo reutiliza sin incrementar.
-    """
-    with transaction.atomic():
-        if id_registro is not None:
-            existente = FolioFir001.objects.select_for_update().filter(id_registro=id_registro).first()
-            if existente:
-                return existente.folio
-
-        max_folio = (
-            FolioFir001.objects.select_for_update()
-            .aggregate(max_f=Max('folio'))
-            .get('max_f')
-            or 0
-        )
-        nuevo_folio = max(FolioFir001.FOLIO_BASE_HISTORICO, max_folio) + 1
-        FolioFir001.objects.create(
-            folio=nuevo_folio,
-            id_registro=id_registro,
-            num_parte=str(num_parte or '')[:255],
-            lote=str(lote or '')[:100],
-            creado_por=str(usuario or '')[:150],
-        )
-        return nuevo_folio
-
-
 class FolioDuplicadoError(Exception):
     """Excepción lanzada cuando se intenta registrar un folio ya existente."""
     def __init__(self, message, siguiente_disponible=None):

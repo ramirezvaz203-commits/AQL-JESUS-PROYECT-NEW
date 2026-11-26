@@ -452,15 +452,11 @@ document.addEventListener('DOMContentLoaded', function () {
     window.actualizarContadores = function (malosMedibles, malosVisuales) {
         if (spanMedibles) {
             spanMedibles.textContent = malosMedibles;
-            if (parseInt(malosMedibles, 10) > 0) {
-                spanMedibles.style.color = '#dc2626';
-            }
+            spanMedibles.style.color = parseInt(malosMedibles, 10) > 0 ? '#dc2626' : '';
         }
         if (spanVisuales) {
             spanVisuales.textContent = malosVisuales;
-            if (parseInt(malosVisuales, 10) > 0) {
-                spanVisuales.style.color = '#dc2626';
-            }
+            spanVisuales.style.color = parseInt(malosVisuales, 10) > 0 ? '#dc2626' : '';
         }
     };
 
@@ -959,14 +955,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 // Actualizar estado visual de la característica (línea lateral roja vs verde y badge)
                 actualizarEstadoRechazoCaracteristica(lecturaObjetivoCorregir.caractId);
 
-                const piezaNumCorregida = lecturaObjetivoCorregir.piezaNum;
                 cerrarModalCorregir();
-
-                if (data.descontado) {
-                    alert(`✔ Corrección aplicada: Pieza #${piezaNumCorregida} ahora está ACEPTADA.\nEl defecto ha sido descontado de los contadores.`);
-                } else if (data.resultado === 'rechazada') {
-                    alert(`⚠️ Advertencia: El nuevo valor (${data.nuevo_valor}) sigue fuera de límites. La pieza continúa RECHAZADA.`);
-                }
             } else {
                 if (alertaErrorCorregir) {
                     alertaErrorCorregir.textContent = data.message || 'Error al aplicar corrección.';

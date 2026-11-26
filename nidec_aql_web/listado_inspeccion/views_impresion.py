@@ -14,6 +14,8 @@ from datetime import datetime
 from django.conf import settings
 from django.http import JsonResponse
 
+from nidec_aql_web.timezone_utils import ahora_local
+
 try:
     from PIL import Image, ImageDraw, ImageFont
     HAS_PIL = True
@@ -212,7 +214,8 @@ def imprimir_etiqueta_ajax(request):
     puerto_impresora = getattr(settings, 'PUERTO_IMPRESORA_ZEBRA', 9100)
     tamano_etiqueta = getattr(settings, 'TAMANO_ETIQUETA_ZEBRA', '76x50')
 
-    ahora = datetime.now()
+    # Utilizar hora local de planta (America/Monterrey) para la fecha impresa en la etiqueta
+    ahora = ahora_local()
     fecha_formateada = f"{ahora.month}/{ahora.day}/{ahora.year}"
 
     # Generar etiquetas individuales con conteo "n  de n"

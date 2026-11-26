@@ -244,21 +244,6 @@ def procesar_resultado_inspeccion(
     }
 
 
-def parse_lote_int(val) -> int:
-    """
-    Convierte una cadena de lote al valor numérico seguro para int(11).
-    """
-    if val is None:
-        return 0
-    digits = ''.join(c for c in str(val).strip() if c.isdigit())
-    if digits:
-        try:
-            return int(digits[:9])
-        except (ValueError, TypeError):
-            return 0
-    return 0
-
-
 # =============================================================================
 # FUNCIÓN 3: APROBACIÓN DIRECTA AUTOMÁTICA POR SALTEO DE LOTE (SKIP-LOT)
 # =============================================================================

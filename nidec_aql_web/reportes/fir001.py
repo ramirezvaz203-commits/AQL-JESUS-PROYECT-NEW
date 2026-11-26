@@ -495,12 +495,6 @@ def generar_workbook_fir001(datos):
     return wb
 
 
-def workbook_to_bytes(wb):
-    """Serializa un Workbook de openpyxl en bytes listos para descarga o adjunto."""
-    buffer = io.BytesIO()
-    wb.save(buffer)
-    return buffer.getvalue()
-
 def construir_urls_redaccion_correo(destinatarios, asunto, cuerpo='', authuser=''):
     """
     Construye las URLs nativas para abrir la ventana de redacción de correo

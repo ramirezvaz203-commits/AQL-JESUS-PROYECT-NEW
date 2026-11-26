@@ -12,7 +12,8 @@ El sistema está diseñado bajo una arquitectura modular desacoplada en **6 apli
 nidec_aql_web/
 │
 ├── nidec_aql_web/                  # Configuración central del proyecto
-│   ├── settings.py                 # Ajustes globales, BD MySQL, sesiones de 8h y servicios externos
+│   ├── settings.py                 # Ajustes globales, BD MySQL, sesiones de 8h, LOCAL_TIME_ZONE y servicios
+│   ├── timezone_utils.py           # Conversión segura UTC -> hora local operativa (America/Monterrey)
 │   ├── urls.py                     # Enrutador raíz del sistema y redirección de favicon
 │   ├── wsgi.py / asgi.py           # Puntos de entrada para despliegue en servidores web
 │   └── __init__.py
@@ -94,8 +95,8 @@ nidec_aql_web/
          │            └──> Fase CALIFICANDO / INTERRUMPIDO / Auditoría Sorpresa: Pasa a [4]
          ▼
 [4. Inspección AQL]   Muestreo dinámico C=0 (obtener_muestra_aql):
-         │            ├──> Medición dimensional con cálculo de límites LIE/LSE e instrumento asignado
-         │            ├──> Evaluación de atributos visuales y consulta de plano PDF en red UNC
+         │            ├──> Captura directa dimensional/visual sin alertas bloqueantes y corrección en tabla en vivo
+         │            ├──> Validación de límites LIE/LSE, instrumento asignado y consulta de plano PDF en red UNC
          │            └──> Cálculo automático de PPMs (Medibles, Visuales y Totales)
          ▼
 [5. Dictamen y Zebra] ACEPTADO / RECHAZADO (con captura de OR, Desviación o SCAR)

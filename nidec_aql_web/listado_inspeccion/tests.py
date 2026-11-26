@@ -825,3 +825,35 @@ class ListadoInspeccionTestCase(TestCase):
         self.assertEqual(res['ppm_visual'], 50000.0)
         self.assertEqual(res['ppm_total'], 48387.1)
         self.assertEqual(res['total_defectos'], 3)
+
+    def test_16_evaluar_medicion_protege_nan_y_limites_nulos(self):
+        """Verifica que valores no finitos (NaN/Inf) o características sin límites no provoquen excepciones."""
+        np_obj, _ = tblrec_catalogonp.objects.get_or_create(
+            num_parte='PARTE-REY-NORM-1',
+            defaults={'descripcion': 'COMPONENTE EDGE'}
+        )
+        carac_sin_limites = tblrec_caracteristicas.objects.create(
+            num_parte=np_obj,
+            caracteristica='SIN_VALOR_NUM',
+            categoria='MEDIBLE',
+            met_inspeccion='VERNIER'
+        )
+        ColaInspeccion.objects.create(
+            material_id_orig=self.mat_reynosa_normal_viejo.id,
+            material=self.mat_reynosa_normal_viejo,
+            num_parte='PARTE-REY-NORM-1',
+            estado='EN_PROCESO'
+        )
+
+        for valor in ('NaN', 'inf', '1.0'):
+            resp = self.client.post(
+                reverse('listado_inspeccion:evaluar_medicion'),
+                {
+                    'id_principal': str(self.mat_reynosa_normal_viejo.id),
+                    'caracteristica_id': str(carac_sin_limites.id_caracteristica),
+                    'valor_capturado': valor,
+                    'pieza_num': '1',
+                }
+            )
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(resp.json()['resultado'], 'rechazada')

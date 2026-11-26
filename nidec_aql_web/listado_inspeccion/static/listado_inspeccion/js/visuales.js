@@ -4,9 +4,9 @@
  * NIDEC MOTORES REYNOSA - SISTEMA DE CALIDAD AQL C=0
  * =============================================================================
  * Gestiona la evaluación por atributos (pasa / no pasa) pieza por pieza para
- * características visuales, solicitando confirmación explícita ante piezas
- * defectuosas (NO-GO) y sincronizando los contadores de defectos con la
- * estación principal (`window.parent.actualizarContadores`).
+ * características visuales, registrando cada lectura directamente en la tabla
+ * en vivo con acción de corrección y sincronizando los contadores de defectos
+ * con la estación principal (`window.parent.actualizarContadores`).
  * =============================================================================
  */
 
@@ -39,18 +39,6 @@ document.addEventListener('DOMContentLoaded', function () {
      * @param {boolean} esConforme - true para GO (Conforme), false para NO-GO (Defecto)
      */
     function procesarPieza(esConforme) {
-        if (!esConforme) {
-            const confirmacion = confirm(
-                `⚠️ ADVERTENCIA: Está a punto de registrar un defecto visual.\n\n` +
-                `¿Confirma que la pieza es defectuosa?\n\n` +
-                `- Clic en Aceptar para registrar el defecto y rechazar el lote.\n` +
-                `- Clic en Cancelar para corregir.`
-            );
-
-            if (!confirmacion) {
-                return; // Se detiene el proceso, no se guarda nada
-            }
-        }
         document.getElementById('btn-go').disabled = true;
         document.getElementById('btn-nogo').disabled = true;
 
@@ -76,10 +64,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 document.getElementById('btn-nogo').disabled = false;
 
                 if (data.status === 'success') {
-                    if (data.resultado === 'rechazada') {
-                        alert("Característica visual rechazada (NO GO).");
-                    }
-
                     if (window.parent) {
                         if (typeof window.parent.actualizarContadores === 'function') {
                             window.parent.actualizarContadores(data.malos_medibles, data.malos_visuales);

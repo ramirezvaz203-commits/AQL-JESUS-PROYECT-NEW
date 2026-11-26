@@ -13,6 +13,7 @@ Controla el flujo integral de la estación de auditoría física:
 
 import json
 import logging
+import math
 import os
 import random
 import uuid
@@ -391,9 +392,12 @@ def evaluar_medicion_ajax(request):
             val = float(valor_capturado)
             limite_min = carac.limite_min
             limite_max = carac.limite_max
-            
+
+            # Validación preventiva: rechazar NaN/Inf o características sin límites configurados
+            if not math.isfinite(val) or limite_min is None or limite_max is None:
+                resultado = "rechazada"
             # Validación: valor dentro del rango de especificación [nominal - |menos|, nominal + |mas|]
-            if not ((limite_min - 1e-9) <= val <= (limite_max + 1e-9)):
+            elif not ((limite_min - 1e-9) <= val <= (limite_max + 1e-9)):
                 resultado = "rechazada"
         except (ValueError, TypeError):
             resultado = "rechazada"
@@ -429,19 +433,20 @@ def evaluar_medicion_ajax(request):
         'valor_capturado': str(valor_capturado).strip(),
         'resultado': resultado,
         'metodo': carac.met_inspeccion or 'General',
-        'hora': datetime.now().strftime('%H:%M:%S'),
+        'hora': ahora_local().strftime('%H:%M:%S'),
         'corregido': False
     }
     lecturas_actuales.append(lectura_nueva)
 
     if item_cola:
+        # Persistir lectura y actualizar contadores con resguardo contra nulos en ColaInspeccion
         item_cola.lecturas_detalle = lecturas_actuales
         if resultado == "rechazada":
             if es_medible:
-                item_cola.malos_medibles += 1
+                item_cola.malos_medibles = (item_cola.malos_medibles or 0) + 1
             else:
-                item_cola.malos_visuales += 1
-            item_cola.total_defectos = item_cola.malos_medibles + item_cola.malos_visuales
+                item_cola.malos_visuales = (item_cola.malos_visuales or 0) + 1
+            item_cola.total_defectos = (item_cola.malos_medibles or 0) + (item_cola.malos_visuales or 0)
         item_cola.estado = 'EN_PROCESO'
         item_cola.save()
 
@@ -506,14 +511,16 @@ def corregir_lectura_ajax(request):
     carac = get_object_or_404(tblrec_caracteristicas, pk=caracteristica_id)
     es_medible = (carac.categoria or '').strip().upper() == 'MEDIBLE'
 
-    # Evaluación del nuevo valor
+    # Evaluación del nuevo valor corrigiendo posibles errores de dedo
     nuevo_resultado = "aceptada"
     if es_medible:
         try:
             val = float(nuevo_valor)
+            if not math.isfinite(val):
+                return JsonResponse({'status': 'error', 'message': 'Debe ingresar un valor numérico válido.'}, status=400)
             limite_min = carac.limite_min
             limite_max = carac.limite_max
-            if not ((limite_min - 1e-9) <= val <= (limite_max + 1e-9)):
+            if limite_min is None or limite_max is None or not ((limite_min - 1e-9) <= val <= (limite_max + 1e-9)):
                 nuevo_resultado = "rechazada"
         except (ValueError, TypeError):
             return JsonResponse({'status': 'error', 'message': 'Debe ingresar un valor numérico válido.'}, status=400)
@@ -549,24 +556,24 @@ def corregir_lectura_ajax(request):
         lectura_encontrada['valor_capturado'] = nuevo_valor
         lectura_encontrada['resultado'] = nuevo_resultado
         lectura_encontrada['corregido'] = True
-        lectura_encontrada['hora_correccion'] = datetime.now().strftime('%H:%M:%S')
+        lectura_encontrada['hora_correccion'] = ahora_local().strftime('%H:%M:%S')
 
     descontado = False
     if resultado_anterior == 'rechazada' and nuevo_resultado == 'aceptada':
         descontado = True
         if item_cola:
             if es_medible:
-                item_cola.malos_medibles = max(0, item_cola.malos_medibles - 1)
+                item_cola.malos_medibles = max(0, (item_cola.malos_medibles or 0) - 1)
             else:
-                item_cola.malos_visuales = max(0, item_cola.malos_visuales - 1)
-            item_cola.total_defectos = item_cola.malos_medibles + item_cola.malos_visuales
+                item_cola.malos_visuales = max(0, (item_cola.malos_visuales or 0) - 1)
+            item_cola.total_defectos = (item_cola.malos_medibles or 0) + (item_cola.malos_visuales or 0)
     elif resultado_anterior == 'aceptada' and nuevo_resultado == 'rechazada':
         if item_cola:
             if es_medible:
-                item_cola.malos_medibles += 1
+                item_cola.malos_medibles = (item_cola.malos_medibles or 0) + 1
             else:
-                item_cola.malos_visuales += 1
-            item_cola.total_defectos = item_cola.malos_medibles + item_cola.malos_visuales
+                item_cola.malos_visuales = (item_cola.malos_visuales or 0) + 1
+            item_cola.total_defectos = (item_cola.malos_medibles or 0) + (item_cola.malos_visuales or 0)
 
     if item_cola:
         item_cola.lecturas_detalle = lecturas

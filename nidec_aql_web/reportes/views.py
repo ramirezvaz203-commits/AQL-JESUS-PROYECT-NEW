@@ -995,9 +995,14 @@ def imprimir_etiqueta_reportes_ajax(request):
         try:
             data = json.loads(resp.content.decode('utf-8'))
             if data.get('status') == 'success':
+                id_registro = parse_int_or_none(request.POST.get('id_registro'))
                 lote = request.POST.get('lote', '').strip()
                 cantidad = request.POST.get('cantidad', '1')
-                registro = RegistroInspeccion.objects.filter(lote=lote).first()
+                # Priorizar búsqueda exacta por PK cuando se envía desde el modal de Reportes
+                registro = (
+                    RegistroInspeccion.objects.filter(pk=id_registro).first()
+                    if id_registro else None
+                ) or RegistroInspeccion.objects.filter(lote=lote).first()
                 if registro:
                     ct = ContentType.objects.get_for_model(registro)
                     LogEntry.objects.create(
